@@ -1,5 +1,7 @@
 // Swiss Federal Railways (SBB) Pricing Structure
-// Last updated: 2025
+// Valid from 13 December 2026
+// Sources: Alliance SwissPass T654 (edition 13.12.2026, section 13) and
+// https://www.allianceswisspass.ch/de/tarife-vorschriften/tarifmassnahmen
 // All prices in Swiss Francs (CHF)
 
 export type AgeGroup = 
@@ -32,7 +34,7 @@ export interface PriceStructure {
   ganight: number; // CHF 99 for under 25, 2nd class only
 }
 
-// Current SBB pricing as of 2025
+// Current SBB pricing, valid from 13 December 2026
 export const sbbPricing: PriceStructure = {
   // Half-fare card (Halbtax) annual subscription prices
   halbtax: {
@@ -45,48 +47,48 @@ export const sbbPricing: PriceStructure = {
       loyaltyPrice: 100 
     },         // Youth (16-25 years)
     fuenfundzwanzig: { 
-      newCustomer: 190, 
-      loyaltyPrice: 170 
+      newCustomer: 195, 
+      loyaltyPrice: 175 
     }, // 25-year-olds use adult pricing
     erwachsene: {
-      newCustomer: 190,
-      loyaltyPrice: 170
+      newCustomer: 195,
+      loyaltyPrice: 175
     },   // Adult (25+ years)
     senior: { 
-      newCustomer: 190, 
-      loyaltyPrice: 170 
+      newCustomer: 195, 
+      loyaltyPrice: 175 
     },       // Seniors use adult pricing
     behinderung: { 
-      newCustomer: 190, 
-      loyaltyPrice: 170 
+      newCustomer: 195, 
+      loyaltyPrice: 175 
     }   // Disabled travelers use adult pricing
   },
 
   // General Abonnement (GA) annual subscription prices  
   ga: {
     kind: { 
-      secondClass: 1720, 
-      firstClass: 2850 
+      secondClass: 1780, 
+      firstClass: 2955 
     },           // GA Kind (6-16 years)
     jugend: { 
-      secondClass: 2780, 
-      firstClass: 4450 
+      secondClass: 2875, 
+      firstClass: 4610 
     },         // GA Jugend (16-25 years)
     fuenfundzwanzig: { 
-      secondClass: 3495, 
-      firstClass: 5670 
+      secondClass: 3535, 
+      firstClass: 5730 
     }, // GA 25-Jährige
     erwachsene: { 
-      secondClass: 3995, 
-      firstClass: 6520 
+      secondClass: 4095, 
+      firstClass: 6770 
     },   // GA Erwachsene (26-64/65 years)
     senior: { 
-      secondClass: 3040, 
-      firstClass: 4950 
+      secondClass: 3260, 
+      firstClass: 5260 
     },       // GA Senior/Seniorin (64+/65+ years)
     behinderung: { 
-      secondClass: 2600, 
-      firstClass: 4120 
+      secondClass: 2725, 
+      firstClass: 4320 
     }   // GA für Reisende mit Behinderung
   },
 
@@ -162,6 +164,10 @@ export const getAgeGroupFromAge = (age: number): AgeGroup => {
   return 'senior';
 };
 
+// Dog and bike passes, same price for all ages
+export const dogPrices = { dayPass: 27, monthlyPass: 65, annualPass: 370 };
+export const bikePrices = { dayPass: 16, annualPass: 280 };
+
 // Special pricing variants (for future extension)
 export interface FamiliaGAPrices {
   kind: { secondClass: number; firstClass: number; };
@@ -170,20 +176,20 @@ export interface FamiliaGAPrices {
 }
 
 export const gaFamilia: FamiliaGAPrices = {
-  kind: { secondClass: 710, firstClass: 2850 },      // GA Familia Kind
-  jugend: { secondClass: 970, firstClass: 2880 },    // GA Familia Jugend  
-  erwachsene: { secondClass: 2290, firstClass: 3590 } // GA Familia Erwachsene
+  kind: { secondClass: 740, firstClass: 2970 },      // GA Familia Kind
+  jugend: { secondClass: 1010, firstClass: 3000 },    // GA Familia Jugend  
+  erwachsene: { secondClass: 2400, firstClass: 3765 } // GA Familia Erwachsene
 };
 
 // Monthly pricing (for reference - 6 month minimum contract)
 export const monthlyPricing = {
   ga: {
-    kind: { secondClass: 165, firstClass: 260 },
-    jugend: { secondClass: 260, firstClass: 400 },
-    fuenfundzwanzig: { secondClass: 310, firstClass: 490 },
-    erwachsene: { secondClass: 355, firstClass: 565 },
-    senior: { secondClass: 275, firstClass: 440 },
-    behinderung: { secondClass: 240, firstClass: 365 }
+    kind: { secondClass: 170, firstClass: 270 },
+    jugend: { secondClass: 265, firstClass: 415 },
+    fuenfundzwanzig: { secondClass: 315, firstClass: 495 },
+    erwachsene: { secondClass: 365, firstClass: 585 },
+    senior: { secondClass: 295, firstClass: 465 },
+    behinderung: { secondClass: 245, firstClass: 380 }
   }
 };
 

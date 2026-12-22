@@ -12,7 +12,7 @@ export const visitorTranslations: VisitorTranslations = {
     backToCalculator: "Back to Calculator",
     pageTitle: "Visiting Switzerland? Which train ticket to buy",
     pageSubtitle: "A simple guide to the Swiss Travel Pass, the Swiss Half Fare Card, Interrail and how public transport works here.",
-    pricesNote: "Prices 2026, 2nd class, in CHF.",
+    pricesNote: "Prices 2026/2027, 2nd class, in CHF.",
 
     // Short answer
     quickTitle: "The short answer",
@@ -158,7 +158,7 @@ export const visitorTranslations: VisitorTranslations = {
     disclaimer: "Prices without guarantee. Travelcards.ch is independent and not affiliated with SBB or the Swiss Travel System.",
 
     // Redesign: hero, navigation, finder result and comparison table
-    heroBadge: "Visitor guide · 2026 prices",
+    heroBadge: "Visitor guide · 2026/2027 prices",
     heroCtaFinder: "Find my pass",
     heroCtaInterrail: "What is Interrail?",
     heroStat1Label: "Half Fare Card for a whole month",
@@ -201,7 +201,7 @@ export const visitorTranslations: VisitorTranslations = {
     backToCalculator: "Zurück zum Rechner",
     pageTitle: "Ferien in der Schweiz? Welches Zugticket Sie brauchen",
     pageSubtitle: "Ein einfacher Überblick über den Swiss Travel Pass, die Swiss Half Fare Card, Interrail und wie der ÖV hier funktioniert.",
-    pricesNote: "Preise 2026, 2. Klasse, in CHF.",
+    pricesNote: "Preise 2026/2027, 2. Klasse, in CHF.",
 
     // Short answer
     quickTitle: "Die kurze Antwort",
@@ -347,7 +347,7 @@ export const visitorTranslations: VisitorTranslations = {
     disclaimer: "Preise ohne Gewähr. Travelcards.ch ist unabhängig und nicht mit der SBB oder dem Swiss Travel System verbunden.",
 
     // Redesign: hero, navigation, finder result and comparison table
-    heroBadge: "Besucher-Guide · Preise 2026",
+    heroBadge: "Besucher-Guide · Preise 2026/2027",
     heroCtaFinder: "Meinen Pass finden",
     heroCtaInterrail: "Was ist Interrail?",
     heroStat1Label: "Half Fare Card für einen ganzen Monat",
@@ -390,7 +390,7 @@ export const visitorTranslations: VisitorTranslations = {
     backToCalculator: "Retour au calculateur",
     pageTitle: "Vacances en Suisse ? Quel billet de train acheter",
     pageSubtitle: "Un guide simple du Swiss Travel Pass, de la Swiss Half Fare Card, d'Interrail et du fonctionnement des transports publics suisses.",
-    pricesNote: "Prix 2026, 2e classe, en CHF.",
+    pricesNote: "Prix 2026/2027, 2e classe, en CHF.",
 
     // Short answer
     quickTitle: "La réponse courte",
@@ -536,7 +536,7 @@ export const visitorTranslations: VisitorTranslations = {
     disclaimer: "Prix sans garantie. Travelcards.ch est indépendant et n'est pas lié aux CFF ni au Swiss Travel System.",
 
     // Redesign: hero, navigation, finder result and comparison table
-    heroBadge: "Guide visiteurs · prix 2026",
+    heroBadge: "Guide visiteurs · prix 2026/2027",
     heroCtaFinder: "Trouver mon pass",
     heroCtaInterrail: "C'est quoi Interrail ?",
     heroStat1Label: "Half Fare Card pour un mois entier",
@@ -579,7 +579,7 @@ export const visitorTranslations: VisitorTranslations = {
     backToCalculator: "Torna al calcolatore",
     pageTitle: "Vacanze in Svizzera? Quale biglietto del treno comprare",
     pageSubtitle: "Una guida semplice a Swiss Travel Pass, Swiss Half Fare Card, Interrail e al funzionamento dei trasporti pubblici svizzeri.",
-    pricesNote: "Prezzi 2026, 2a classe, in CHF.",
+    pricesNote: "Prezzi 2026/2027, 2a classe, in CHF.",
 
     // Short answer
     quickTitle: "La risposta breve",
@@ -725,7 +725,7 @@ export const visitorTranslations: VisitorTranslations = {
     disclaimer: "Prezzi senza garanzia. Travelcards.ch è indipendente e non è affiliato a FFS o Swiss Travel System.",
 
     // Redesign: hero, navigation, finder result and comparison table
-    heroBadge: "Guida per visitatori · prezzi 2026",
+    heroBadge: "Guida per visitatori · prezzi 2026/2027",
     heroCtaFinder: "Trova il mio pass",
     heroCtaInterrail: "Cos'è Interrail?",
     heroStat1Label: "Half Fare Card per un mese intero",

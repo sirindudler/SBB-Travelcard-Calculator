@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
-import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getHalbtaxPlusOptions, getGANightPrice, isGANightEligible } from './pricing';
+import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getHalbtaxPlusOptions, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
 import { PurchaseLinks, getStoredLinks, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { Faq } from './components/Faq';
@@ -420,7 +420,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     const gaPrice = getGAPrice(age, isFirstClass);
     
     // Additional pass costs
-    const additionalPassCosts = (hasHundePass ? 350 : 0) + (hasVeloPass ? 260 : 0);
+    const additionalPassCosts = (hasHundePass ? dogPrices.annualPass : 0) + (hasVeloPass ? bikePrices.annualPass : 0);
     
     // Option 1: Kein Abo
     const noAboTotal = yearlySpendingFull + additionalPassCosts;
@@ -1123,7 +1123,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       />
                       <label htmlFor="hunde-pass" className="text-xs sm:text-sm font-medium text-slate-800 cursor-pointer flex-1">
                         <span className="flex items-center gap-2">
-                          <span className="text-xs sm:text-sm">{t('hundePass')} (CHF 350)</span>
+                          <span className="text-xs sm:text-sm">{t('hundePass')} (CHF {dogPrices.annualPass})</span>
                         </span>
                       </label>
                     </div>
@@ -1141,7 +1141,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       />
                       <label htmlFor="velo-pass" className="text-xs sm:text-sm font-medium text-slate-800 cursor-pointer flex-1">
                         <span className="flex items-center gap-2">
-                          <span className="text-xs sm:text-sm">{t('veloPass')} (CHF 260)</span>
+                          <span className="text-xs sm:text-sm">{t('veloPass')} (CHF {bikePrices.annualPass})</span>
                         </span>
                       </label>
                     </div>
@@ -2012,8 +2012,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           {option.type === 'none' && (
                             <>
                               <div>{t('fullTicketPrices', { cost: formatCurrency(results.yearlySpendingFull) })}</div>
-                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(350)}</div>}
-                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(260)}</div>}
+                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
+                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(bikePrices.annualPass)}</div>}
                             </>
                           )}
                           
@@ -2021,8 +2021,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             <>
                               <div>{t('halbtaxLabel')} {formatCurrency(getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax))}</div>
                               <div>{t('ticketsDiscount', { cost: formatCurrency(results.halbtaxTicketCosts) })}</div>
-                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(350)}</div>}
-                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(260)}</div>}
+                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
+                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(bikePrices.annualPass)}</div>}
                             </>
                           )}
                           
@@ -2058,8 +2058,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                   <div>Remaining ticket costs (already with Halbtax discount): {formatCurrency(option.details.halbtaxTicketsAfterCredit)}</div>
                                 </>
                               )}
-                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(350)}</div>}
-                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(260)}</div>}
+                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
+                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(bikePrices.annualPass)}</div>}
                             </>
                           )}
                           
@@ -2078,8 +2078,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                 </>
                               )}
                               <div>{t('unlimitedTravel')}</div>
-                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(350)}</div>}
-                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(260)}</div>}
+                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
+                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(bikePrices.annualPass)}</div>}
                             </>
                           )}
                           
@@ -2140,8 +2140,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                   </div>
                                 </>
                               )}
-                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(350)}</div>}
-                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(260)}</div>}
+                              {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
+                              {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(bikePrices.annualPass)}</div>}
                             </>
                           )}
 

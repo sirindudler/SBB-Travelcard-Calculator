@@ -1,5 +1,6 @@
 // Tourist pass pricing for visitors to Switzerland (non-residents)
-// Source: Swiss Travel System price list 2026 (swiss-pass.ch), 2nd class
+// Source: Swiss Travel System price list 2026 (swiss-pass.ch), 2nd class.
+// Prices stay the same in 2027: https://www.travelswitzerland.com/2027-fares-stable-incoming-prices-and-key-updates/
 // All prices in Swiss Francs (CHF)
 
 export type VisitorAge = 'adult' | 'youth';

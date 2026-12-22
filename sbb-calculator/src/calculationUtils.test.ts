@@ -146,7 +146,7 @@ describe('Calculation Utils Tests', () => {
 
     test('should calculate different prices for youth vs adult', () => {
       const youthResult = calculateHalbtaxPlusOptions('jugend', 1500, 120, true);
-      const adultResult = calculateHalbtaxPlusOptions('erwachsene', 1500, 190, true);
+      const adultResult = calculateHalbtaxPlusOptions('erwachsene', 1500, 195, true);
       
       const youthOption = youthResult.find(opt => opt.credit === 1000);
       const adultOption = adultResult.find(opt => opt.credit === 1000);
@@ -186,8 +186,8 @@ describe('Calculation Utils Tests', () => {
       expect(result.yearlySpendingFull).toBe(4680);
       expect(result.halbtaxTicketCosts).toBe(2340);
       expect(result.noAboTotal).toBe(4680);
-      expect(result.halbtaxTotal).toBe(2530); // 2340 + 190
-      expect(result.gaTotal).toBe(3995);
+      expect(result.halbtaxTotal).toBe(2535); // 2340 + 195
+      expect(result.gaTotal).toBe(4095);
       expect(result.options).toHaveLength(6); // none, halbtax, 3 halbtax plus, ga
       expect(result.bestOption.type).toBe('halbtaxplus');
     });
@@ -197,7 +197,7 @@ describe('Calculation Utils Tests', () => {
       const result = calculateFareOptions(youthInputs);
       
       expect(result.halbtaxTotal).toBe(2460); // 2340 + 120 (youth halbtax price)
-      expect(result.gaTotal).toBe(2780); // Youth GA price
+      expect(result.gaTotal).toBe(2875); // Youth GA price
       expect(result.bestOption.type).toBe('halbtaxplus');
     });
 
@@ -205,7 +205,7 @@ describe('Calculation Utils Tests', () => {
       const firstClassInputs = { ...baseInputs, isFirstClass: true };
       const result = calculateFareOptions(firstClassInputs);
       
-      expect(result.gaTotal).toBe(6520); // First class GA price
+      expect(result.gaTotal).toBe(6770); // First class GA price
       expect(result.bestOption.type).toBe('halbtaxplus');
     });
 
@@ -213,7 +213,7 @@ describe('Calculation Utils Tests', () => {
       const loyaltyInputs = { ...baseInputs, isNewCustomer: false };
       const result = calculateFareOptions(loyaltyInputs);
       
-      expect(result.halbtaxTotal).toBe(2510); // 2340 + 170 (loyalty halbtax price)
+      expect(result.halbtaxTotal).toBe(2515); // 2340 + 175 (loyalty halbtax price)
     });
 
     test('should handle direct input mode', () => {
@@ -295,16 +295,16 @@ describe('Calculation Utils Tests', () => {
       const seniorInputs = { ...baseInputs, age: 'senior' as const };
       const result = calculateFareOptions(seniorInputs);
       
-      expect(result.halbtaxTotal).toBe(2530); // Same as adult halbtax price
-      expect(result.gaTotal).toBe(3040); // Senior GA discount
+      expect(result.halbtaxTotal).toBe(2535); // Same as adult halbtax price
+      expect(result.gaTotal).toBe(3260); // Senior GA discount
     });
 
     test('should handle disability pricing', () => {
       const disabilityInputs = { ...baseInputs, age: 'behinderung' as const };
       const result = calculateFareOptions(disabilityInputs);
       
-      expect(result.halbtaxTotal).toBe(2530); // Same as adult halbtax price
-      expect(result.gaTotal).toBe(2600); // Disability GA discount
+      expect(result.halbtaxTotal).toBe(2535); // Same as adult halbtax price
+      expect(result.gaTotal).toBe(2725); // Disability GA discount
     });
   });
 

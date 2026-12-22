@@ -11,23 +11,23 @@ export interface FaqSection {
 }
 
 // Placeholders in {braces} are filled from pricing.ts in components/Faq.tsx, so those answers
-// stay correct after a price update. Everything else is a dated fact (Stand Oktober 2026;
-// sources: sbb.ch, Preisüberwacher, BLS/ZVV, Medienberichte). Review after each timetable change.
+// stay correct after a price update. Everything else is a dated fact (Stand Dezember 2026;
+// sources: Alliance SwissPass T654 edition 13.12.2026, sbb.ch, Preisüberwacher, BLS/ZVV). Review after each timetable change.
 
 const de: FaqSection = {
   title: 'Häufige Fragen',
   items: [
     {
-      q: 'Lohnt sich das GA 2027 noch?',
-      a: 'Für Vielfahrende meist ja, aber die Schwelle steigt. Ab dem 13. Dezember 2026 kostet das GA für Erwachsene in der 2. Klasse CHF 4’095 statt CHF 3’995. Das Halbtax wird laut Medienberichten um rund CHF 5 teurer. Rechnerisch lag die Schwelle, ab der das GA günstiger ist als Halbtax plus reguläre Billette, bisher bei gut CHF 7’600 Fahrkosten pro Jahr. Neu liegt sie voraussichtlich bei rund CHF 7’800. Der Zusatznutzen des GA (je nach Region z. B. Stadtverkehr, Schiffe, Postauto) ist darin nicht eingerechnet. Rechne am besten mit deinen eigenen Fahrten im Rechner oben.',
+      q: "Lohnt sich das GA 2027 noch?",
+      a: "Für Vielfahrende meist ja, aber die Schwelle ist gestiegen. Seit dem 13. Dezember 2026 kostet das GA für Erwachsene in der 2. Klasse CHF 4’095 statt CHF 3’995 und das Halbtax CHF 195 statt CHF 190 (Neukauf). Rechnerisch ist das GA damit ab rund CHF 7’800 Fahrkosten pro Jahr günstiger als Halbtax plus reguläre Billette, vorher waren es gut CHF 7’600. Der Zusatznutzen des GA (je nach Region z. B. Stadtverkehr, Schiffe, Postauto) ist darin nicht eingerechnet. Rechne am besten mit deinen eigenen Fahrten im Rechner oben.",
     },
     {
-      q: 'Was ändert sich bei den SBB-Preisen am 13. Dezember 2026?',
-      a: 'Mit dem Fahrplanwechsel steigen die Preise im Nationalen Direkten Verkehr (u. a. GA und Halbtax) im Schnitt um 3,6 Prozent. Die Branche hatte zuerst 3,9 Prozent geplant. Nach einer Intervention des Preisüberwachers fällt die Erhöhung beim GA geringer aus: GA Erwachsene 2. Klasse kostet CHF 4’095 (geplant waren CHF 4’195), in der 1. Klasse CHF 6’770 statt CHF 6’520. Kinder, Jugendliche und Familien sollen nicht oder nur wenig belastet werden. Regionale Tarifverbünde legen ihre Preise selbst fest. Verbindlich ist immer der Preis, der beim Kauf auf sbb.ch steht.',
+      q: "Was hat sich bei den SBB-Preisen am 13. Dezember 2026 geändert?",
+      a: "Mit dem Fahrplanwechsel sind die Preise im Nationalen Direkten Verkehr (u. a. GA und Halbtax) im Schnitt um 3,6 Prozent gestiegen. Die Branche hatte zuerst 3,9 Prozent geplant. Nach einer Intervention des Preisüberwachers fiel die Erhöhung beim GA geringer aus: Das GA Erwachsene kostet in der 2. Klasse CHF 4’095 statt CHF 3’995 (geplant waren CHF 4’195), in der 1. Klasse CHF 6’770 statt CHF 6’520. Das GA Jugend 2. Klasse kostet CHF 2’875 statt CHF 2’780, das GA Senior CHF 3’260 statt CHF 3’040. Das Halbtax für Erwachsene ist CHF 5 teurer, das Halbtax für Jugendliche und das GA Night kosten gleich viel wie vorher. Regionale Tarifverbünde legen ihre Preise selbst fest. Verbindlich ist immer der Preis, der beim Kauf auf sbb.ch steht.",
     },
     {
-      q: 'Soll ich mein Abo vor der Preiserhöhung noch erneuern?',
-      a: 'Massgebend ist der Tarif zum Zeitpunkt des Kaufs. Ob sich ein früher Kauf für dich lohnt, hängt davon ab, wann dein aktuelles Abo ausläuft und ob die SBB eine Erneuerung so früh zulassen. Das prüfst du am besten direkt bei den SBB. Wichtiger als der Zeitpunkt ist die Frage, welches Abo überhaupt zu dir passt. Lass dafür zuerst den Rechner laufen.',
+      q: "Welcher Preis gilt, wenn ich mein Abo erneuere?",
+      a: "Massgebend ist der Preis am ersten Gültigkeitstag des Abos, nicht der Preis am Kauftag. Ein Abo, das am 13. Dezember 2026 oder später beginnt, kostet also den neuen Preis. Zahlst du dein GA monatlich, kannst du es nach einer Preiserhöhung ausserordentlich kündigen, sobald du die erste Rechnung mit dem neuen Preis erhältst, und zwar auf das Ende des laufenden Abomonats. Wichtiger als der Zeitpunkt ist die Frage, welches Abo überhaupt zu dir passt. Lass dafür zuerst den Rechner laufen.",
     },
     {
       q: 'Ab welchen Fahrkosten lohnt sich das Halbtax?',
@@ -67,11 +67,11 @@ const de: FaqSection = {
     },
     {
       q: 'Was kostet mein Hund im Zug?',
-      a: 'Kleine Hunde bis 30 cm Schulterhöhe reisen gratis, wenn sie in einer Tasche oder einem Korb mitfahren. Grössere Hunde brauchen ein Billett zum halben Preis der 2. Klasse oder eine Hunde-Tageskarte für CHF 25. Wer oft mit Hund unterwegs ist, nimmt den Hunde-Pass für CHF 60 pro Monat oder CHF 350 pro Jahr. Den Jahres-Pass kannst du im Rechner bei den zusätzlichen Einstellungen auswählen.',
+      a: 'Kleine Hunde bis 30 cm Schulterhöhe reisen gratis, wenn sie in einer Tasche oder einem Korb mitfahren. Grössere Hunde brauchen ein Billett zum halben Preis der 2. Klasse oder eine Hunde-Tageskarte für CHF {dogDay}. Wer oft mit Hund unterwegs ist, nimmt den Hunde-Pass für CHF {dogMonth} pro Monat oder CHF {dogYear} pro Jahr. Den Jahres-Pass kannst du im Rechner bei den zusätzlichen Einstellungen auswählen.',
     },
     {
       q: 'Was kostet mein Velo im Zug?',
-      a: 'Für einen Tag brauchst du eine Velo-Tageskarte für CHF 15. Mit dem Velo-Pass für CHF 260 pro Jahr nimmst du dein Velo so oft mit, wie du willst. Den Velo-Pass kannst du im Rechner bei den zusätzlichen Einstellungen auswählen.',
+      a: 'Für einen Tag brauchst du eine Velo-Tageskarte für CHF {bikeDay}. Mit dem Velo-Pass für CHF {bikeYear} pro Jahr nimmst du dein Velo so oft mit, wie du willst. Den Velo-Pass kannst du im Rechner bei den zusätzlichen Einstellungen auswählen.',
     },
     {
       q: 'Woher kenne ich meine jährlichen Fahrkosten?',
@@ -100,16 +100,16 @@ const en: FaqSection = {
   title: 'Frequently asked questions',
   items: [
     {
-      q: 'Is the GA Travelcard still worth it in 2027?',
-      a: 'For frequent travellers usually yes, but the break-even point is rising. From 13 December 2026 the adult GA in 2nd class costs CHF 4’095 instead of CHF 3’995, and according to media reports the Half Fare Card (Halbtax) rises by about CHF 5. Until now the GA beat a Halbtax plus regular tickets from just over CHF 7’600 of travel per year; it is expected to move to around CHF 7’800. The extra benefits of the GA (depending on the region, e.g. city transport, boats, PostBus) are not included. The best way to know is to run your own trips through the calculator above.',
+      q: "Is the GA Travelcard still worth it in 2027?",
+      a: "For frequent travellers usually yes, but the break-even point has risen. Since 13 December 2026 the adult GA in 2nd class costs CHF 4’095 instead of CHF 3’995, and the Half Fare Card (Halbtax) CHF 195 instead of CHF 190 (new purchase). On paper the GA now beats a Halbtax plus regular tickets from around CHF 7’800 of travel per year, up from just over CHF 7’600. The extra benefits of the GA (depending on the region, e.g. city transport, boats, PostBus) are not included. The best way to know is to run your own trips through the calculator above.",
     },
     {
-      q: 'What changes in SBB prices on 13 December 2026?',
-      a: 'With the timetable change, prices in national direct transport (including GA and Halbtax) rise by 3.6 percent on average. The industry had first planned 3.9 percent. After the Swiss Price Supervisor intervened, the GA increase is smaller: the adult GA in 2nd class costs CHF 4’095 (CHF 4’195 had been planned), in 1st class CHF 6’770 instead of CHF 6’520. Children, young people and families are meant to be spared or only slightly affected. Regional fare networks set their own prices. The price shown on sbb.ch at the time of purchase is the binding one.',
+      q: "What changed in SBB prices on 13 December 2026?",
+      a: "With the timetable change, prices in national direct transport (including GA and Halbtax) rose by 3.6 percent on average. The industry had first planned 3.9 percent. After the Swiss Price Supervisor intervened, the GA increase was smaller: the adult GA costs CHF 4’095 instead of CHF 3’995 in 2nd class (CHF 4’195 had been planned) and CHF 6’770 instead of CHF 6’520 in 1st class. In 2nd class the youth GA costs CHF 2’875 instead of CHF 2’780 and the senior GA CHF 3’260 instead of CHF 3’040. The adult Halbtax is CHF 5 more expensive; the youth Halbtax and the GA Night cost the same as before. Regional fare networks set their own prices. The price shown on sbb.ch at the time of purchase is the binding one.",
     },
     {
-      q: 'Should I renew my subscription before the price increase?',
-      a: 'The tariff at the time of purchase applies. Whether buying early pays off depends on when your current subscription ends and whether SBB allows a renewal that early, so check directly with SBB. More important than timing is which subscription suits you at all. Run the calculator first.',
+      q: "Which price applies when I renew my subscription?",
+      a: "The price on the first day your subscription is valid applies, not the price on the day you buy it. A subscription starting on or after 13 December 2026 therefore costs the new price. If you pay for your GA monthly, you can cancel it early after a price increase: once you receive the first invoice with the new price, you can end it at the end of the current subscription month. More important than timing is which subscription suits you at all. Run the calculator first.",
     },
     {
       q: 'At what travel costs does the Halbtax pay off?',
@@ -149,11 +149,11 @@ const en: FaqSection = {
     },
     {
       q: 'How much does my dog cost on the train?',
-      a: 'Small dogs up to 30 cm shoulder height travel free in a bag or basket. Larger dogs need a ticket at half the 2nd-class fare or a Dog Day Pass for CHF 25. If you often travel with your dog, the Dog Pass costs CHF 60 per month or CHF 350 per year. You can select the annual pass in the calculator’s additional settings.',
+      a: 'Small dogs up to 30 cm shoulder height travel free in a bag or basket. Larger dogs need a ticket at half the 2nd-class fare or a Dog Day Pass for CHF {dogDay}. If you often travel with your dog, the Dog Pass costs CHF {dogMonth} per month or CHF {dogYear} per year. You can select the annual pass in the calculator’s additional settings.',
     },
     {
       q: 'How much does my bike cost on the train?',
-      a: 'For one day you need a Bike Day Pass for CHF 15. With the Bike Pass for CHF 260 per year you can take your bike as often as you like. You can select the Bike Pass in the calculator’s additional settings.',
+      a: 'For one day you need a Bike Day Pass for CHF {bikeDay}. With the Bike Pass for CHF {bikeYear} per year you can take your bike as often as you like. You can select the Bike Pass in the calculator’s additional settings.',
     },
     {
       q: 'How do I find out my yearly travel costs?',
@@ -183,15 +183,15 @@ const fr: FaqSection = {
   items: [
     {
       q: "L'AG vaut-il encore la peine en 2027 ?",
-      a: "Pour les grands voyageurs, généralement oui, mais le seuil de rentabilité augmente. Dès le 13 décembre 2026, l'AG adulte en 2e classe coûte CHF 4’095 au lieu de CHF 3’995, et selon la presse le demi-tarif augmente d'environ CHF 5. Jusqu'ici, l'AG était plus avantageux qu'un demi-tarif avec des billets normaux à partir d'un peu plus de CHF 7’600 de frais de voyage par an ; le seuil devrait passer à environ CHF 7’800. Les avantages supplémentaires de l'AG (selon la région, p. ex. transports urbains, bateaux, CarPostal) ne sont pas inclus. Le mieux est de calculer vos propres trajets avec le calculateur ci-dessus.",
+      a: "Pour les grands voyageurs, généralement oui, mais le seuil de rentabilité a augmenté. Depuis le 13 décembre 2026, l'AG adulte en 2e classe coûte CHF 4’095 au lieu de CHF 3’995 et le demi-tarif CHF 195 au lieu de CHF 190 (nouvel achat). Sur le papier, l'AG est désormais plus avantageux qu'un demi-tarif avec des billets normaux à partir d'environ CHF 7’800 de frais de voyage par an, contre un peu plus de CHF 7’600 auparavant. Les avantages supplémentaires de l'AG (selon la région, p. ex. transports urbains, bateaux, CarPostal) ne sont pas inclus. Le mieux est de calculer vos propres trajets avec le calculateur ci-dessus.",
     },
     {
-      q: 'Que changera dans les prix CFF le 13 décembre 2026 ?',
-      a: "Avec le changement d'horaire, les prix du trafic direct national (dont l'AG et le demi-tarif) augmentent de 3,6 % en moyenne. La branche avait d'abord prévu 3,9 %. Après l'intervention du Surveillant des prix, la hausse de l'AG est plus faible : l'AG adulte en 2e classe coûte CHF 4’095 (CHF 4’195 étaient prévus), en 1re classe CHF 6’770 au lieu de CHF 6’520. Les enfants, les jeunes et les familles ne devraient pas ou peu être touchés. Les communautés tarifaires régionales fixent leurs propres prix. Le prix affiché sur cff.ch au moment de l'achat fait foi.",
+      q: "Qu'est-ce qui a changé dans les prix CFF le 13 décembre 2026 ?",
+      a: "Avec le changement d'horaire, les prix du trafic direct national (dont l'AG et le demi-tarif) ont augmenté de 3,6 % en moyenne. La branche avait d'abord prévu 3,9 %. Après l'intervention du Surveillant des prix, la hausse de l'AG a été plus faible : l'AG adulte coûte CHF 4’095 au lieu de CHF 3’995 en 2e classe (CHF 4’195 étaient prévus) et CHF 6’770 au lieu de CHF 6’520 en 1re classe. En 2e classe, l'AG Jeunes coûte CHF 2’875 au lieu de CHF 2’780 et l'AG Senior CHF 3’260 au lieu de CHF 3’040. Le demi-tarif adulte coûte CHF 5 de plus ; le demi-tarif Jeunes et l'AG Night restent au même prix. Les communautés tarifaires régionales fixent leurs propres prix. Le prix affiché sur cff.ch au moment de l'achat fait foi.",
     },
     {
-      q: "Dois-je renouveler mon abonnement avant la hausse des prix ?",
-      a: "C'est le tarif au moment de l'achat qui s'applique. Savoir si un achat anticipé vaut la peine dépend de la date d'expiration de votre abonnement actuel et de la possibilité de le renouveler si tôt auprès des CFF ; renseignez-vous directement auprès d'eux. Plus important que le moment : quel abonnement vous convient vraiment. Lancez d'abord le calculateur.",
+      q: "Quel prix s'applique lorsque je renouvelle mon abonnement ?",
+      a: "C'est le prix en vigueur le premier jour de validité de l'abonnement qui s'applique, et non celui du jour de l'achat. Un abonnement qui commence le 13 décembre 2026 ou plus tard coûte donc le nouveau prix. Si vous payez votre AG par mois, vous pouvez le résilier de manière anticipée après une hausse de prix : dès réception de la première facture au nouveau prix, pour la fin du mois d'abonnement en cours. Plus important que le moment : quel abonnement vous convient vraiment. Lancez d'abord le calculateur.",
     },
     {
       q: 'À partir de quels frais de voyage le demi-tarif est-il rentable ?',
@@ -231,11 +231,11 @@ const fr: FaqSection = {
     },
     {
       q: 'Combien coûte mon chien dans le train ?',
-      a: "Les petits chiens jusqu'à 30 cm au garrot voyagent gratuitement dans un sac ou un panier. Les chiens plus grands ont besoin d'un billet au demi-prix de la 2e classe ou d'une carte journalière Chien à CHF 25. Si vous voyagez souvent avec votre chien, l'abonnement Chien coûte CHF 60 par mois ou CHF 350 par an. Vous pouvez sélectionner l'abonnement annuel dans les paramètres supplémentaires du calculateur.",
+      a: "Les petits chiens jusqu'à 30 cm au garrot voyagent gratuitement dans un sac ou un panier. Les chiens plus grands ont besoin d'un billet au demi-prix de la 2e classe ou d'une carte journalière Chien à CHF {dogDay}. Si vous voyagez souvent avec votre chien, l'abonnement Chien coûte CHF {dogMonth} par mois ou CHF {dogYear} par an. Vous pouvez sélectionner l'abonnement annuel dans les paramètres supplémentaires du calculateur.",
     },
     {
       q: 'Combien coûte mon vélo dans le train ?',
-      a: "Pour une journée, il vous faut une carte journalière Vélo à CHF 15. Avec l'abonnement Vélo à CHF 260 par an, vous emportez votre vélo aussi souvent que vous le souhaitez. Vous pouvez sélectionner l'abonnement Vélo dans les paramètres supplémentaires du calculateur.",
+      a: "Pour une journée, il vous faut une carte journalière Vélo à CHF {bikeDay}. Avec l'abonnement Vélo à CHF {bikeYear} par an, vous emportez votre vélo aussi souvent que vous le souhaitez. Vous pouvez sélectionner l'abonnement Vélo dans les paramètres supplémentaires du calculateur.",
     },
     {
       q: 'Comment connaître mes frais de voyage annuels ?',
@@ -265,15 +265,15 @@ const it: FaqSection = {
   items: [
     {
       q: "Conviene ancora l'AG nel 2027?",
-      a: "Per chi viaggia molto di solito sì, ma la soglia di convenienza sale. Dal 13 dicembre 2026 l'AG per adulti in 2ª classe costa CHF 4’095 invece di CHF 3’995 e, secondo i media, il metà-prezzo aumenta di circa CHF 5. Finora l'AG conveniva rispetto al metà-prezzo con biglietti normali da poco più di CHF 7’600 di spese di viaggio all'anno; la soglia dovrebbe salire a circa CHF 7’800. I vantaggi aggiuntivi dell'AG (a seconda della regione, ad es. trasporti urbani, battelli, AutoPostale) non sono inclusi. Il modo migliore è calcolare i propri viaggi con il calcolatore qui sopra.",
+      a: "Per chi viaggia molto di solito sì, ma la soglia di convenienza è salita. Dal 13 dicembre 2026 l'AG per adulti in 2ª classe costa CHF 4’095 invece di CHF 3’995 e il metà-prezzo CHF 195 invece di CHF 190 (primo acquisto). Sulla carta l'AG conviene ora rispetto al metà-prezzo con biglietti normali da circa CHF 7’800 di spese di viaggio all'anno, mentre prima bastavano poco più di CHF 7’600. I vantaggi aggiuntivi dell'AG (a seconda della regione, ad es. trasporti urbani, battelli, AutoPostale) non sono inclusi. Il modo migliore è calcolare i propri viaggi con il calcolatore qui sopra.",
     },
     {
-      q: 'Cosa cambia nei prezzi FFS il 13 dicembre 2026?',
-      a: "Con il cambio d'orario i prezzi del traffico diretto nazionale (tra cui AG e metà-prezzo) aumentano in media del 3,6 per cento. Il settore aveva previsto inizialmente il 3,9 per cento. Dopo l'intervento del Sorvegliante dei prezzi, l'aumento dell'AG è inferiore: l'AG per adulti in 2ª classe costa CHF 4’095 (erano previsti CHF 4’195), in 1ª classe CHF 6’770 invece di CHF 6’520. Bambini, giovani e famiglie non dovrebbero essere toccati o solo in misura ridotta. Le comunità tariffali regionali stabiliscono i propri prezzi. Fa fede il prezzo indicato su ffs.ch al momento dell'acquisto.",
+      q: "Cosa è cambiato nei prezzi FFS il 13 dicembre 2026?",
+      a: "Con il cambio d'orario i prezzi del traffico diretto nazionale (tra cui AG e metà-prezzo) sono aumentati in media del 3,6 per cento. Il settore aveva previsto inizialmente il 3,9 per cento. Dopo l'intervento del Sorvegliante dei prezzi, l'aumento dell'AG è stato inferiore: l'AG per adulti costa CHF 4’095 invece di CHF 3’995 in 2ª classe (erano previsti CHF 4’195) e CHF 6’770 invece di CHF 6’520 in 1ª classe. In 2ª classe l'AG Giovani costa CHF 2’875 invece di CHF 2’780 e l'AG Senior CHF 3’260 invece di CHF 3’040. Il metà-prezzo per adulti costa CHF 5 in più; il metà-prezzo per giovani e l'AG Notte costano come prima. Le comunità tariffali regionali stabiliscono i propri prezzi. Fa fede il prezzo indicato su ffs.ch al momento dell'acquisto.",
     },
     {
-      q: "Devo rinnovare l'abbonamento prima dell'aumento dei prezzi?",
-      a: "Vale la tariffa al momento dell'acquisto. Se un acquisto anticipato convenga dipende da quando scade il tuo abbonamento attuale e se le FFS permettono un rinnovo così in anticipo: verifica direttamente con loro. Più importante del momento è capire quale abbonamento fa davvero per te. Usa prima il calcolatore.",
+      q: "Quale prezzo vale quando rinnovo l'abbonamento?",
+      a: "Vale il prezzo in vigore il primo giorno di validità dell'abbonamento, non quello del giorno dell'acquisto. Un abbonamento che inizia il 13 dicembre 2026 o più tardi costa quindi il nuovo prezzo. Se paghi l'AG mensilmente, dopo un aumento di prezzo puoi disdirlo in anticipo: quando ricevi la prima fattura con il nuovo prezzo, per la fine del mese di abbonamento in corso. Più importante del momento è capire quale abbonamento fa davvero per te. Usa prima il calcolatore.",
     },
     {
       q: 'Da quali spese di viaggio conviene il metà-prezzo?',
@@ -313,11 +313,11 @@ const it: FaqSection = {
     },
     {
       q: 'Quanto costa il mio cane in treno?',
-      a: "I cani piccoli fino a 30 cm al garrese viaggiano gratis in una borsa o in un cesto. I cani più grandi hanno bisogno di un biglietto a metà prezzo della 2ª classe o di una carta giornaliera per cani a CHF 25. Se viaggi spesso con il cane, l'abbonamento cani costa CHF 60 al mese o CHF 350 all'anno. Puoi selezionare l'abbonamento annuale nelle impostazioni aggiuntive del calcolatore.",
+      a: "I cani piccoli fino a 30 cm al garrese viaggiano gratis in una borsa o in un cesto. I cani più grandi hanno bisogno di un biglietto a metà prezzo della 2ª classe o di una carta giornaliera per cani a CHF {dogDay}. Se viaggi spesso con il cane, l'abbonamento cani costa CHF {dogMonth} al mese o CHF {dogYear} all'anno. Puoi selezionare l'abbonamento annuale nelle impostazioni aggiuntive del calcolatore.",
     },
     {
       q: 'Quanto costa la mia bici in treno?',
-      a: "Per un giorno ti serve una carta giornaliera bici a CHF 15. Con l'abbonamento bici a CHF 260 all'anno porti la bici con te tutte le volte che vuoi. Puoi selezionare l'abbonamento bici nelle impostazioni aggiuntive del calcolatore.",
+      a: "Per un giorno ti serve una carta giornaliera bici a CHF {bikeDay}. Con l'abbonamento bici a CHF {bikeYear} all'anno porti la bici con te tutte le volte che vuoi. Puoi selezionare l'abbonamento bici nelle impostazioni aggiuntive del calcolatore.",
     },
     {
       q: 'Come scopro le mie spese di viaggio annue?',

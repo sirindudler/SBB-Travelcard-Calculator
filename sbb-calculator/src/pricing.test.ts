@@ -7,7 +7,11 @@ import {
   getHalbtaxPlusBonus,
   getAgeGroupFromAge,
   AgeGroup,
-  HalbtaxPlusOption
+  HalbtaxPlusOption,
+  getMonthlyGAPrice,
+  gaFamilia,
+  dogPrices,
+  bikePrices
 } from './pricing';
 
 describe('SBB Pricing Tests', () => {
@@ -30,49 +34,71 @@ describe('SBB Pricing Tests', () => {
     test('should return correct new customer prices for all age groups', () => {
       expect(getHalbtaxPrice('kind', true)).toBe(120);
       expect(getHalbtaxPrice('jugend', true)).toBe(120);
-      expect(getHalbtaxPrice('fuenfundzwanzig', true)).toBe(190);
-      expect(getHalbtaxPrice('erwachsene', true)).toBe(190);
-      expect(getHalbtaxPrice('senior', true)).toBe(190);
-      expect(getHalbtaxPrice('behinderung', true)).toBe(190);
+      expect(getHalbtaxPrice('fuenfundzwanzig', true)).toBe(195);
+      expect(getHalbtaxPrice('erwachsene', true)).toBe(195);
+      expect(getHalbtaxPrice('senior', true)).toBe(195);
+      expect(getHalbtaxPrice('behinderung', true)).toBe(195);
     });
 
     test('should return correct loyalty prices for all age groups', () => {
       expect(getHalbtaxPrice('kind', false)).toBe(100);
       expect(getHalbtaxPrice('jugend', false)).toBe(100);
-      expect(getHalbtaxPrice('fuenfundzwanzig', false)).toBe(170);
-      expect(getHalbtaxPrice('erwachsene', false)).toBe(170);
-      expect(getHalbtaxPrice('senior', false)).toBe(170);
-      expect(getHalbtaxPrice('behinderung', false)).toBe(170);
+      expect(getHalbtaxPrice('fuenfundzwanzig', false)).toBe(175);
+      expect(getHalbtaxPrice('erwachsene', false)).toBe(175);
+      expect(getHalbtaxPrice('senior', false)).toBe(175);
+      expect(getHalbtaxPrice('behinderung', false)).toBe(175);
     });
 
     test('should default to new customer price when no boolean provided', () => {
-      expect(getHalbtaxPrice('erwachsene')).toBe(190);
+      expect(getHalbtaxPrice('erwachsene')).toBe(195);
       expect(getHalbtaxPrice('jugend')).toBe(120);
+    });
+  });
+
+  // Alliance SwissPass T654, edition 13.12.2026
+  describe('other fares', () => {
+    test('should return correct monthly GA prices', () => {
+      const prices = (['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[])
+        .map(age => [getMonthlyGAPrice(age, false), getMonthlyGAPrice(age, true)]);
+      expect(prices).toEqual([[170, 270], [265, 415], [315, 495], [365, 585], [295, 465], [245, 380]]);
+    });
+
+    test('should have correct GA Familia prices', () => {
+      expect(gaFamilia).toEqual({
+        kind: { secondClass: 740, firstClass: 2970 },
+        jugend: { secondClass: 1010, firstClass: 3000 },
+        erwachsene: { secondClass: 2400, firstClass: 3765 }
+      });
+    });
+
+    test('should have correct dog and bike pass prices', () => {
+      expect(dogPrices).toEqual({ dayPass: 27, monthlyPass: 65, annualPass: 370 });
+      expect(bikePrices).toEqual({ dayPass: 16, annualPass: 280 });
     });
   });
 
   describe('getGAPrice', () => {
     test('should return correct second class prices for all age groups', () => {
-      expect(getGAPrice('kind', false)).toBe(1720);
-      expect(getGAPrice('jugend', false)).toBe(2780);
-      expect(getGAPrice('fuenfundzwanzig', false)).toBe(3495);
-      expect(getGAPrice('erwachsene', false)).toBe(3995);
-      expect(getGAPrice('senior', false)).toBe(3040);
-      expect(getGAPrice('behinderung', false)).toBe(2600);
+      expect(getGAPrice('kind', false)).toBe(1780);
+      expect(getGAPrice('jugend', false)).toBe(2875);
+      expect(getGAPrice('fuenfundzwanzig', false)).toBe(3535);
+      expect(getGAPrice('erwachsene', false)).toBe(4095);
+      expect(getGAPrice('senior', false)).toBe(3260);
+      expect(getGAPrice('behinderung', false)).toBe(2725);
     });
 
     test('should return correct first class prices for all age groups', () => {
-      expect(getGAPrice('kind', true)).toBe(2850);
-      expect(getGAPrice('jugend', true)).toBe(4450);
-      expect(getGAPrice('fuenfundzwanzig', true)).toBe(5670);
-      expect(getGAPrice('erwachsene', true)).toBe(6520);
-      expect(getGAPrice('senior', true)).toBe(4950);
-      expect(getGAPrice('behinderung', true)).toBe(4120);
+      expect(getGAPrice('kind', true)).toBe(2955);
+      expect(getGAPrice('jugend', true)).toBe(4610);
+      expect(getGAPrice('fuenfundzwanzig', true)).toBe(5730);
+      expect(getGAPrice('erwachsene', true)).toBe(6770);
+      expect(getGAPrice('senior', true)).toBe(5260);
+      expect(getGAPrice('behinderung', true)).toBe(4320);
     });
 
     test('should default to second class when no boolean provided', () => {
-      expect(getGAPrice('erwachsene')).toBe(3995);
-      expect(getGAPrice('jugend')).toBe(2780);
+      expect(getGAPrice('erwachsene')).toBe(4095);
+      expect(getGAPrice('jugend')).toBe(2875);
     });
   });
 
@@ -219,11 +245,11 @@ describe('SBB Pricing Tests', () => {
     test('should have consistent pricing hierarchy for GA', () => {
       // Generally, prices should increase with age until senior discounts kick in
       const secondClassPrices = [
-        sbbPricing.ga.kind.secondClass,        // 1720
-        sbbPricing.ga.jugend.secondClass,      // 2780
-        sbbPricing.ga.fuenfundzwanzig.secondClass, // 3495
-        sbbPricing.ga.erwachsene.secondClass,  // 3995
-        sbbPricing.ga.senior.secondClass       // 3040 (discount for seniors)
+        sbbPricing.ga.kind.secondClass,        // 1780
+        sbbPricing.ga.jugend.secondClass,      // 2875
+        sbbPricing.ga.fuenfundzwanzig.secondClass, // 3535
+        sbbPricing.ga.erwachsene.secondClass,  // 4095
+        sbbPricing.ga.senior.secondClass       // 3260 (discount for seniors)
       ];
       
       expect(secondClassPrices[0]).toBeLessThan(secondClassPrices[1]); // kind < jugend

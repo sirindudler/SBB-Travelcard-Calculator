@@ -12,6 +12,7 @@ import jsPDF from 'jspdf';
 // Import new utilities (keeping existing functionality)
 import { RouteColorScheme, routeColorSchemes, getColorScheme } from './utils/colorSchemes';
 import { formatCurrency } from './utils/formatters';
+import { parseSbbPdfText } from './utils/parseSbbPdf';
 
 // Configure PDF.js worker
 pdfjs.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL}pdf.worker.min.js`;
@@ -277,74 +278,16 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
         fullText += pageText + '\n';
       }
 
-      console.log('Extracted PDF text:', fullText); // Debug logging
+      const { found, tickets } = parseSbbPdfText(fullText);
 
-      // Blacklist of subscription types to exclude (in all languages)
-      const subscriptionBlacklist = [
-        // German
-        'HALBTAX', 'HALBTAX PLUS', 'GA TRAVELCARD', 'GENERALABONNEMENT', 
-        'STRECKENABONNEMENT', 'GLEIS 7', 'TAGESKARTE GEMEINDE',
-        // French  
-        'DEMI-TARIF', 'DEMI-TARIF PLUS', 'AG VOYAGEUR', 'ABONNEMENT GENERAL',
-        'ABONNEMENT DE PARCOURS', 'CARTE JOURNALIERE COMMUNE',
-        // Italian
-        'METÀ-PREZZO', 'METÀ-PREZZO PLUS', 'AG VIAGGIATORI', 'ABBONAMENTO GENERALE',
-        'ABBONAMENTO TRATTA', 'BIGLIETTO GIORNALIERO COMUNALE',
-        // English (just in case)
-        'HALF-FARE', 'HALF-FARE PLUS', 'GENERAL ABONNEMENT', 'GA TRAVEL CARD'
-      ];
-
-      // Find all ticket entries with their prices
-      // Pattern: any text followed by amount and CHF
-      const allTicketMatches = Array.from(fullText.matchAll(/^(.+?)\s+(\d+(?:\.\d{1,2})?)\s+CHF\s*$/gm));
-      
-      if (allTicketMatches.length === 0) {
-        // Fallback pattern for different formatting
-        const fallbackMatches = Array.from(fullText.matchAll(/(.+?)\s+(\d+(?:\.\d{1,2})?)\s+CHF/g));
-        if (fallbackMatches.length === 0) {
-          throw new Error('Could not find any ticket entries in PDF. Please ensure this is a valid SBB receipt.');
-        }
-        allTicketMatches.push(...fallbackMatches);
+      if (found === 0) {
+        throw new Error('Could not find any ticket entries in PDF. Please ensure this is a valid SBB receipt.');
       }
-
-      console.log('Found ticket matches:', allTicketMatches.map(m => `${m[1].trim()} - ${m[2]} CHF`));
-
-      let validTicketPrices: number[] = [];
-      let excludedItems: string[] = [];
-
-      for (const match of allTicketMatches) {
-        const ticketDescription = match[1].trim().toUpperCase();
-        const price = parseFloat(match[2]);
-
-        // Skip if price is 0 or invalid
-        if (isNaN(price) || price <= 0) continue;
-
-        // Check if this ticket should be excluded
-        const isExcluded = subscriptionBlacklist.some(blacklistedItem => 
-          ticketDescription.includes(blacklistedItem)
-        );
-
-        // Also exclude "Total" lines in any language
-        const isTotalLine = /\b(TOTAL|TOTALE|SOMME|SUMA)\b/i.test(ticketDescription);
-
-        if (isExcluded || isTotalLine) {
-          excludedItems.push(`${ticketDescription} (${price} CHF)`);
-          console.log('Excluding:', ticketDescription, price, 'CHF');
-        } else {
-          validTicketPrices.push(price);
-          console.log('Including:', ticketDescription, price, 'CHF');
-        }
-      }
-
-      if (validTicketPrices.length === 0) {
+      if (tickets.length === 0) {
         throw new Error('No valid travel tickets found in PDF. All entries appear to be subscriptions or invalid items.');
       }
 
-      const total = validTicketPrices.reduce((sum, price) => sum + price, 0);
-      
-      console.log('Valid ticket prices:', validTicketPrices);
-      console.log('Excluded items:', excludedItems);
-      console.log('Calculated total:', total);
+      const total = tickets.reduce((sum, price) => sum + price, 0);
 
       setPdfTotal(total);
       return total;

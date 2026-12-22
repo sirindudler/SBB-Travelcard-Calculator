@@ -110,7 +110,7 @@ The Swiss Federal Railways is Switzerland's national railway company. This calcu
 This is an **unofficial service** and is not operated by, affiliated with, endorsed by, or connected to Swiss Federal Railways (Schweizerische Bundesbahnen). Swiss railway trademarks and service marks are the property of Swiss Federal Railways.
 
 **Disclaimer:**
-• Prices and information as of January 2025
+• Prices and information as of December 2026
 • Halbtax Plus includes additional travel credit as a bonus
 • Prices, conditions, and offers may change without notice
 • This calculator provides estimates for informational purposes only

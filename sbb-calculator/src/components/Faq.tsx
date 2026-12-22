@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 import { Language } from '../translations';
 import { faqContent } from '../faqContent';
-import { getGAPrice, getHalbtaxPrice, getMonthlyGAPrice, getHalbtaxPlusOptions, getGANightPrice } from '../pricing';
+import { getGAPrice, getHalbtaxPrice, getMonthlyGAPrice, getHalbtaxPlusOptions, getGANightPrice, dogPrices, bikePrices } from '../pricing';
 
 interface FaqProps {
   language: Language;
@@ -31,6 +31,11 @@ export const Faq: React.FC<FaqProps> = ({ language }) => {
       gaMonthsBreakeven: String(Math.floor(gaPrice / gaMonthly)),
       gaSenior: formatNumber(getGAPrice('senior', false)),
       gaNight: formatNumber(getGANightPrice()),
+      dogDay: formatNumber(dogPrices.dayPass),
+      dogMonth: formatNumber(dogPrices.monthlyPass),
+      dogYear: formatNumber(dogPrices.annualPass),
+      bikeDay: formatNumber(bikePrices.dayPass),
+      bikeYear: formatNumber(bikePrices.annualPass),
       hp1000: formatNumber(halbtaxPlus['1000'].cost),
       hp2000: formatNumber(halbtaxPlus['2000'].cost),
       hp3000: formatNumber(halbtaxPlus['3000'].cost),

@@ -53,7 +53,7 @@ const routePages = {
     locale: 'en_CH',
     title: 'Switzerland Travel Pass Guide for Visitors: Swiss Travel Pass, Half Fare Card & Interrail | Travelcards.ch',
     description:
-      'Visiting Switzerland? Find out which train ticket to buy: Swiss Travel Pass, Swiss Half Fare Card, Saver Day Pass or Interrail. Free pass finder with 2026 prices and tips for tourists.',
+      'Visiting Switzerland? Find out which train ticket to buy: Swiss Travel Pass, Swiss Half Fare Card, Saver Day Pass or Interrail. Free pass finder with 2026/2027 prices and tips for tourists.',
     h1: 'Visiting Switzerland? Which train ticket to buy',
     body: 'A simple guide to the Swiss Travel Pass, the Swiss Half Fare Card, Interrail and how public transport works in Switzerland, with a free pass finder that estimates what each option costs for your trip.',
   },

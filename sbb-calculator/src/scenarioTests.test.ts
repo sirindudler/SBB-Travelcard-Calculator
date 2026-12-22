@@ -21,11 +21,11 @@ describe('Real-World Scenario Tests', () => {
       expect(result.yearlySpendingFull).toBe(23140); // 5 * 89 * 52
       expect(result.halbtaxTicketCosts).toBe(11570); // 50% discount
       expect(result.bestOption.type).toBe('ga'); // GA should be best for high usage
-      expect(result.bestOption.total).toBe(3995); // GA adult second class
+      expect(result.bestOption.total).toBe(4095); // GA adult second class
       
       // GA should save significant money
       const savings = result.noAboTotal - result.bestOption.total;
-      expect(savings).toBe(19145);
+      expect(savings).toBe(19045);
     });
 
     test('Part-time commuter - Zurich to Winterthur', () => {
@@ -120,7 +120,7 @@ describe('Real-World Scenario Tests', () => {
       
       expect(result.yearlySpendingFull).toBe(7020); // 3 * 22.5 * 52 * 2 (double for full price)
       expect(result.halbtaxTicketCosts).toBe(3510); // No additional discount
-      expect(result.halbtaxTotal).toBe(3680); // 3510 + 170 (loyalty price)
+      expect(result.halbtaxTotal).toBe(3685); // 3510 + 175 (loyalty price)
     });
 
     test('Senior citizen - reduced GA pricing', () => {
@@ -138,15 +138,15 @@ describe('Real-World Scenario Tests', () => {
 
       const result = calculateFareOptions(inputs);
       
-      expect(result.gaTotal).toBe(3040); // Senior GA discount
-      expect(result.gaTotal).toBeLessThan(3995); // Cheaper than adult GA
+      expect(result.gaTotal).toBe(3260); // Senior GA discount
+      expect(result.gaTotal).toBeLessThan(4095); // Cheaper than adult GA
       
       const expectedYearly = 2 * 45 * 52; // 4680
       expect(result.yearlySpendingFull).toBe(4680);
       
       // For moderate usage, GA might be attractive due to senior discount
       if (result.bestOption.type === 'ga') {
-        expect(result.bestOption.total).toBe(3040);
+        expect(result.bestOption.total).toBe(3260);
       }
     });
 
@@ -165,8 +165,8 @@ describe('Real-World Scenario Tests', () => {
 
       const result = calculateFareOptions(inputs);
       
-      expect(result.gaTotal).toBe(2600); // Disability GA discount
-      expect(result.gaTotal).toBeLessThan(3995); // Significant discount vs adult
+      expect(result.gaTotal).toBe(2725); // Disability GA discount
+      expect(result.gaTotal).toBeLessThan(4095); // Significant discount vs adult
       
       const expectedYearly = 3 * 35 * 52; // 5460
       expect(result.yearlySpendingFull).toBe(5460);
@@ -191,8 +191,8 @@ describe('Real-World Scenario Tests', () => {
       const result = calculateFareOptions(inputs);
       
       // 25-year-olds use adult pricing for Halbtax/GA but get different Halbtax Plus
-      expect(result.gaTotal).toBe(3495); // Special 25-year-old GA price
-      expect(result.halbtaxTotal).toBe(1750); // 1560 + 190 (adult halbtax price)
+      expect(result.gaTotal).toBe(3535); // Special 25-year-old GA price
+      expect(result.halbtaxTotal).toBe(1755); // 1560 + 195 (adult halbtax price)
       
       // Should still have access to adult Halbtax Plus options
       expect(result.halbtaxPlusOptions.length).toBe(3);
@@ -215,8 +215,8 @@ describe('Real-World Scenario Tests', () => {
 
       const result = calculateFareOptions(inputs);
       
-      expect(result.gaTotal).toBe(6520); // First class GA
-      expect(result.gaTotal).toBeGreaterThan(3995); // More expensive than second class
+      expect(result.gaTotal).toBe(6770); // First class GA
+      expect(result.gaTotal).toBeGreaterThan(4095); // More expensive than second class
       
       const expectedYearly = 3 * 89 * 52; // 13884
       expect(result.yearlySpendingFull).toBe(13884);
@@ -240,7 +240,7 @@ describe('Real-World Scenario Tests', () => {
       
       expect(result.yearlySpendingFull).toBe(4500);
       expect(result.halbtaxTicketCosts).toBe(2250);
-      expect(result.halbtaxTotal).toBe(2440); // 2250 + 190
+      expect(result.halbtaxTotal).toBe(2445); // 2250 + 195
       
       // Should be close competition between Halbtax Plus and GA
       expect(result.bestOption.total).toBeLessThan(result.gaTotal);
@@ -250,8 +250,8 @@ describe('Real-World Scenario Tests', () => {
   describe('Edge Cases and Boundary Conditions', () => {
     test('Break-even point analysis - Halbtax vs No Subscription', () => {
       // Find the point where Halbtax becomes worthwhile
-      const halbtaxPrice = 190; // Adult new customer
-      const breakEvenYearly = halbtaxPrice * 2; // 380 CHF yearly spending
+      const halbtaxPrice = 195; // Adult new customer
+      const breakEvenYearly = halbtaxPrice * 2; // 390 CHF yearly spending
       
       const inputs: CalculationInputs = {
         age: 'erwachsene',
@@ -265,8 +265,8 @@ describe('Real-World Scenario Tests', () => {
 
       const result = calculateFareOptions(inputs);
       
-      expect(result.noAboTotal).toBe(380);
-      expect(result.halbtaxTotal).toBe(380); // 190 (ticket cost) + 190 (halbtax)
+      expect(result.noAboTotal).toBe(390);
+      expect(result.halbtaxTotal).toBe(390); // 195 (ticket cost) + 195 (halbtax)
       
       // At break-even, both options should be equal
       expect(Math.abs(result.noAboTotal - result.halbtaxTotal)).toBeLessThan(1);
@@ -274,10 +274,10 @@ describe('Real-World Scenario Tests', () => {
 
     test('Break-even point analysis - GA vs Halbtax', () => {
       // Find point where GA becomes better than Halbtax
-      const gaPrice = 3995;
-      const halbtaxPrice = 190;
+      const gaPrice = 4095;
+      const halbtaxPrice = 195;
       // GA becomes worthwhile when halbtax tickets + halbtax price >= GA price
-      // So ticket costs should be around 3805, meaning yearly spending ~7610
+      // So ticket costs should be around 3900, meaning yearly spending ~7800
       
       const inputs: CalculationInputs = {
         age: 'erwachsene',
@@ -286,13 +286,13 @@ describe('Real-World Scenario Tests', () => {
         allowHalbtaxPlusReload: true,
         inputMode: 'direct',
         routes: [],
-        yearlySpendingDirect: 7610
+        yearlySpendingDirect: 7800
       };
 
       const result = calculateFareOptions(inputs);
       
-      expect(result.gaTotal).toBe(3995);
-      expect(result.halbtaxTotal).toBe(3995); // 3805 + 190
+      expect(result.gaTotal).toBe(4095);
+      expect(result.halbtaxTotal).toBe(4095); // 3900 + 195
       
       // At the break-even point, the best option should save money
       expect(result.bestOption.total).toBeLessThanOrEqual(result.gaTotal);
@@ -314,7 +314,7 @@ describe('Real-World Scenario Tests', () => {
       
       expect(result.bestOption.type).toBe('none');
       expect(result.bestOption.total).toBe(100);
-      expect(result.halbtaxTotal).toBe(240); // 50 + 190
+      expect(result.halbtaxTotal).toBe(245); // 50 + 195
     });
 
     test('Halbtax Plus reload boundary conditions', () => {

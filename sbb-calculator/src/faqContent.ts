@@ -12,7 +12,7 @@ export interface FaqSection {
 
 // Placeholders in {braces} are filled from pricing.ts in components/Faq.tsx, so those answers
 // stay correct after a price update. Everything else is a dated fact (Stand Dezember 2026;
-// sources: Alliance SwissPass T654 edition 13.12.2026, sbb.ch, Preisüberwacher, BLS/ZVV). Review after each timetable change.
+// sources: Alliance SwissPass T654 and T658 editions 13.12.2026, sbb.ch, Preisüberwacher, BLS/ZVV). Review after each timetable change.
 
 const de: FaqSection = {
   title: 'Häufige Fragen',
@@ -51,7 +51,7 @@ const de: FaqSection = {
     },
     {
       q: 'Gibt es Halbtax PLUS auch für Erwachsene?',
-      a: 'Ja, Halbtax PLUS gibt es für Jugendliche und für Erwachsene. Erwachsene zahlen CHF {hp1000} für CHF 1’000 Guthaben, CHF {hp2000} für CHF 2’000 oder CHF {hp3000} für CHF 3’000. Jugendliche bekommen einen grösseren Bonus. Mit dem Guthaben bezahlst du deine Billette zum Halbtax-Preis. Wichtig: Das Halbtax selbst ist nicht enthalten und muss separat gekauft werden. Ist das Guthaben aufgebraucht, lädt es sich automatisch wieder auf. Bleibt am Ende des Jahres etwas übrig, bekommst du den Rest bis zur Höhe deiner Einzahlung zurück, der Bonus verfällt. Der Rechner berücksichtigt all das und vergleicht die drei Pakete.',
+      a: 'Ja, Halbtax PLUS gibt es für Jugendliche und für Erwachsene. Erwachsene zahlen CHF {hp1000} für CHF 1’000 Guthaben, CHF {hp2000} für CHF 2’000 oder CHF {hp3000} für CHF 3’000. Jugendliche bekommen einen grösseren Bonus. Mit dem Guthaben bezahlst du deine Billette zum Halbtax-Preis. Wichtig: Das Halbtax selbst ist nicht enthalten und muss separat gekauft werden. Das Guthaben lädt sich nicht automatisch wieder auf: Sobald deine Einzahlung aufgebraucht ist, kannst du ein neues Paket einzahlen und dabei auch die Paketgrösse wechseln. Bleibt am Ende des Jahres etwas übrig, bekommst du den Rest bis zur Höhe deiner Einzahlung zurück, der Bonus verfällt. Der Rechner berücksichtigt all das und vergleicht die drei Pakete.',
     },
     {
       q: 'Was ist das GA Night?',
@@ -133,7 +133,7 @@ const en: FaqSection = {
     },
     {
       q: 'Is the Halbtax PLUS also available for adults?',
-      a: 'Yes, the Halbtax PLUS is available for young people and for adults. Adults pay CHF {hp1000} for CHF 1’000 of credit, CHF {hp2000} for CHF 2’000 or CHF {hp3000} for CHF 3’000. Young people get a larger bonus. You use the credit to pay for tickets at the Halbtax price. Important: the Halbtax itself is not included and must be bought separately. When the credit runs out it tops up automatically. If some is left at the end of the year, you get the rest back up to the amount you paid in; the bonus expires. The calculator takes all of this into account and compares the three packages.',
+      a: 'Yes, the Halbtax PLUS is available for young people and for adults. Adults pay CHF {hp1000} for CHF 1’000 of credit, CHF {hp2000} for CHF 2’000 or CHF {hp3000} for CHF 3’000. Young people get a larger bonus. You use the credit to pay for tickets at the Halbtax price. Important: the Halbtax itself is not included and must be bought separately. The credit does not top up automatically: once the amount you paid in is used up, you can pay for a new package and also switch to a different size. If some is left at the end of the year, you get the rest back up to the amount you paid in; the bonus expires. The calculator takes all of this into account and compares the three packages.',
     },
     {
       q: 'What is the GA Night?',
@@ -215,7 +215,7 @@ const fr: FaqSection = {
     },
     {
       q: 'Le demi-tarif Plus existe-t-il aussi pour les adultes ?',
-      a: "Oui, le demi-tarif Plus existe pour les jeunes et pour les adultes. Les adultes paient CHF {hp1000} pour CHF 1’000 de crédit, CHF {hp2000} pour CHF 2’000 ou CHF {hp3000} pour CHF 3’000. Les jeunes reçoivent un bonus plus élevé. Le crédit sert à payer vos billets au prix demi-tarif. Important : le demi-tarif lui-même n'est pas inclus et doit être acheté séparément. Quand le crédit est épuisé, il se recharge automatiquement. S'il en reste à la fin de l'année, le solde vous est remboursé jusqu'à concurrence du montant versé ; le bonus est perdu. Le calculateur tient compte de tout cela et compare les trois forfaits.",
+      a: "Oui, le demi-tarif Plus existe pour les jeunes et pour les adultes. Les adultes paient CHF {hp1000} pour CHF 1’000 de crédit, CHF {hp2000} pour CHF 2’000 ou CHF {hp3000} pour CHF 3’000. Les jeunes reçoivent un bonus plus élevé. Le crédit sert à payer vos billets au prix demi-tarif. Important : le demi-tarif lui-même n'est pas inclus et doit être acheté séparément. Le crédit ne se recharge pas automatiquement : dès que le montant versé est épuisé, vous pouvez payer un nouveau paquet et aussi en changer la taille. S'il en reste à la fin de l'année, le solde vous est remboursé jusqu'à concurrence du montant versé ; le bonus est perdu. Le calculateur tient compte de tout cela et compare les trois forfaits.",
     },
     {
       q: "Qu'est-ce que l'AG Night ?",
@@ -297,7 +297,7 @@ const it: FaqSection = {
     },
     {
       q: 'Il metà-prezzo Plus esiste anche per gli adulti?',
-      a: "Sì, il metà-prezzo Plus esiste per giovani e adulti. Gli adulti pagano CHF {hp1000} per CHF 1’000 di credito, CHF {hp2000} per CHF 2’000 o CHF {hp3000} per CHF 3’000. I giovani ricevono un bonus maggiore. Con il credito paghi i biglietti al prezzo metà-prezzo. Importante: il metà-prezzo stesso non è incluso e va acquistato separatamente. Quando il credito si esaurisce, si ricarica automaticamente. Se a fine anno ne rimane una parte, ti viene rimborsata fino all'importo versato; il bonus decade. Il calcolatore tiene conto di tutto questo e confronta i tre pacchetti.",
+      a: "Sì, il metà-prezzo Plus esiste per giovani e adulti. Gli adulti pagano CHF {hp1000} per CHF 1’000 di credito, CHF {hp2000} per CHF 2’000 o CHF {hp3000} per CHF 3’000. I giovani ricevono un bonus maggiore. Con il credito paghi i biglietti al prezzo metà-prezzo. Importante: il metà-prezzo stesso non è incluso e va acquistato separatamente. Il credito non si ricarica automaticamente: quando l'importo versato è esaurito, puoi pagare un nuovo pacchetto e anche cambiarne la dimensione. Se a fine anno ne rimane una parte, ti viene rimborsata fino all'importo versato; il bonus decade. Il calcolatore tiene conto di tutto questo e confronta i tre pacchetti.",
     },
     {
       q: "Cos'è l'AG Notte?",

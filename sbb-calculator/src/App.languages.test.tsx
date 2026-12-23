@@ -87,8 +87,8 @@ describe('Texts in the other languages', () => {
     expect(results).toContain(`${t('ga')} (${t('secondClass')}): CHF 365 × 6 ${t('months')}✓ ${t('gaMonthlyPricing', { months: 6 })}`);
     expect(results).toContain(t('annualPriceWouldBe', { cost: "CHF 4'095" }));
     expect(results).toContain(`${t('streckenabo')} - ${t('route')} 1 (6 ${t('months')})`);
-    expect(results).toContain(t('streckenaboForMonths', { months: 6, cost: "CHF 1'663" }) + t('monthlyPass', { cost: 'CHF 277' }));
-    expect(results).toContain(t('annualPriceWouldBe', { cost: "CHF 2'494" }));
+    expect(results).toContain(t('streckenaboForMonths', { months: 6, cost: "CHF 1'152" }) + t('monthlyPass', { cost: 'CHF 192' }));
+    expect(results).toContain(t('annualPriceWouldBe', { cost: "CHF 1'728" }));
     expect(results).toContain(t('savedMonthly', { amount: 'CHF 27' }));
     expect(results).not.toMatch(ENGLISH);
   });
@@ -330,13 +330,13 @@ describe('Texts in the other languages', () => {
     fireEvent.change(select, { target: { value: 'behinderung' } });
     expect(screen.getByText(hint)).toBeInTheDocument();
     expect(screen.getByLabelText(label)).not.toBeChecked();
-    expect(readStreckenabo()).toBe("CHF 2'494");
+    expect(readStreckenabo()).toBe("CHF 1'728");
     fireEvent.click(screen.getByLabelText(label));
-    expect(readStreckenabo()).toBe("CHF 1'808");
+    expect(readStreckenabo()).toBe("CHF 1'256");
 
     // The answer does not count for another group
     fireEvent.change(select, { target: { value: 'erwachsene' } });
-    expect(readStreckenabo()).toBe("CHF 2'494");
+    expect(readStreckenabo()).toBe("CHF 1'728");
   });
 
   test.each<[Language, string, string, string]>([
@@ -382,12 +382,12 @@ describe('Texts in the other languages', () => {
   test.each<Language>(['en', ...translated])('should show the annual Streckenabo from nine months on in "%s"', language => {
     const { t, readResults, setMonths, openCards } = renderIn(language);
     openCards();
-    const annual = "CHF 2'494";
+    const annual = "CHF 1'728";
     const readDetails = () => readResults().split('✓ ').pop();
 
     setMonths('8');
-    expect(readResults()).toContain(`(8 ${t('months')})${t('estimate')}CHF 2'217`);
-    expect(readDetails()).toContain(t('monthlyPass', { cost: 'CHF 277' }) + t('annualPriceWouldBe', { cost: annual }));
+    expect(readResults()).toContain(`(8 ${t('months')})${t('estimate')}CHF 1'536`);
+    expect(readDetails()).toContain(t('monthlyPass', { cost: 'CHF 192' }) + t('annualPriceWouldBe', { cost: annual }));
 
     setMonths('10');
     expect(readResults()).toContain(`(10 ${t('months')})${t('estimate')}${annual}`);
@@ -395,16 +395,16 @@ describe('Texts in the other languages', () => {
 
     setMonths('12');
     expect(readDetails()).toContain(
-      t('streckenaboForMonths', { months: 12, cost: annual }) + t('annualPassPerMonth', { cost: 'CHF 208' }) + t('annualPrice', { cost: annual })
+      t('streckenaboForMonths', { months: 12, cost: annual }) + t('annualPassPerMonth', { cost: 'CHF 144' }) + t('annualPrice', { cost: annual })
     );
   });
 
   test.each<[Language, string, string]>([
-    ['en', "Annual price: CHF 2'494", "Annual price would be: CHF 2'494"],
-    ['de', "Jahrespreis: CHF 2'494", "Jahrespreis wäre: CHF 2'494"],
-    ['fr', "Prix annuel: CHF 2'494", "Le prix annuel serait: CHF 2'494"],
-    ['it', "Prezzo annuale: CHF 2'494", "Il prezzo annuale sarebbe: CHF 2'494"],
-    ['rm', "Pretsch annual: CHF 2'494", "Il pretsch annual fiss: CHF 2'494"]
+    ['en', "Annual price: CHF 1'728", "Annual price would be: CHF 1'728"],
+    ['de', "Jahrespreis: CHF 1'728", "Jahrespreis wäre: CHF 1'728"],
+    ['fr', "Prix annuel: CHF 1'728", "Le prix annuel serait: CHF 1'728"],
+    ['it', "Prezzo annuale: CHF 1'728", "Il prezzo annuale sarebbe: CHF 1'728"],
+    ['rm', "Pretsch annual: CHF 1'728", "Il pretsch annual fiss: CHF 1'728"]
   ])('should only say what the annual Streckenabo would cost when it is not charged in "%s"', (language, charged, comparison) => {
     const { readResults, setMonths, openCards } = renderIn(language);
     openCards();
@@ -418,12 +418,9 @@ describe('Texts in the other languages', () => {
   test.each<Language>(['en', ...translated])('should explain where the estimate comes from in both classes in "%s"', language => {
     const { t, readResults, openCards } = renderIn(language);
     openCards();
-    expect(readResults()).toContain(t('streckenabosExplanation') + t('streckenabosFormula'));
+    expect(readResults()).toContain(t('streckenabosExplanation') + t('streckenabosRange', { min: '6.60', max: '152.00' }));
     fireEvent.change(screen.getByDisplayValue(t('secondClass')), { target: { value: 'first' } });
-    // There is no formula for 1st class
-    expect(readResults()).toContain(t('streckenabosExplanationFirstClass'));
-    expect(readResults()).not.toContain(t('streckenabosExplanation'));
-    expect(readResults()).not.toContain(t('streckenabosFormula'));
+    expect(readResults()).toContain(t('streckenabosExplanation') + t('streckenabosRange', { min: '11.20', max: '260.00' }));
     expect(readResults()).toMatch(/T601.*T650/);
     if (language !== 'en') {
       expect(readResults()).not.toMatch(ENGLISH);
@@ -440,11 +437,11 @@ describe('Texts in the other languages', () => {
   });
 
   test.each<[Language, string, string]>([
-    ['en', 'Monthly pass: CHF 277', 'Annual pass spread over 12 months: CHF 208 per month'],
-    ['de', 'Monatsabo: CHF 277', 'Jahresabo auf 12 Monate verteilt: CHF 208 pro Monat'],
-    ['fr', 'Abonnement mensuel: CHF 277', 'Abonnement annuel réparti sur 12 mois: CHF 208 par mois'],
-    ['it', 'Abbonamento mensile: CHF 277', 'Abbonamento annuale ripartito su 12 mesi: CHF 208 al mese'],
-    ['rm', 'Abonnament mensil: CHF 277', 'Abonnament annual repartì sin 12 mais: CHF 208 per mais']
+    ['en', 'Monthly pass: CHF 192', 'Annual pass spread over 12 months: CHF 144 per month'],
+    ['de', 'Monatsabo: CHF 192', 'Jahresabo auf 12 Monate verteilt: CHF 144 pro Monat'],
+    ['fr', 'Abonnement mensuel: CHF 192', 'Abonnement annuel réparti sur 12 mois: CHF 144 par mois'],
+    ['it', 'Abbonamento mensile: CHF 192', 'Abbonamento annuale ripartito su 12 mesi: CHF 144 al mese'],
+    ['rm', 'Abonnament mensil: CHF 192', 'Abonnament annual repartì sin 12 mais: CHF 144 per mais']
   ])('should tell a monthly Streckenabo from the average month of an annual one in "%s"', (language, monthlyPass, averageMonth) => {
     const { readResults, setMonths, openCards } = renderIn(language);
     openCards();
@@ -462,8 +459,8 @@ describe('Texts in the other languages', () => {
 
     // Longer than nine monthly passes, but not the whole year, so there is no average for it
     setMonths('10');
-    expect(readResults()).not.toContain('CHF 277');
-    expect(readResults()).not.toContain('CHF 208');
+    expect(readResults()).not.toContain('CHF 192');
+    expect(readResults()).not.toContain('CHF 144');
   });
 
   describe('Links to SBB', () => {

@@ -1834,14 +1834,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           )}
                           <div className="pt-1 sm:pt-2 border-t border-gray-200/50">
                             <div className="font-medium text-purple-700 mb-1 text-xs sm:text-sm">{t('streckenabosInfo')}</div>
-                            {isFirstClass ? (
-                              <div className="text-gray-600 text-xs sm:text-sm">{t('streckenabosExplanationFirstClass')}</div>
-                            ) : (
-                              <>
-                                <div className="text-gray-600 text-xs sm:text-sm">{t('streckenabosExplanation')}</div>
-                                <div className="text-gray-500 italic text-xs mt-1">{t('streckenabosFormula')}</div>
-                              </>
-                            )}
+                            <div className="text-gray-600 text-xs sm:text-sm">{t('streckenabosExplanation')}</div>
+                            <div className="text-gray-500 italic text-xs mt-1">{t('streckenabosRange', { min: streckenabo.validRange.min.toFixed(2), max: streckenabo.validRange.max.toFixed(2) })}</div>
                           </div>
                         </div>
                       </div>

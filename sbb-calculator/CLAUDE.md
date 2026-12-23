@@ -25,21 +25,27 @@ This is a React-based Swiss Federal Railways subscription calculator that helps 
 ## Key Architecture
 
 ### Core Components
-- **App.tsx**: Main application component containing all calculator logic, state management, and UI
+- **App.tsx**: Main application component with the UI and state management of the calculator
+- **calculationUtils.ts**: All fare calculations as pure functions - no React, and no texts for the user
 - **pricing.ts**: Swiss railway pricing data and utility functions - acts as the single source of truth for all Swiss railway pricing
-- **translations.ts**: Multi-language support (English, German, French, Italian) with translation utilities
+- **translations.ts**: Multi-language support (English, German, French, Italian, Romansh) with translation utilities
+- **links.ts**: Links to SBB in the language of the user
+- **components/**: `AmountInput.tsx` (number field for Swiss number formats) and `Faq.tsx` (texts in `faqContent.ts`)
+- **utils/**: Small helpers, such as dates, colour schemes, and reading amounts and SBB PDF receipts
+- **Visitors.tsx**: Visitor guide at `/visitors`, with its own prices (`visitorPasses.ts`) and texts (`visitorTranslations.ts`)
 
 ### Data Flow
 The application follows a centralized pricing model:
 1. All Swiss railway pricing data is stored in `pricing.ts` with type-safe interfaces
-2. `App.tsx` imports pricing functions and performs calculations based on user inputs
-3. Results are displayed with color-coded comparison showing percentage-based cost differences
+2. `calculationUtils.ts` calculates all options from the user inputs and these prices (`calculateFareOptions`)
+3. `App.tsx` collects the inputs, calls the calculation and adds the names of the options in the language of the user
+4. Results are displayed with color-coded comparison showing percentage-based cost differences
 
 ### Key Features
 - **Route-based calculation**: Users can input multiple travel routes with frequency and costs
 - **Direct cost input**: Alternative input method for users who know their annual travel costs
 - **Multi-language support**: Full localization for Switzerland's official languages
-- **Subscription comparison**: Compares No Subscription, Halbtax, Halbtax Plus variants, and GA options
+- **Subscription comparison**: Compares No Subscription, Halbtax, Halbtax Plus variants, GA Night and GA options, and Streckenabos for some routes together with the cheapest of these (but the GA) for all other travel
 - **Dynamic pricing**: Supports different age groups, travel classes, and customer types (new vs. loyalty pricing)
 
 ## Development Commands
@@ -54,8 +60,8 @@ npm test
 # Build for production
 npm run build
 
-# Build and verify (no separate lint/typecheck commands available)
-npm run build
+# Check the types (there is no npm script for it, and no linter)
+npx tsc --noEmit
 ```
 
 ## ⚠️ IMPORTANT BUILD RULE
@@ -81,12 +87,13 @@ npm run build
 
 ### State Management
 - Uses React hooks (useState, useEffect, useCallback) for state management
-- No external state management library - all state is local to the main component
+- No external state management library - all state of the calculator is local to `App.tsx`. Only `AmountInput` keeps what the user is typing
 - Key state includes: routes, age group, travel class, input mode, language preferences
 
 ### Pricing Logic
-- All pricing calculations happen in `App.tsx` using utility functions from `pricing.ts`
+- All pricing calculations happen in `calculationUtils.ts` using prices and utility functions from `pricing.ts`. `App.tsx` only shows the results, so take amounts from there instead of calculating them again
 - Supports complex Halbtax Plus calculations with reload logic and proportional billing
+- The GA is the cheapest of the annual one, the one with monthly payment, the annual one that is cancelled early, and GAs for one month. It can end before a route does, and travel after it is paid with tickets, with or without a Halbtax. All routes count as starting together
 - Age group mapping from user-friendly categories to internal pricing categories
 
 ### Styling
@@ -96,7 +103,7 @@ npm run build
 
 ### Type Safety
 - Full TypeScript implementation with strict mode enabled
-- Shared types between components for age groups, pricing structures, and UI components
+- Shared types for age groups and pricing structures in `pricing.ts`, and for inputs and results in `calculationUtils.ts`
 - Type-safe translation system with parameterized strings
 
 ## Important Implementation Details

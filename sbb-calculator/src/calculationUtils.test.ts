@@ -7,84 +7,85 @@ import {
   Route,
   CalculationInputs
 } from './calculationUtils';
+import { makeInputs, makeRoute } from './calculationTestHelpers';
 
 describe('Calculation Utils Tests', () => {
   const mockRoutes: Route[] = [
-    { id: 1, trips: 2, cost: 20, isHalbtaxPrice: false },
-    { id: 2, trips: 1, cost: 50, isHalbtaxPrice: false }
+    makeRoute({ id: 1, trips: 2, cost: 20, isHalbtaxPrice: false }),
+    makeRoute({ id: 2, trips: 1, cost: 50, isHalbtaxPrice: false })
   ];
 
   const mockRoutesWithHalbtax: Route[] = [
-    { id: 1, trips: 2, cost: 20, isHalbtaxPrice: false },
-    { id: 2, trips: 1, cost: 25, isHalbtaxPrice: true } // Already halbtax price
+    makeRoute({ id: 1, trips: 2, cost: 20, isHalbtaxPrice: false }),
+    makeRoute({ id: 2, trips: 1, cost: 25, isHalbtaxPrice: true }) // Already halbtax price
   ];
 
   describe('calculateYearlySpending', () => {
     test('should calculate yearly spending for simple mode', () => {
-      const result = calculateYearlySpending('simple', mockRoutes, 0);
-      // Route 1: 2 trips * 20 CHF * 52 weeks = 2080 CHF
-      // Route 2: 1 trip * 50 CHF * 52 weeks = 2600 CHF
-      // Total: 4680 CHF
-      expect(result).toBe(4680);
+      const result = calculateYearlySpending(makeInputs({ routes: mockRoutes }));
+      // Route 1: 2 trips * 20 CHF * 51.96 weeks = 2078.4 CHF
+      // Route 2: 1 trip * 50 CHF * 51.96 weeks = 2598 CHF
+      // Total: 4676.4 CHF
+      expect(result).toBeCloseTo(4676.4, 6);
     });
 
     test('should calculate yearly spending for simple mode with halbtax prices', () => {
-      const result = calculateYearlySpending('simple', mockRoutesWithHalbtax, 0);
-      // Route 1: 2 trips * 20 CHF * 52 weeks = 2080 CHF
-      // Route 2: 1 trip * 25 CHF * 52 weeks * 2 (double for halbtax) = 2600 CHF
-      // Total: 4680 CHF
-      expect(result).toBe(4680);
+      const result = calculateYearlySpending(makeInputs({ routes: mockRoutesWithHalbtax }));
+      // Route 1: 2 trips * 20 CHF * 51.96 weeks = 2078.4 CHF
+      // Route 2: 1 trip * 25 CHF * 51.96 weeks * 2 (double for halbtax) = 2598 CHF
+      // Total: 4676.4 CHF
+      expect(result).toBeCloseTo(4676.4, 6);
     });
 
     test('should use direct spending for direct mode', () => {
-      const result = calculateYearlySpending('direct', mockRoutes, 3000);
+      const result = calculateYearlySpending(makeInputs({ inputMode: 'direct', routes: mockRoutes, yearlySpendingDirect: 3000 }));
       expect(result).toBe(3000);
     });
 
     test('should handle empty routes array', () => {
-      const result = calculateYearlySpending('simple', [], 0);
+      const result = calculateYearlySpending(makeInputs({ routes: [] }));
       expect(result).toBe(0);
     });
 
     test('should handle routes with zero trips or cost', () => {
       const zeroRoutes: Route[] = [
-        { id: 1, trips: 0, cost: 20, isHalbtaxPrice: false },
-        { id: 2, trips: 2, cost: 0, isHalbtaxPrice: false }
+        makeRoute({ id: 1, trips: 0, cost: 20, isHalbtaxPrice: false }),
+        makeRoute({ id: 2, trips: 2, cost: 0, isHalbtaxPrice: false })
       ];
-      const result = calculateYearlySpending('simple', zeroRoutes, 0);
+      const result = calculateYearlySpending(makeInputs({ routes: zeroRoutes }));
       expect(result).toBe(0);
     });
   });
 
   describe('calculateHalbtaxTicketCosts', () => {
     test('should calculate halbtax ticket costs for simple mode', () => {
-      const result = calculateHalbtaxTicketCosts('simple', mockRoutes, 4680);
-      // Route 1: 2 trips * 20 CHF * 52 weeks / 2 = 1040 CHF (50% discount)
-      // Route 2: 1 trip * 50 CHF * 52 weeks / 2 = 1300 CHF (50% discount)
-      // Total: 2340 CHF
-      expect(result).toBe(2340);
+      const result = calculateHalbtaxTicketCosts(calculateYearlySpending(makeInputs({ routes: mockRoutes })));
+      // Route 1: 2 trips * 20 CHF * 51.96 weeks / 2 = 1039.2 CHF (50% discount)
+      // Route 2: 1 trip * 50 CHF * 51.96 weeks / 2 = 1299 CHF (50% discount)
+      // Total: 2338.2 CHF
+      expect(result).toBeCloseTo(2338.2, 6);
     });
 
     test('should calculate halbtax ticket costs for simple mode with already halbtax prices', () => {
-      const result = calculateHalbtaxTicketCosts('simple', mockRoutesWithHalbtax, 4680);
-      // Route 1: 2 trips * 20 CHF * 52 weeks / 2 = 1040 CHF (50% discount)
-      // Route 2: 1 trip * 25 CHF * 52 weeks = 1300 CHF (already halbtax, no additional discount)
-      // Total: 2340 CHF
-      expect(result).toBe(2340);
+      const result = calculateHalbtaxTicketCosts(calculateYearlySpending(makeInputs({ routes: mockRoutesWithHalbtax })));
+      // Route 1: 2 trips * 20 CHF * 51.96 weeks / 2 = 1039.2 CHF (50% discount)
+      // Route 2: 1 trip * 25 CHF * 51.96 weeks = 1299 CHF (already halbtax, no additional discount)
+      // Total: 2338.2 CHF
+      expect(result).toBeCloseTo(2338.2, 6);
     });
 
     test('should calculate halbtax ticket costs for direct mode', () => {
-      const result = calculateHalbtaxTicketCosts('direct', mockRoutes, 3000);
+      const result = calculateHalbtaxTicketCosts(calculateYearlySpending(makeInputs({ inputMode: 'direct', routes: mockRoutes, yearlySpendingDirect: 3000 })));
       expect(result).toBe(1500); // 50% of yearly spending
     });
 
     test('should handle fractional costs correctly', () => {
       const fractionalRoutes: Route[] = [
-        { id: 1, trips: 1.5, cost: 30.50, isHalbtaxPrice: false }
+        makeRoute({ id: 1, trips: 1.5, cost: 30.50, isHalbtaxPrice: false })
       ];
-      const result = calculateHalbtaxTicketCosts('simple', fractionalRoutes, 0);
-      // 1.5 trips * 30.50 CHF * 52 weeks / 2 = 1189.5 CHF
-      expect(result).toBe(1189.5);
+      const result = calculateHalbtaxTicketCosts(calculateYearlySpending(makeInputs({ routes: fractionalRoutes })));
+      // 1.5 trips * 30.50 CHF * 51.96 weeks / 2 = 1188.585 CHF
+      expect(result).toBeCloseTo(1188.585, 6);
     });
   });
 
@@ -170,7 +171,7 @@ describe('Calculation Utils Tests', () => {
   });
 
   describe('calculateFareOptions - Integration Tests', () => {
-    const baseInputs: CalculationInputs = {
+    const baseInputs: CalculationInputs = makeInputs({
       age: 'erwachsene',
       isFirstClass: false,
       isNewCustomer: true,
@@ -178,17 +179,17 @@ describe('Calculation Utils Tests', () => {
       inputMode: 'simple',
       routes: mockRoutes,
       yearlySpendingDirect: 0
-    };
+    });
 
     test('should calculate all fare options correctly', () => {
       const result = calculateFareOptions(baseInputs);
       
-      expect(result.yearlySpendingFull).toBe(4680);
-      expect(result.halbtaxTicketCosts).toBe(2340);
-      expect(result.noAboTotal).toBe(4680);
-      expect(result.halbtaxTotal).toBe(2535); // 2340 + 195
+      expect(result.yearlySpendingFull).toBeCloseTo(4676.4, 6);
+      expect(result.halbtaxTicketCosts).toBeCloseTo(2338.2, 6);
+      expect(result.noAboTotal).toBeCloseTo(4676.4, 6);
+      expect(result.halbtaxTotal).toBeCloseTo(2533.2, 6); // 2338.2 + 195
       expect(result.gaTotal).toBe(4095);
-      expect(result.options).toHaveLength(6); // none, halbtax, 3 halbtax plus, ga
+      expect(result.options).toHaveLength(7); // none, halbtax, 3 halbtax plus, ga, streckenabo
       expect(result.bestOption.type).toBe('halbtaxplus');
     });
 
@@ -196,7 +197,7 @@ describe('Calculation Utils Tests', () => {
       const youthInputs = { ...baseInputs, age: 'jugend' as const };
       const result = calculateFareOptions(youthInputs);
       
-      expect(result.halbtaxTotal).toBe(2460); // 2340 + 120 (youth halbtax price)
+      expect(result.halbtaxTotal).toBeCloseTo(2458.2, 6); // 2338.2 + 120 (youth halbtax price)
       expect(result.gaTotal).toBe(2875); // Youth GA price
       expect(result.bestOption.type).toBe('halbtaxplus');
     });
@@ -213,7 +214,7 @@ describe('Calculation Utils Tests', () => {
       const loyaltyInputs = { ...baseInputs, isNewCustomer: false };
       const result = calculateFareOptions(loyaltyInputs);
       
-      expect(result.halbtaxTotal).toBe(2515); // 2340 + 175 (loyalty halbtax price)
+      expect(result.halbtaxTotal).toBeCloseTo(2513.2, 6); // 2338.2 + 175 (loyalty halbtax price)
     });
 
     test('should handle direct input mode', () => {
@@ -266,8 +267,8 @@ describe('Calculation Utils Tests', () => {
       const halbtaxRoutesInputs = { ...baseInputs, routes: mockRoutesWithHalbtax };
       const result = calculateFareOptions(halbtaxRoutesInputs);
       
-      expect(result.yearlySpendingFull).toBe(4680);
-      expect(result.halbtaxTicketCosts).toBe(2340);
+      expect(result.yearlySpendingFull).toBeCloseTo(4676.4, 6);
+      expect(result.halbtaxTicketCosts).toBeCloseTo(2338.2, 6);
     });
 
     test('should respect halbtax plus reload toggle', () => {
@@ -295,7 +296,7 @@ describe('Calculation Utils Tests', () => {
       const seniorInputs = { ...baseInputs, age: 'senior' as const };
       const result = calculateFareOptions(seniorInputs);
       
-      expect(result.halbtaxTotal).toBe(2535); // Same as adult halbtax price
+      expect(result.halbtaxTotal).toBeCloseTo(2533.2, 6); // Same as adult halbtax price
       expect(result.gaTotal).toBe(3260); // Senior GA discount
     });
 
@@ -303,14 +304,14 @@ describe('Calculation Utils Tests', () => {
       const disabilityInputs = { ...baseInputs, age: 'behinderung' as const };
       const result = calculateFareOptions(disabilityInputs);
       
-      expect(result.halbtaxTotal).toBe(2535); // Same as adult halbtax price
+      expect(result.halbtaxTotal).toBeCloseTo(2533.2, 6); // Same as adult halbtax price
       expect(result.gaTotal).toBe(2725); // Disability GA discount
     });
   });
 
   describe('Edge Cases and Error Handling', () => {
     test('should handle very high costs', () => {
-      const highCostInputs: CalculationInputs = {
+      const highCostInputs: CalculationInputs = makeInputs({
         age: 'erwachsene',
         isFirstClass: false,
         isNewCustomer: true,
@@ -318,42 +319,42 @@ describe('Calculation Utils Tests', () => {
         inputMode: 'direct',
         routes: [],
         yearlySpendingDirect: 50000
-      };
+      });
       
       const result = calculateFareOptions(highCostInputs);
       expect(result.bestOption.type).toBe('ga');
     });
 
     test('should handle fractional trip numbers', () => {
-      const fractionalInputs: CalculationInputs = {
+      const fractionalInputs: CalculationInputs = makeInputs({
         age: 'erwachsene',
         isFirstClass: false,
         isNewCustomer: true,
         allowHalbtaxPlusReload: true,
         inputMode: 'simple',
-        routes: [{ id: 1, trips: 1.5, cost: 33.33, isHalbtaxPrice: false }],
+        routes: [makeRoute({ id: 1, trips: 1.5, cost: 33.33, isHalbtaxPrice: false })],
         yearlySpendingDirect: 0
-      };
+      });
       
       const result = calculateFareOptions(fractionalInputs);
-      expect(result.yearlySpendingFull).toBeCloseTo(2599.74, 2);
+      expect(result.yearlySpendingFull).toBeCloseTo(2597.74, 2);
     });
 
     test('should maintain calculation precision', () => {
-      const precisionInputs: CalculationInputs = {
+      const precisionInputs: CalculationInputs = makeInputs({
         age: 'erwachsene',
         isFirstClass: false,
         isNewCustomer: true,
         allowHalbtaxPlusReload: true,
         inputMode: 'simple',
-        routes: [{ id: 1, trips: 3.7, cost: 27.85, isHalbtaxPrice: false }],
+        routes: [makeRoute({ id: 1, trips: 3.7, cost: 27.85, isHalbtaxPrice: false })],
         yearlySpendingDirect: 0
-      };
+      });
       
       const result = calculateFareOptions(precisionInputs);
       // Should maintain precision throughout calculations
-      expect(result.yearlySpendingFull).toBe(3.7 * 27.85 * 52);
-      expect(result.halbtaxTicketCosts).toBe((3.7 * 27.85 * 52) / 2);
+      expect(result.yearlySpendingFull).toBe(3.7 * 27.85 * (12 * 4.33));
+      expect(result.halbtaxTicketCosts).toBe((3.7 * 27.85 * (12 * 4.33)) / 2);
     });
   });
 });

@@ -6,15 +6,172 @@ import {
   getHalbtaxPlusOptions,
   getHalbtaxPlusBonus,
   getAgeGroupFromAge,
+  getAgeGroupWithoutDisability,
   AgeGroup,
+  HalbtaxAgeGroup,
   HalbtaxPlusOption,
+  getGARefund,
   getMonthlyGAPrice,
+  getOneMonthGAPrice,
   gaFamilia,
   dogPrices,
-  bikePrices
+  bikePrices,
+  getStreckenaboPrices,
+  STRECKENABO_MONTHS_PER_ANNUAL_PRICE,
+  isHalbtaxAvailable,
+  lowestRoundTripPrices,
+  paysReducedPrice
 } from './pricing';
 
 describe('SBB Pricing Tests', () => {
+  describe('getStreckenaboPrices', () => {
+    const adults = getStreckenaboPrices('erwachsene', false);
+    const young = getStreckenaboPrices('jugend', false);
+    const firstClass = getStreckenaboPrices('erwachsene', true);
+    const monthly = (annualPass: number) => annualPass / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
+    // Without the error of the binary fractions, which would round up to the next step
+    const roundUp = (value: number, step: number) => Math.ceil(Number((value / step).toFixed(6))) * step;
+
+    test('should cover the distances from 1 to 250 km', () => {
+      // T650 (edition 13.12.2026), section 4.2.1, and T601 (same edition), section 11
+      expect(adults[0]).toEqual({ roundTrip: 6.6, annualPass: 639 });
+      expect(young[0]).toEqual({ roundTrip: 6.6, annualPass: 468 });
+      expect(firstClass[0]).toEqual({ roundTrip: 11.2, annualPass: 1062 });
+      expect(adults[adults.length - 1]).toEqual({ roundTrip: 152, annualPass: 6111 });
+      expect(young[young.length - 1]).toEqual({ roundTrip: 152, annualPass: 4437 });
+      expect(firstClass[firstClass.length - 1]).toEqual({ roundTrip: 260, annualPass: 10089 });
+      // 54 distances, of which 5-6 km and 7-8 km have the same ticket price
+      [adults, young, firstClass].forEach(prices => expect(prices).toHaveLength(53));
+    });
+
+    test('should have both passes for 5-8 km, where tickets have one price', () => {
+      expect(adults[1]).toEqual({ roundTrip: 8, annualPass: 900, shorterDistancePass: 765 });
+      expect(young[1]).toEqual({ roundTrip: 8, annualPass: 657, shorterDistancePass: 558 });
+      expect(firstClass[1]).toEqual({ roundTrip: 13.6, annualPass: 1485, shorterDistancePass: 1269 });
+      // Every other ticket price belongs to one pass
+      [adults, young, firstClass].forEach(prices =>
+        expect(prices.filter(price => price.shorterDistancePass !== undefined)).toEqual([prices[1]])
+      );
+    });
+
+    test('should have monthly passes for whole francs', () => {
+      // T650, sections 4.1.5 and 4.1.7: monthly prices are rounded up to whole francs, and an annual pass costs nine of them
+      [adults, young, firstClass].flat().forEach(({ annualPass, shorterDistancePass = annualPass }) => {
+        expect(Number.isInteger(monthly(annualPass))).toBe(true);
+        expect(Number.isInteger(monthly(shorterDistancePass))).toBe(true);
+      });
+    });
+
+    test('should follow the rules of the tariff at every distance', () => {
+      adults.forEach(({ roundTrip, annualPass }, index) => {
+        // T601, sections 10.1.2 and 10.2.1: 1.70 times the 2nd class, rounded up to CHF 0.20 and from CHF 28 to CHF 1
+        const single = roundTrip / 2;
+        const singleFirst = roundUp(single * 1.7, single < 28 ? 0.2 : 1);
+        // The lowest price is CHF 5.60, and the rule would give 5.80
+        expect(firstClass[index].roundTrip).toBeCloseTo(index === 0 ? 11.2 : singleFirst * 2, 6);
+        expect(young[index].roundTrip).toBe(roundTrip);
+
+        // T650, sections 4.1.4 and 4.1.5: shares of the monthly pass for adults, rounded up to whole francs
+        expect(monthly(firstClass[index].annualPass)).toBe(roundUp(monthly(annualPass) * 1.65, 1));
+        expect(monthly(young[index].annualPass)).toBe(roundUp(monthly(annualPass) * 0.725, 1));
+      });
+    });
+
+    test('should rise from row to row', () => {
+      [adults, young, firstClass].forEach(prices =>
+        prices.slice(1).forEach((price, index) => {
+          expect(price.roundTrip).toBeGreaterThan(prices[index].roundTrip);
+          expect(price.annualPass).toBeGreaterThan(prices[index].annualPass);
+        })
+      );
+    });
+
+    test('should have a price for young people from 6 to 24.99 years in 2nd class only', () => {
+      expect(getStreckenaboPrices('kind', false)).toBe(young);
+      (['fuenfundzwanzig', 'senior', 'behinderung'] as AgeGroup[]).forEach(age =>
+        expect(getStreckenaboPrices(age, false)).toBe(adults)
+      );
+      (['kind', 'jugend', 'senior'] as AgeGroup[]).forEach(age => expect(getStreckenaboPrices(age, true)).toBe(firstClass));
+    });
+
+    // T603 (edition 13.12.2026), section 4.1
+    describe('to and from Geneva airport', () => {
+      const at = (roundTrip: number, ageGroup: AgeGroup = 'erwachsene', isFirstClass = false) =>
+        getStreckenaboPrices(ageGroup, isFirstClass, true).find(price => price.roundTrip === roundTrip);
+
+      test.each<[string, number, number, number | undefined]>([
+        // Pass prices that SBB shows for these routes, nine times the monthly price
+        ['Bern, 185 km for tickets and 175 km for passes', 122, 4869, undefined],
+        ['Fribourg, 149 and 139 km', 100, 4158, undefined],
+        ['Lausanne, 80 and 70 km', 60, 2952, 2880],
+        // The pass for 141 km is the one for the shorter distance
+        ['Neuchâtel, 151 and 141 km', 106, 4338, 4248]
+      ])('should have the pass for %s', (_, roundTrip, annualPass, shorterDistancePass) => {
+        expect(at(roundTrip)).toEqual({ roundTrip, annualPass, shorterDistancePass });
+      });
+
+      test('should be for 6 km at least', () => {
+        expect(at(13.2)).toEqual({ roundTrip: 13.2, annualPass: 765 }); // 13 km for tickets from Genève
+        expect(at(14.8)).toEqual({ roundTrip: 14.8, annualPass: 765 });
+        expect(at(16.4)).toEqual({ roundTrip: 16.4, annualPass: 900 }); // 17-18 km, so 7-8 km
+        // No ticket is cheaper than the one from Genève
+        expect(getStreckenaboPrices('erwachsene', false, true)[0].roundTrip).toBe(13.2);
+      });
+
+      // T601, section 11: tickets for 251-260 km
+      test('should have the longest pass for tickets of up to 260 km', () => {
+        expect(at(152)).toEqual({ roundTrip: 152, annualPass: 5931 }); // 241-250 km, so 231-240 km
+        expect(at(158)).toEqual({ roundTrip: 158, annualPass: 6111 }); // 251-260 km, so 241-250 km
+        expect(at(158, 'jugend')).toEqual({ roundTrip: 158, annualPass: 4437 });
+        expect(at(270, 'erwachsene', true)).toEqual({ roundTrip: 270, annualPass: 10089 });
+        // The next ticket is for 261-270 km, and there is no pass for 251-260 km
+        const lastOf = (isFirstClass: boolean, isGenevaAirport: boolean) =>
+          getStreckenaboPrices('erwachsene', isFirstClass, isGenevaAirport).slice(-1)[0];
+        expect(lastOf(false, true).roundTrip).toBe(158);
+        expect(lastOf(true, true).roundTrip).toBe(270);
+        // Other routes keep the range of the passes
+        expect(lastOf(false, false)).toEqual({ roundTrip: 152, annualPass: 6111 });
+        expect(lastOf(true, false)).toEqual({ roundTrip: 260, annualPass: 10089 });
+      });
+
+      test('should have a table for each age and class', () => {
+        expect(at(122, 'jugend')).toEqual({ roundTrip: 122, annualPass: 3537 });
+        expect(at(122, 'kind')).toEqual({ roundTrip: 122, annualPass: 3537 });
+        expect(at(208, 'jugend', true)).toEqual({ roundTrip: 208, annualPass: 8037 });
+      });
+
+      test('should never cost more than the pass for the distance of the ticket', () => {
+        ([['erwachsene', false], ['jugend', false], ['erwachsene', true]] as const).forEach(([ageGroup, isFirstClass]) => {
+          const others = getStreckenaboPrices(ageGroup, isFirstClass);
+          // Without the last one, because no pass is for the distance of its ticket
+          const prices = getStreckenaboPrices(ageGroup, isFirstClass, true).slice(0, -1);
+          expect(prices.map(price => price.roundTrip)).toEqual(others.slice(-prices.length).map(price => price.roundTrip));
+          prices.forEach(({ annualPass, shorterDistancePass = 0 }, index) => {
+            expect(annualPass).toBeLessThan(others.slice(-prices.length)[index].annualPass);
+            expect(shorterDistancePass).toBeLessThan(annualPass);
+          });
+        });
+      });
+    });
+  });
+
+  describe('Reduced prices', () => {
+    test('should be for children only without a subscription', () => {
+      // T600 (edition 13.12.2026), section 2.3.1
+      expect(paysReducedPrice('kind')).toBe(true);
+      (['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[])
+        .forEach(age => expect(paysReducedPrice(age)).toBe(false));
+    });
+
+    test('should have the lowest prices of the tariff', () => {
+      // T601 (edition 13.12.2026), section 10.2.1
+      expect(lowestRoundTripPrices).toEqual({ full: 6.6, reduced: 3.4 });
+      expect(getStreckenaboPrices('erwachsene', false)[0].roundTrip).toBe(lowestRoundTripPrices.full);
+      // In 1st class the lowest reduced price is CHF 5.60, half of the lowest full price
+      expect(getStreckenaboPrices('erwachsene', true)[0].roundTrip / 2).toBe(5.6);
+    });
+  });
+
   describe('getPricing', () => {
     test('should return pricing structure', () => {
       const pricing = getPricing();
@@ -32,7 +189,6 @@ describe('SBB Pricing Tests', () => {
 
   describe('getHalbtaxPrice', () => {
     test('should return correct new customer prices for all age groups', () => {
-      expect(getHalbtaxPrice('kind', true)).toBe(120);
       expect(getHalbtaxPrice('jugend', true)).toBe(120);
       expect(getHalbtaxPrice('fuenfundzwanzig', true)).toBe(195);
       expect(getHalbtaxPrice('erwachsene', true)).toBe(195);
@@ -41,12 +197,19 @@ describe('SBB Pricing Tests', () => {
     });
 
     test('should return correct loyalty prices for all age groups', () => {
-      expect(getHalbtaxPrice('kind', false)).toBe(100);
       expect(getHalbtaxPrice('jugend', false)).toBe(100);
       expect(getHalbtaxPrice('fuenfundzwanzig', false)).toBe(175);
       expect(getHalbtaxPrice('erwachsene', false)).toBe(175);
       expect(getHalbtaxPrice('senior', false)).toBe(175);
       expect(getHalbtaxPrice('behinderung', false)).toBe(175);
+    });
+
+    test('should not exist for children', () => {
+      // T654 (edition 13.12.2026), sections 5.2 and 5.3.2.1: from 16 years
+      expect(isHalbtaxAvailable('kind')).toBe(false);
+      expect(sbbPricing.halbtax).not.toHaveProperty('kind');
+      (['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[])
+        .forEach(age => expect(isHalbtaxAvailable(age)).toBe(true));
     });
 
     test('should default to new customer price when no boolean provided', () => {
@@ -61,6 +224,27 @@ describe('SBB Pricing Tests', () => {
       const prices = (['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[])
         .map(age => [getMonthlyGAPrice(age, false), getMonthlyGAPrice(age, true)]);
       expect(prices).toEqual([[170, 270], [265, 415], [315, 495], [365, 585], [295, 465], [245, 380]]);
+    });
+
+    test('should return correct prices for the GA for one month', () => {
+      const prices = (['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior'] as AgeGroup[])
+        .map(age => [getOneMonthGAPrice(age), getOneMonthGAPrice(age, true)]);
+      expect(prices).toEqual([[310, 520], [310, 520], [465, 730], [465, 730], [465, 730]]);
+      // Travellers with disabilities pay the price for their age
+      expect([true, false].map(isUnder25 => getOneMonthGAPrice(getAgeGroupWithoutDisability('behinderung', isUnder25)))).toEqual([310, 465]);
+    });
+
+    // T600.9 (edition 13.12.2026), section 6.2.2.1
+    test('should give back a part of the annual GA that depends on the months used', () => {
+      const percentLeft = [6, 7, 8, 9, 10, 11].map(months => getGARefund('erwachsene', false, months).refund / 4095 * 100);
+      [46, 37, 28, 19, 10, 1].forEach((percent, index) => expect(percentLeft[index]).toBeCloseTo(percent, 6));
+      // The fee is the same for every price (section 1.4.1)
+      (['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[]).forEach(age => [false, true].forEach(isFirstClass => {
+        const paid = getGAPrice(age, isFirstClass);
+        expect(getGARefund(age, isFirstClass, 8)).toEqual({
+          paid, refund: expect.closeTo(paid * 0.28, 6), fee: 10, payout: expect.closeTo(paid * 0.28 - 10, 6)
+        });
+      }));
     });
 
     test('should have correct GA Familia prices', () => {
@@ -197,7 +381,7 @@ describe('SBB Pricing Tests', () => {
 
   describe('Pricing Structure Validation', () => {
     test('should have all required age groups in halbtax pricing', () => {
-      const ageGroups: AgeGroup[] = ['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'];
+      const ageGroups: HalbtaxAgeGroup[] = ['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'];
       ageGroups.forEach(ageGroup => {
         expect(sbbPricing.halbtax[ageGroup]).toBeDefined();
         expect(sbbPricing.halbtax[ageGroup].newCustomer).toBeGreaterThan(0);
@@ -259,7 +443,7 @@ describe('SBB Pricing Tests', () => {
     });
 
     test('should have loyalty prices lower than new customer prices', () => {
-      const ageGroups: AgeGroup[] = ['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'];
+      const ageGroups: HalbtaxAgeGroup[] = ['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'];
       ageGroups.forEach(ageGroup => {
         expect(sbbPricing.halbtax[ageGroup].loyaltyPrice)
           .toBeLessThan(sbbPricing.halbtax[ageGroup].newCustomer);

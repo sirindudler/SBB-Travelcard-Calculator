@@ -49,6 +49,41 @@ describe('Visitor guide', () => {
     expect(removeAdult).not.toBeDisabled();
   });
 
+  test.each([
+    ['en', '1day', '2days'],
+    ['de', '1Tag', '2Tage'],
+    ['fr', '1jour', '2jours'],
+    ['it', '1giorno', '2giorni']
+  ])('should use the singular for one day in "%s"', (language, one, two) => {
+    renderAt(language);
+    // The days in Switzerland, and the days with longer train trips that they limit
+    const labels = [visitorTranslations[language].stayDaysLabel, visitorTranslations[language].travelDaysLabel];
+    const readDays = () => labels.map(label => screen.getByRole('button', { name: `${label} −` }).nextElementSibling!.textContent);
+    const removeDay = screen.getByRole('button', { name: `${labels[0]} −` });
+
+    // Default: 7 days, 4 of them with longer trips
+    [6, 5, 4, 3, 2].forEach(() => fireEvent.click(removeDay));
+    expect(readDays()).toEqual([two, two]);
+    fireEvent.click(removeDay);
+    expect(readDays()).toEqual([one, one]);
+  });
+
+  test.each([
+    ['en', 'en', '0days'],
+    ['de', 'de', '0Tage'],
+    // French uses the singular for zero
+    ['fr', 'fr', '0jour'],
+    ['it', 'it', '0giorni'],
+    // The guide is in English for Romansh
+    ['rm', 'en', '0days']
+  ])('should show no days with longer trips in "%s"', (language, textLanguage, none) => {
+    renderAt(language);
+    const removeDay = screen.getByRole('button', { name: `${visitorTranslations[textLanguage].travelDaysLabel} −` });
+    // Default: 4 days
+    [3, 2, 1, 0].forEach(() => fireEvent.click(removeDay));
+    expect(removeDay.nextElementSibling).toHaveTextContent(new RegExp(`^${none}$`));
+  });
+
   test('should open in the language chosen in the calculator', () => {
     renderAt('fr');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Vacances en Suisse');

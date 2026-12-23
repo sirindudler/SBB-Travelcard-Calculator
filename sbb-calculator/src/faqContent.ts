@@ -43,7 +43,7 @@ const de: FaqSection = {
     },
     {
       q: 'Kann ich das GA auch monatlich bezahlen?',
-      a: 'Ja. Das GA Erwachsene 2. Klasse kostet bei monatlicher Zahlung aktuell CHF {gaMonthly} pro Monat. Die Mindestvertragsdauer beträgt sechs Monate, danach kannst du mit einem Monat Frist auf das Ende jedes Abomonats kündigen. Aufs ganze Jahr gerechnet ist die Jahreszahlung günstiger. Brauchst du das GA nur {gaMonthsBreakeven} Monate oder weniger, fährst du mit der Monatszahlung besser. Der Rechner berücksichtigt das, wenn du bei deinen Strecken eine kürzere Dauer angibst.',
+      a: 'Ja. Das GA Erwachsene 2. Klasse kostet bei monatlicher Zahlung aktuell CHF {gaMonthly} pro Monat. Die Mindestvertragsdauer beträgt sechs Monate, danach kannst du mit einem Monat Frist auf das Ende jedes Abomonats kündigen. Aufs ganze Jahr gerechnet ist die Jahreszahlung günstiger. Brauchst du das GA nur {gaMonthsBreakeven} Monate oder weniger, fährst du mit der Monatszahlung besser. Für höchstens {gaOneMonthMax} Monate sind einzelne GA-Monatskarten für je CHF {gaOneMonth} noch günstiger. Sie haben keine Mindestvertragsdauer und verlängern sich nicht automatisch. Der Rechner berücksichtigt das, wenn du bei deinen Strecken eine kürzere Dauer angibst.',
     },
     {
       q: 'Kann ich mein GA pausieren, zum Beispiel in den Ferien?',
@@ -125,7 +125,7 @@ const en: FaqSection = {
     },
     {
       q: 'Can I pay for the GA monthly?',
-      a: 'Yes. The adult GA in 2nd class currently costs CHF {gaMonthly} per month with monthly payment. The minimum term is six months; after that you can cancel at the end of any month with one month’s notice. Over a full year, paying annually is cheaper. If you only need the GA for {gaMonthsBreakeven} months or fewer, monthly payment is the better deal. The calculator takes this into account when you enter a shorter duration for your routes.',
+      a: 'Yes. The adult GA in 2nd class currently costs CHF {gaMonthly} per month with monthly payment. The minimum term is six months; after that you can cancel at the end of any month with one month’s notice. Over a full year, paying annually is cheaper. If you only need the GA for {gaMonthsBreakeven} months or fewer, monthly payment is the better deal. For up to {gaOneMonthMax} months, separate 1-month GA Travelcards for CHF {gaOneMonth} each are cheaper still. They have no minimum term and do not renew automatically. The calculator takes this into account when you enter a shorter duration for your routes.',
     },
     {
       q: 'Can I pause my GA, for example during holidays?',
@@ -207,7 +207,7 @@ const fr: FaqSection = {
     },
     {
       q: "Puis-je payer l'AG mensuellement ?",
-      a: "Oui. L'AG adulte en 2e classe coûte actuellement CHF {gaMonthly} par mois en paiement mensuel. La durée minimale du contrat est de six mois ; ensuite, vous pouvez résilier pour la fin de chaque mois d'abonnement avec un mois de préavis. Sur une année complète, le paiement annuel est plus avantageux. Si vous n'avez besoin de l'AG que {gaMonthsBreakeven} mois ou moins, le paiement mensuel est plus intéressant. Le calculateur en tient compte si vous indiquez une durée plus courte pour vos trajets.",
+      a: "Oui. L'AG adulte en 2e classe coûte actuellement CHF {gaMonthly} par mois en paiement mensuel. La durée minimale du contrat est de six mois ; ensuite, vous pouvez résilier pour la fin de chaque mois d'abonnement avec un mois de préavis. Sur une année complète, le paiement annuel est plus avantageux. Si vous n'avez besoin de l'AG que {gaMonthsBreakeven} mois ou moins, le paiement mensuel est plus intéressant. Jusqu'à {gaOneMonthMax} mois, des cartes mensuelles AG à CHF {gaOneMonth} chacune sont encore moins chères. Elles n'ont pas de durée minimale et ne se renouvellent pas automatiquement. Le calculateur en tient compte si vous indiquez une durée plus courte pour vos trajets.",
     },
     {
       q: "Puis-je mettre mon AG en pause, par exemple pendant les vacances ?",
@@ -289,7 +289,7 @@ const it: FaqSection = {
     },
     {
       q: "Posso pagare l'AG mensilmente?",
-      a: "Sì. L'AG per adulti in 2ª classe costa attualmente CHF {gaMonthly} al mese con pagamento mensile. La durata minima del contratto è di sei mesi; dopo puoi disdire per la fine di ogni mese d'abbonamento con un mese di preavviso. Su un anno intero il pagamento annuale è più conveniente. Se ti serve l'AG solo per {gaMonthsBreakeven} mesi o meno, il pagamento mensile conviene di più. Il calcolatore ne tiene conto se indichi una durata più breve per i tuoi percorsi.",
+      a: "Sì. L'AG per adulti in 2ª classe costa attualmente CHF {gaMonthly} al mese con pagamento mensile. La durata minima del contratto è di sei mesi; dopo puoi disdire per la fine di ogni mese d'abbonamento con un mese di preavviso. Su un anno intero il pagamento annuale è più conveniente. Se ti serve l'AG solo per {gaMonthsBreakeven} mesi o meno, il pagamento mensile conviene di più. Fino a {gaOneMonthMax} mesi, singole carte mensili AG a CHF {gaOneMonth} ciascuna costano ancora meno. Non hanno una durata minima e non si rinnovano automaticamente. Il calcolatore ne tiene conto se indichi una durata più breve per i tuoi percorsi.",
     },
     {
       q: "Posso sospendere il mio AG, ad esempio durante le vacanze?",

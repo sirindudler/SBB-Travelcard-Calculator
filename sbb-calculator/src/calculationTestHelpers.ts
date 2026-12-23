@@ -17,6 +17,7 @@ export const makeRoute = (overrides: Partial<Route> = {}): Route => ({
 /** The app's default settings (adult, 2nd class, new customer) without any travel. */
 export const makeInputs = ({ routes = [], ...overrides }: InputOverrides = {}): CalculationInputs => ({
   age: 'erwachsene',
+  isUnder25: false,
   isFirstClass: false,
   isNewCustomer: true,
   getFreeHalbtax: false,

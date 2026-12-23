@@ -659,6 +659,33 @@ describe('Streckenabo', () => {
     });
   });
 
+  // T650 (edition 13.12.2026), section 2.1.2: the pass for young people goes by age alone
+  describe('for travellers with disabilities', () => {
+    const estimateFor = (settings: Parameters<typeof makeInputs>[0], overrides: Parameters<typeof makeRoute>[0] = {}) =>
+      calculateFareOptions(makeInputs({ age: 'behinderung', ...settings, routes: [{ trips: 2, cost: 20, ...overrides }] })).streckenabos[0];
+
+    test('should charge the price for young people under 25', () => {
+      expect(estimateFor({ isUnder25: true })).toMatchObject({ annualPrice: expect.closeTo(1808.15, 6), price: expect.closeTo(1808.15, 6) });
+      expect(estimateFor({ isUnder25: true }, { durationMonths: 1 }).price).toBeCloseTo(1808.15 / 9, 6);
+      // Tickets for CHF 2078.40
+      expect(estimateFor({ isUnder25: true }).isWorthwhile).toBe(true);
+    });
+
+    test('should charge the price for adults from 25 years on and in 1st class', () => {
+      expect(estimateFor({ isUnder25: false })).toMatchObject({ annualPrice: expect.closeTo(2494, 6), isWorthwhile: false });
+      expect(estimateFor({ isUnder25: true, isFirstClass: true }).annualPrice).toBe(1908);
+    });
+
+    test('should not change anything for the other groups', () => {
+      (['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior'] as AgeGroup[]).forEach(age =>
+        [false, true].forEach(isFirstClass => {
+          const inputs = makeInputs({ age, isFirstClass, routes: [{ trips: 3, cost: 25 }], additionalBudget: 500 });
+          expect(calculateFareOptions({ ...inputs, isUnder25: true })).toEqual(calculateFareOptions(inputs));
+        })
+      );
+    });
+  });
+
   describe('in 1st class', () => {
     const estimateFirstClass = (overrides: Parameters<typeof makeRoute>[0]) =>
       calculateFareOptions(makeInputs({ isFirstClass: true, routes: [overrides ?? {}] })).streckenabos[0];
@@ -736,6 +763,7 @@ describe('Streckenabo', () => {
 describe('Break-even points', () => {
   const settings: SubscriptionSettings = {
     age: 'erwachsene',
+    isUnder25: false,
     isFirstClass: false,
     isNewCustomer: true,
     getFreeHalbtax: false,

@@ -65,6 +65,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     document.documentElement.lang = language;
   }, [language]);
   const [isFirstClass, setIsFirstClass] = useState<boolean>(false);
+  const [isUnder25, setIsUnder25] = useState<boolean>(false); // Only for travellers with disabilities
   const [hasExistingHalbtax, setHasExistingHalbtax] = useState<boolean>(false);
   const [getFreeHalbtax, setGetFreeHalbtax] = useState<boolean>(false);
   const [hasHundePass, setHasHundePass] = useState<boolean>(false);
@@ -364,6 +365,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
 
   const fareInputs = useMemo((): CalculationInputs<Route> => ({
     age,
+    isUnder25,
     isFirstClass,
     isNewCustomer: !hasExistingHalbtax,
     getFreeHalbtax,
@@ -380,7 +382,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     directIsHalbtaxPrice,
     pdfTotal,
     pdfIsHalbtaxPrice
-  }), [age, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
+  }), [age, isUnder25, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
 
   // useCallback for functions passed to child components or used in effects
   const calculate = useCallback(() => {
@@ -635,6 +637,23 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 <option value="senior">{t('senior')}</option>
                 <option value="behinderung">{t('disability')}</option>
               </select>
+              {age === 'behinderung' && (
+                <div className="mt-2 sm:mt-3">
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <input
+                      type="checkbox"
+                      id="disability-under-25"
+                      checked={isUnder25}
+                      onChange={(e) => setIsUnder25(e.target.checked)}
+                      className="w-4 h-4 sm:w-5 sm:h-5 text-sbb-red border-slate-300 rounded-sm focus:ring-sbb-red transition-all"
+                    />
+                    <label htmlFor="disability-under-25" className="text-xs sm:text-sm font-medium text-slate-800 cursor-pointer flex-1">
+                      {t('disabilityUnder25')}
+                    </label>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">{t('disabilityUnder16', { child: t('child') })}</p>
+                </div>
+              )}
             </div>
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-3 sm:mb-4">

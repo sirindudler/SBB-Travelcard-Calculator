@@ -5,6 +5,7 @@ import {
   bikePrices,
   dogPrices,
   firstClassStreckenaboPrices,
+  getAgeGroupWithoutDisability,
   getGANightPrice,
   getGAPrice,
   getHalbtaxPlusOptions,
@@ -62,6 +63,8 @@ export interface TravelInputs<R extends Route = Route> {
 /** Settings that decide what each subscription costs. */
 export interface SubscriptionSettings {
   age: AgeGroup;
+  /** 16 to 24 years. Only counts for travellers with disabilities, because the other groups say how old they are. */
+  isUnder25: boolean;
   isFirstClass: boolean;
   isNewCustomer: boolean;
   getFreeHalbtax: boolean;
@@ -495,11 +498,12 @@ export function calculateFirstClassStreckenabo(roundTripPrice: number): number {
 
 function estimateStreckenabo<R extends Route>(
   route: R,
-  { age, isFirstClass }: SubscriptionSettings
+  { age, isUnder25, isFirstClass }: SubscriptionSettings
 ): StreckenaboEstimate<R> {
   const fullCost = toFullPrice(toAmount(route.cost), route.isHalbtaxPrice);
   const adultPrice = isFirstClass ? calculateFirstClassStreckenabo(fullCost) : calculateStreckenabo(fullCost);
-  const annualPrice = adultPrice * getStreckenaboShare(age, isFirstClass);
+  // T650 (edition 13.12.2026, section 2.1.2) has the groups from 6 to 24.99 and from 25 years, and none for disabilities
+  const annualPrice = adultPrice * getStreckenaboShare(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass);
   const durationMonths = toAmount(route.durationMonths);
   const isAnnualPass = durationMonths >= STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
   const monthlyPrice = annualPrice / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;

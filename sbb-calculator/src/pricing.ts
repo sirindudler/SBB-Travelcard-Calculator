@@ -115,6 +115,11 @@ export const getPricing = (): PriceStructure => {
   return sbbPricing;
 };
 
+// Travellers with disabilities only have a price of their own for the GA, which is the same at every age (T654, edition
+// 13.12.2026, sections 4.2.6 and 13.2.1). Everything else goes by age alone, so under 25 they pay what young people pay.
+export const getAgeGroupWithoutDisability = (ageGroup: AgeGroup, isUnder25: boolean): AgeGroup =>
+  ageGroup === 'behinderung' && isUnder25 ? 'jugend' : ageGroup;
+
 // Helper functions for specific price lookups
 export const isHalbtaxAvailable = (ageGroup: AgeGroup): ageGroup is HalbtaxAgeGroup => ageGroup !== 'kind';
 

@@ -271,6 +271,35 @@ describe('Texts in the other languages', () => {
     });
   });
 
+  test.each<[Language, RegExp, RegExp]>([
+    ['en', /^I am 16 to 24 years old/, /^Under 16, choose "Child \(6-16 years\)"/],
+    ['de', /^Ich bin 16 bis 24 Jahre alt/, /^Unter 16 Jahren «Kind \(6-16 Jahre\)» wählen/],
+    ['fr', /^J'ai entre 16 et 24 ans/, /^Moins de 16 ans : choisir « Enfant \(6-16 ans\) »/],
+    ['it', /^Ho tra 16 e 24 anni/, /^Sotto i 16 anni, scegliere «Bambini \(6-16 anni\)»/],
+    ['rm', /^Jau hai tranter 16 e 24 onns/, /^Sut 16 onns, tscherner «Uffants \(6-16 onns\)»/]
+  ])('should only ask travellers with disabilities whether they are under 25 in "%s"', (language, label, hint) => {
+    const { container, t, readResults } = renderIn(language);
+    const select = container.querySelector('select option[value="behinderung"]')!.parentElement as HTMLSelectElement;
+    const readStreckenabo = () => readResults().match(new RegExp(`${t('estimate')}(CHF [\\d']+)`))![1];
+
+    ['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior'].forEach(value => {
+      fireEvent.change(select, { target: { value } });
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    });
+
+    fireEvent.change(select, { target: { value: 'behinderung' } });
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).not.toBeChecked();
+    expect(readStreckenabo()).toBe("CHF 2'494");
+    fireEvent.click(screen.getByLabelText(label));
+    expect(readStreckenabo()).toBe("CHF 1'808");
+
+    // The answer does not count for another group
+    fireEvent.change(select, { target: { value: 'erwachsene' } });
+    expect(readStreckenabo()).toBe("CHF 2'494");
+  });
+
   test.each<[Language, string, string, string]>([
     ['en', '1 month', '2 months', 'Pass for 1 month: CHF'],
     ['de', '1 Monat', '2 Monate', 'Abo für 1 Monat: CHF'],

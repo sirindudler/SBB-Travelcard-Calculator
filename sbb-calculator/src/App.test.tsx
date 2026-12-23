@@ -108,6 +108,20 @@ describe('Calculator results', () => {
     expect(readOptions()).toContainEqual([`${text.ga} (7 months)`, "CHF 2'555"]);
   });
 
+  test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should name the billed months of the monthly GA in the break-even view in "%s"', language => {
+    const { readResults, readOptions } = renderApp();
+    openAdditionalInfo();
+    fireEvent.change(screen.getByDisplayValue('English'), { target: { value: language } });
+    const { gaLabel, ga, months, yourCostsLabel } = translations[language];
+    expect(readResults()).toContain(`${gaLabel}CHF 4'095${yourCostsLabel}`);
+
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '6' } });
+    const name = `${ga} (6 ${months})`;
+    expect(readOptions()).toContainEqual([name, "CHF 2'190"]);
+    expect(readResults()).toContain(`${name}:CHF 2'190${yourCostsLabel}`);
+    expect(readResults()).not.toContain(`${gaLabel}CHF`);
+  });
+
   test('should show the tickets that a monthly GA needs for a yearly budget', () => {
     const { container, readResults, readOptions } = renderApp();
     openAdditionalInfo();

@@ -1871,7 +1871,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <div className="space-y-2">
                       <div className="flex justify-between items-center">
                         <span className="text-gray-600 font-medium text-xs sm:text-sm pr-2">
-                          {results.gaTicketCosts > 0 ? `${results.options.find(option => option.type === 'ga')?.name}:` : t('gaLabel')}
+                          {results.gaIsMonthlyPricing ? `${results.options.find(option => option.type === 'ga')?.name}:` : t('gaLabel')}
                         </span>
                         <span className="font-semibold text-gray-800 text-xs sm:text-sm whitespace-nowrap">{formatCurrency(breakEven.gaVsTickets.cost)}</span>
                       </div>

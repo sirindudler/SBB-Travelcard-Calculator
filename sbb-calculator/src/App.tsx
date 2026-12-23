@@ -1346,23 +1346,18 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 <h4 className="font-semibold text-purple-800 mb-2">{t('pdfInstructions')}</h4>
                 <div className="text-sm text-purple-700 space-y-1">
                   <div>
-                    {language === 'en' ? '1. Log in to ' :
-                     language === 'de' ? '1. Loggen Sie sich auf ' :
-                     language === 'fr' ? '1. Connectez-vous sur ' :
-                     language === 'it' ? '1. Accedere a ' :
-                     '1. S\'annunziar sin '}
-                    <a 
-                      href={t('pdfStep1Link')} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-purple-600 hover:text-purple-800 underline font-medium"
-                    >
-                      {language === 'en' ? 'SBB.ch' : 
-                       language === 'de' ? 'SBB.ch' : 
-                       language === 'fr' ? 'CFF.ch' : 
-                       language === 'it' ? 'FFS.ch' : 'SBB.ch' /* SBB has no site in Romansh, so the link opens the German one */}
-                    </a>
-                    {language === 'de' ? ' ein' : ''}
+                    {/* The name of the site in the text is the link */}
+                    {t('pdfStep1').split(/(\S+\.ch)/).map((part, index) => index === 1 ? (
+                      <a
+                        key={index}
+                        href={t('pdfStep1Link')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-purple-600 hover:text-purple-800 underline font-medium"
+                      >
+                        {part}
+                      </a>
+                    ) : part)}
                   </div>
                   <div>{t('pdfStep2')}</div>
                   <div>{t('pdfStep3')}</div>

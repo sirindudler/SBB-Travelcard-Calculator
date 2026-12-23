@@ -514,6 +514,34 @@ describe('Texts in the other languages', () => {
       expect(screen.getByRole('link', { name: t('pdfSbbLink') })).toHaveAttribute('href', link);
     });
 
+    test.each<[Language, string, string, string]>([
+      ['en', '1. Log in to SBB.ch', 'SBB.ch', 'https://www.sbb.ch/en'],
+      ['de', '1. Loggen Sie sich auf SBB.ch ein', 'SBB.ch', 'https://www.sbb.ch/de'],
+      ['fr', '1. Connectez-vous sur CFF.ch', 'CFF.ch', 'https://www.sbb.ch/fr'],
+      ['it', '1. Accedere a FFS.ch', 'FFS.ch', 'https://www.sbb.ch/it'],
+      ['rm', "1. S'annunziar sin SBB.ch", 'SBB.ch', 'https://www.sbb.ch/de']
+    ])('should show all steps of the instructions with a link to the login in "%s"', (language, firstStep, site, link) => {
+      const { t } = renderIn(language);
+      fireEvent.click(screen.getByRole('tab', { name: t('pdfInput') }));
+      const login = screen.getByRole('link', { name: site });
+      expect(login).toHaveAttribute('href', link);
+      expect(Array.from(login.parentElement!.parentElement!.children, step => step.textContent))
+        .toEqual([firstStep, t('pdfStep2'), t('pdfStep3'), t('pdfStep4'), t('pdfStep5')]);
+    });
+
+    test.each<Language>(['en', ...translated])('should take the first step of the instructions from the translations in "%s"', language => {
+      const original = translations[language].pdfStep1;
+      translations[language].pdfStep1 = 'Before Example.ch after';
+      try {
+        const { container, t } = renderIn(language);
+        fireEvent.click(screen.getByRole('tab', { name: t('pdfInput') }));
+        expect(screen.getByRole('link', { name: 'Example.ch' }).parentElement).toHaveTextContent(/^Before Example\.ch after$/);
+        expect(container).not.toHaveTextContent(original);
+      } finally {
+        translations[language].pdfStep1 = original;
+      }
+    });
+
     const lookUpPrice = (language: Language, from: string, to: string): string => {
       const open = vi.fn();
       vi.stubGlobal('open', open);

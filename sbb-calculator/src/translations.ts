@@ -1122,7 +1122,7 @@ export const translations: Translations = {
     shortTerm: "Curt temp",
     pdfInput: "Upload PDF",
     pdfInstructions: "Per survegnir vossa quitanza PDF:",
-    pdfStep1: "1. S'annunziar sin SBB.ch",
+    pdfStep1: "1. S'annunziar sin SBB.ch", // SBB has no site in Romansh, so the link opens the German one
     pdfStep1Link: "https://www.sbb.ch/de",
     pdfStep2: "2. Cliccar sin il link (Istorgia da cumonds)",
     pdfStep3: "3. Tscherner ina perioda (p.ex. in onn)",

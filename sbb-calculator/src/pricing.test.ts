@@ -7,12 +7,15 @@ import {
   getHalbtaxPlusBonus,
   getAgeGroupFromAge,
   AgeGroup,
+  HalbtaxAgeGroup,
   HalbtaxPlusOption,
   getMonthlyGAPrice,
   gaFamilia,
   dogPrices,
   bikePrices,
-  getStreckenaboShare
+  getStreckenaboShare,
+  getTicketShare,
+  isHalbtaxAvailable
 } from './pricing';
 
 describe('SBB Pricing Tests', () => {
@@ -24,6 +27,15 @@ describe('SBB Pricing Tests', () => {
       expect(Math.ceil(adult * getStreckenaboShare('jugend', false))).toBe(young);
       expect(Math.ceil(adult * getStreckenaboShare('kind', false))).toBe(young);
       expect(adult * getStreckenaboShare('fuenfundzwanzig', false)).toBe(adult);
+    });
+  });
+
+  describe('getTicketShare', () => {
+    test('should be half the price for children only', () => {
+      // T600 (edition 13.12.2026), section 2.3.1
+      expect(getTicketShare('kind')).toBe(0.5);
+      (['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[])
+        .forEach(age => expect(getTicketShare(age)).toBe(1));
     });
   });
 
@@ -44,7 +56,6 @@ describe('SBB Pricing Tests', () => {
 
   describe('getHalbtaxPrice', () => {
     test('should return correct new customer prices for all age groups', () => {
-      expect(getHalbtaxPrice('kind', true)).toBe(120);
       expect(getHalbtaxPrice('jugend', true)).toBe(120);
       expect(getHalbtaxPrice('fuenfundzwanzig', true)).toBe(195);
       expect(getHalbtaxPrice('erwachsene', true)).toBe(195);
@@ -53,12 +64,19 @@ describe('SBB Pricing Tests', () => {
     });
 
     test('should return correct loyalty prices for all age groups', () => {
-      expect(getHalbtaxPrice('kind', false)).toBe(100);
       expect(getHalbtaxPrice('jugend', false)).toBe(100);
       expect(getHalbtaxPrice('fuenfundzwanzig', false)).toBe(175);
       expect(getHalbtaxPrice('erwachsene', false)).toBe(175);
       expect(getHalbtaxPrice('senior', false)).toBe(175);
       expect(getHalbtaxPrice('behinderung', false)).toBe(175);
+    });
+
+    test('should not exist for children', () => {
+      // T654 (edition 13.12.2026), sections 5.2 and 5.3.2.1: from 16 years
+      expect(isHalbtaxAvailable('kind')).toBe(false);
+      expect(sbbPricing.halbtax).not.toHaveProperty('kind');
+      (['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[])
+        .forEach(age => expect(isHalbtaxAvailable(age)).toBe(true));
     });
 
     test('should default to new customer price when no boolean provided', () => {
@@ -209,7 +227,7 @@ describe('SBB Pricing Tests', () => {
 
   describe('Pricing Structure Validation', () => {
     test('should have all required age groups in halbtax pricing', () => {
-      const ageGroups: AgeGroup[] = ['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'];
+      const ageGroups: HalbtaxAgeGroup[] = ['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'];
       ageGroups.forEach(ageGroup => {
         expect(sbbPricing.halbtax[ageGroup]).toBeDefined();
         expect(sbbPricing.halbtax[ageGroup].newCustomer).toBeGreaterThan(0);
@@ -271,7 +289,7 @@ describe('SBB Pricing Tests', () => {
     });
 
     test('should have loyalty prices lower than new customer prices', () => {
-      const ageGroups: AgeGroup[] = ['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'];
+      const ageGroups: HalbtaxAgeGroup[] = ['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'];
       ageGroups.forEach(ageGroup => {
         expect(sbbPricing.halbtax[ageGroup].loyaltyPrice)
           .toBeLessThan(sbbPricing.halbtax[ageGroup].newCustomer);

@@ -12,6 +12,10 @@ export type AgeGroup =
   | 'senior'         // 64+/65+ years
   | 'behinderung';   // travelers with disabilities
 
+// Nobody under 16 can buy a Halbtax: it starts at 16 years for young people and at 25 for adults.
+// Source: Alliance SwissPass T654 (edition 13.12.2026, sections 5.2 and 5.3.2.1)
+export type HalbtaxAgeGroup = Exclude<AgeGroup, 'kind'>;
+
 export interface HalbtaxPlusOption {
   cost: number;
   credit: number;
@@ -28,7 +32,7 @@ export interface HalbtaxPrice {
 }
 
 export interface PriceStructure {
-  halbtax: Record<AgeGroup, HalbtaxPrice>;
+  halbtax: Record<HalbtaxAgeGroup, HalbtaxPrice>;
   ga: Record<AgeGroup, GAPrice>;
   halbtaxPlus: Record<'jugend' | 'erwachsene', Record<string, HalbtaxPlusOption>>;
   ganight: number; // CHF 99 for under 25, 2nd class only
@@ -38,10 +42,6 @@ export interface PriceStructure {
 export const sbbPricing: PriceStructure = {
   // Half-fare card (Halbtax) annual subscription prices
   halbtax: {
-    kind: { 
-      newCustomer: 120, 
-      loyaltyPrice: 100 
-    },           // Children use youth pricing
     jugend: { 
       newCustomer: 120, 
       loyaltyPrice: 100 
@@ -116,11 +116,19 @@ export const getPricing = (): PriceStructure => {
 };
 
 // Helper functions for specific price lookups
-export const getHalbtaxPrice = (ageGroup: AgeGroup, isNewCustomer: boolean = true): number => {
+export const isHalbtaxAvailable = (ageGroup: AgeGroup): ageGroup is HalbtaxAgeGroup => ageGroup !== 'kind';
+
+export const getHalbtaxPrice = (ageGroup: HalbtaxAgeGroup, isNewCustomer: boolean = true): number => {
   return isNewCustomer 
     ? sbbPricing.halbtax[ageGroup].newCustomer
     : sbbPricing.halbtax[ageGroup].loyaltyPrice;
 };
+
+// Share of the full price that a ticket costs without a subscription. Children from 6 to 15.99 years pay half of it,
+// as much as others pay with a Halbtax, and they do not need a Halbtax for that.
+// Sources: Alliance SwissPass T600 (edition 13.12.2026, section 2.3.1),
+// https://www.allianceswisspass.ch/de/asp/Downloads?download=2666, and T601 (same edition, section 2.4.1)
+export const getTicketShare = (ageGroup: AgeGroup): number => (ageGroup === 'kind' ? 0.5 : 1);
 
 export const getGAPrice = (ageGroup: AgeGroup, firstClass: boolean = false): number => {
   return firstClass 

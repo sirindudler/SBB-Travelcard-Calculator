@@ -270,7 +270,7 @@ describe('Real-World Scenario Tests', () => {
       expect(result.halbtaxTotal).toBe(390); // 195 (ticket cost) + 195 (halbtax)
       
       // At break-even, both options should be equal
-      expect(Math.abs(result.noAboTotal - result.halbtaxTotal)).toBeLessThan(1);
+      expect(Math.abs(result.noAboTotal - result.halbtaxTotal!)).toBeLessThan(1);
     });
 
     test('Break-even point analysis - GA vs Halbtax', () => {
@@ -297,7 +297,7 @@ describe('Real-World Scenario Tests', () => {
       
       // At the break-even point, the best option should save money
       expect(result.bestOption.total).toBeLessThanOrEqual(result.gaTotal);
-      expect(result.gaTotal).toBeLessThanOrEqual(result.halbtaxTotal);
+      expect(result.gaTotal).toBeLessThanOrEqual(result.halbtaxTotal!);
     });
 
     test('Very low usage - no subscription optimal', () => {
@@ -399,7 +399,7 @@ describe('Real-World Scenario Tests', () => {
       }
 
       // Youth Halbtax is also cheaper
-      expect(youthResult.halbtaxTotal).toBeLessThan(adultResult.halbtaxTotal);
+      expect(youthResult.halbtaxTotal).toBeLessThan(adultResult.halbtaxTotal!);
     });
   });
 

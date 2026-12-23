@@ -11,7 +11,9 @@ import {
   getHalbtaxPrice,
   getMonthlyGAPrice,
   getStreckenaboShare,
-  isGANightEligible
+  getTicketShare,
+  isGANightEligible,
+  isHalbtaxAvailable
 } from './pricing';
 
 /** Average weeks per month. Twelve months count as 51.96 weeks. */
@@ -33,6 +35,7 @@ export interface Route {
   trips: number | '';
   /** CHF per round trip. Empty while the user clears the field. */
   cost: number | '';
+  /** The price is already reduced: with a Halbtax, or the price for children. Otherwise it is the full price for adults. */
   isHalbtaxPrice: boolean;
   durationMonths: number;
   frequencyType: 'weekly' | 'monthly';
@@ -64,6 +67,9 @@ export interface SubscriptionSettings {
   getFreeHalbtax: boolean;
   allowHalbtaxPlusReload: boolean;
 }
+
+/** What decides the price of tickets without a subscription */
+type TicketInputs = TravelInputs & Pick<SubscriptionSettings, 'age'>;
 
 export interface CalculationInputs<R extends Route = Route> extends TravelInputs<R>, SubscriptionSettings {
   hasHundePass: boolean;
@@ -123,10 +129,13 @@ export interface StreckenaboEstimate<R extends Route = Route> {
 }
 
 export interface CalculationResults<R extends Route = Route> {
+  /** Tickets without a subscription: at full price, for children at half price */
   yearlySpendingFull: number;
+  /** The same tickets at half price. Children pay it without a Halbtax. */
   halbtaxTicketCosts: number;
   noAboTotal: number;
-  halbtaxTotal: number;
+  /** Null for children, who cannot buy a Halbtax */
+  halbtaxTotal: number | null;
   halbtaxPlusOptions: HalbtaxPlusDetails[];
   /** Includes `gaTicketCosts` and `gaHalbtaxPrice` */
   gaTotal: number;
@@ -152,8 +161,8 @@ export interface BreakEvenPoint {
 export interface BreakEvenPoints {
   /** The user's travel costs, which the points are compared with */
   currentCosts: number;
-  /** From here a subscription costs less than full-price tickets */
-  halbtaxVsTickets: BreakEvenPoint;
+  /** From here a subscription costs less than tickets without one. Null for children, who cannot buy a Halbtax. */
+  halbtaxVsTickets: BreakEvenPoint | null;
   gaVsTickets: BreakEvenPoint;
   /** From here a subscription is the best of all options. Null when it never is. */
   halbtaxBest: BreakEvenPoint | null;
@@ -207,23 +216,27 @@ export function calculateAdditionalBudgetCost(
 const toFullPrice = (amount: number, isHalbtaxPrice: boolean): number =>
   isHalbtaxPrice ? amount * 2 : amount;
 
-const fullPriceOfRoutes = (routes: Route[]): number =>
-  routes.reduce((total, route) => total + toFullPrice(calculateRouteCost(route), route.isHalbtaxPrice), 0);
+/** What the same tickets cost without a subscription */
+const toTicketCosts = (amount: number, isHalbtaxPrice: boolean, age: AgeGroup): number =>
+  toFullPrice(amount, isHalbtaxPrice) * getTicketShare(age);
 
-const fullPriceOfBudget = (inputs: TravelInputs): number =>
-  toFullPrice(calculateAdditionalBudgetCost(inputs), inputs.additionalBudgetIsHalbtax);
+const ticketCostsOfRoutes = (routes: Route[], age: AgeGroup): number =>
+  routes.reduce((total, route) => total + toTicketCosts(calculateRouteCost(route), route.isHalbtaxPrice, age), 0);
+
+const ticketCostsOfBudget = (inputs: TicketInputs): number =>
+  toTicketCosts(calculateAdditionalBudgetCost(inputs), inputs.additionalBudgetIsHalbtax, inputs.age);
 
 /**
  * Calculate travel costs without any subscription, for the entered duration
  */
-export function calculateYearlySpending(inputs: TravelInputs): number {
+export function calculateYearlySpending(inputs: TicketInputs): number {
   switch (inputs.inputMode) {
     case 'simple':
-      return fullPriceOfRoutes(inputs.routes) + fullPriceOfBudget(inputs);
+      return ticketCostsOfRoutes(inputs.routes, inputs.age) + ticketCostsOfBudget(inputs);
     case 'direct':
-      return toFullPrice(toAmount(inputs.yearlySpendingDirect), inputs.directIsHalbtaxPrice);
+      return toTicketCosts(toAmount(inputs.yearlySpendingDirect), inputs.directIsHalbtaxPrice, inputs.age);
     case 'pdf':
-      return toFullPrice(toAmount(inputs.pdfTotal), inputs.pdfIsHalbtaxPrice);
+      return toTicketCosts(toAmount(inputs.pdfTotal), inputs.pdfIsHalbtaxPrice, inputs.age);
   }
 }
 
@@ -235,27 +248,34 @@ export function calculateHalbtaxTicketCosts(fullPrice: number): number {
   return fullPrice / 2;
 }
 
-/** Travel costs at full price */
+/**
+ * Costs at half price, from the costs without a subscription. Children pay half price anyway,
+ * and nothing reduces it further: a Halbtax gives the same half price (T654, edition 13.12.2026, section 5.1.1.2).
+ */
+const toHalfPriceCosts = (ticketCosts: number, age: AgeGroup): number =>
+  isHalbtaxAvailable(age) ? calculateHalbtaxTicketCosts(ticketCosts) : ticketCosts;
+
+/** Travel costs without a subscription */
 interface TravelCosts {
   total: number;
   /** The part that a GA Night does not cover. Null when no travel is marked as covered by it. */
   outsideGANight: number | null;
 }
 
-function getTravelCosts(inputs: TravelInputs): TravelCosts {
-  const { inputMode, routes, additionalBudgetIsGANight } = inputs;
+function getTravelCosts(inputs: TicketInputs): TravelCosts {
+  const { age, inputMode, routes, additionalBudgetIsGANight } = inputs;
   const total = calculateYearlySpending(inputs);
   if (inputMode !== 'simple') {
     return { total, outsideGANight: null };
   }
 
-  const budgetFullPrice = fullPriceOfBudget(inputs);
-  const isUsed = routes.some(route => route.isGANightEligible) || (budgetFullPrice > 0 && additionalBudgetIsGANight);
+  const budgetCosts = ticketCostsOfBudget(inputs);
+  const isUsed = routes.some(route => route.isGANightEligible) || (budgetCosts > 0 && additionalBudgetIsGANight);
   return {
     total,
     outsideGANight: isUsed
-      ? Math.max(0, fullPriceOfRoutes(routes.filter(route => !route.isGANightEligible))
-        + (additionalBudgetIsGANight ? 0 : budgetFullPrice))
+      ? Math.max(0, ticketCostsOfRoutes(routes.filter(route => !route.isGANightEligible), age)
+        + (additionalBudgetIsGANight ? 0 : budgetCosts))
       : null
   };
 }
@@ -265,6 +285,8 @@ function getTravelCosts(inputs: TravelInputs): TravelCosts {
  */
 export function getHalbtaxPlusCategory(ageGroup: AgeGroup): 'jugend' | 'erwachsene' | null {
   switch (ageGroup) {
+    // Children need no Halbtax for it, and it pays for their tickets at half price.
+    // Source: Alliance SwissPass T658 (edition 13.12.2026, sections 2.1.7, 2.3.2 and 2.6.9)
     case 'kind':           // 6-16 years -> jugend category
     case 'jugend':         // 16-25 years -> jugend category
       return 'jugend';
@@ -358,7 +380,7 @@ interface GACosts {
  * Compare the annual GA with the monthly GA. Monthly billing only applies to
  * routes, because the other input modes have no duration. A yearly budget is
  * travel spread evenly over the year, so the monthly GA also needs tickets for
- * the months it does not cover, at full price or at half price with a Halbtax.
+ * the months it does not cover, at the usual price or at half price with a Halbtax.
  */
 function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
   const annual: GACosts = { total: getGAPrice(inputs.age, inputs.isFirstClass), ticketCosts: 0 };
@@ -369,7 +391,7 @@ function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
   const monthsUsed = Math.max(longestDuration(inputs.routes), MIN_GA_MONTHS);
   const monthlyPrice = getMonthlyGAPrice(inputs.age, inputs.isFirstClass) * monthsUsed;
   const ticketCosts = inputs.additionalBudgetFrequency === 'yearly'
-    ? fullPriceOfBudget(inputs) * (12 - monthsUsed) / 12
+    ? ticketCostsOfBudget(inputs) * (12 - monthsUsed) / 12
     : 0;
   const halbtaxTicketCosts = calculateHalbtaxTicketCosts(ticketCosts);
 
@@ -377,7 +399,9 @@ function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
   return cheapest<GACosts>([
     annual,
     { total: monthlyPrice + ticketCosts, monthsUsed, ticketCosts },
-    { total: monthlyPrice + halbtaxPrice + halbtaxTicketCosts, monthsUsed, ticketCosts: halbtaxTicketCosts, halbtaxPrice }
+    ...(isHalbtaxAvailable(inputs.age)
+      ? [{ total: monthlyPrice + halbtaxPrice + halbtaxTicketCosts, monthsUsed, ticketCosts: halbtaxTicketCosts, halbtaxPrice }]
+      : [])
   ]);
 }
 
@@ -387,24 +411,24 @@ function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
  */
 function calculateGANight(
   { age, isFirstClass, allowHalbtaxPlusReload }: SubscriptionSettings,
-  fullCosts: number | null,
+  ticketCosts: number | null,
   halbtaxPrice: number,
   additionalPassCosts: number
 ): GANightDetails | null {
-  if (fullCosts === null || !isGANightEligible(age, isFirstClass)) {
+  if (ticketCosts === null || !isGANightEligible(age, isFirstClass)) {
     return null;
   }
 
-  const halbtaxCosts = fullCosts / 2;
+  const halbtaxCosts = toHalfPriceCosts(ticketCosts, age);
   const gaNightPrice = getGANightPrice();
 
-  const withFullPriceTickets: GANightDetails = {
-    total: gaNightPrice + fullCosts + additionalPassCosts,
+  const withTickets: GANightDetails = {
+    total: gaNightPrice + ticketCosts + additionalPassCosts,
     complementary: null,
-    nonCoveredCosts: fullCosts
+    nonCoveredCosts: ticketCosts
   };
-  if (fullCosts === 0) {
-    return withFullPriceTickets;
+  if (ticketCosts === 0) {
+    return withTickets;
   }
 
   const withHalbtax: GANightDetails = {
@@ -435,7 +459,7 @@ function calculateGANight(
     };
   });
 
-  return cheapest([withFullPriceTickets, withHalbtax, ...withHalbtaxPlus]);
+  return cheapest([withTickets, ...(isHalbtaxAvailable(age) ? [withHalbtax] : []), ...withHalbtaxPlus]);
 }
 
 /**
@@ -480,7 +504,7 @@ function estimateStreckenabo<R extends Route>(
   const isAnnualPass = durationMonths >= STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
   const monthlyPrice = annualPrice / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
   const price = isAnnualPass ? annualPrice : monthlyPrice * durationMonths;
-  const ticketCosts = toFullPrice(calculateRouteCost(route), route.isHalbtaxPrice);
+  const ticketCosts = toTicketCosts(calculateRouteCost(route), route.isHalbtaxPrice, age);
   const isInValidRange = fullCost >= STRECKENABO_MIN_COST && fullCost <= STRECKENABO_MAX_COST;
   return {
     route,
@@ -494,8 +518,9 @@ function estimateStreckenabo<R extends Route>(
   };
 }
 
+/** 0 when it is free, and for children, who do not have one */
 const getHalbtaxCost = ({ age, isNewCustomer, getFreeHalbtax }: SubscriptionSettings): number =>
-  getFreeHalbtax ? 0 : getHalbtaxPrice(age, isNewCustomer);
+  getFreeHalbtax || !isHalbtaxAvailable(age) ? 0 : getHalbtaxPrice(age, isNewCustomer);
 
 /** No subscription includes the dog or bike pass, so every option pays for them */
 const getAdditionalPassCosts = ({ hasHundePass, hasVeloPass }: CalculationInputs): number =>
@@ -512,12 +537,12 @@ export function calculateFareOptions<R extends Route>(
   const { age, allowHalbtaxPlusReload } = inputs;
 
   const yearlySpendingFull = travelCosts.total;
-  const halbtaxTicketCosts = calculateHalbtaxTicketCosts(yearlySpendingFull);
+  const halbtaxTicketCosts = toHalfPriceCosts(yearlySpendingFull, age);
   const halbtaxPrice = getHalbtaxCost(inputs);
   const additionalPassCosts = getAdditionalPassCosts(inputs);
 
   const noAboTotal = yearlySpendingFull + additionalPassCosts;
-  const halbtaxTotal = halbtaxTicketCosts + halbtaxPrice + additionalPassCosts;
+  const halbtaxTotal = isHalbtaxAvailable(age) ? halbtaxTicketCosts + halbtaxPrice + additionalPassCosts : null;
   const halbtaxPlusOptions = calculateHalbtaxPlusOptions(
     age,
     halbtaxTicketCosts,
@@ -532,7 +557,7 @@ export function calculateFareOptions<R extends Route>(
   // On a tie the first option wins, so simpler options come first
   const options: SubscriptionOption[] = [
     { type: 'none', total: noAboTotal },
-    { type: 'halbtax', total: halbtaxTotal },
+    ...(halbtaxTotal !== null ? [{ type: 'halbtax' as const, total: halbtaxTotal }] : []),
     ...halbtaxPlusOptions.map((details): SubscriptionOption => ({
       type: 'halbtaxplus',
       total: details.total,
@@ -646,7 +671,7 @@ export function calculateBreakEvenPoints(inputs: CalculationInputs, results: Cal
 
   return {
     currentCosts,
-    halbtaxVsTickets: toPoint(getHalbtaxCost(inputs) * 2),
+    halbtaxVsTickets: isHalbtaxAvailable(inputs.age) ? toPoint(getHalbtaxCost(inputs) * 2) : null,
     halbtaxBest: halbtaxBest === null ? null : toPoint(halbtaxBest, bestType === 'halbtax'),
     gaVsTickets: toPoint(results.gaTotal - getAdditionalPassCosts(inputs)),
     gaBest: gaBest === null ? null : toPoint(gaBest, bestType === 'ga'),

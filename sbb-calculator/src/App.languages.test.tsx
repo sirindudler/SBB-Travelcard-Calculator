@@ -177,6 +177,100 @@ describe('Texts in the other languages', () => {
     expect(screen.getByLabelText(t('priceAlreadyHalbtax'))).toBeInTheDocument();
   });
 
+  describe('for children', () => {
+    const chooseChild = (container: HTMLElement) =>
+      fireEvent.change(container.querySelector('select option[value="kind"]')!.parentElement!, { target: { value: 'kind' } });
+
+    test.each<[Language, RegExp, RegExp]>([
+      ['en', /pay half the adult price.*tick "Already child prices \(half the adult price\)"/, /is also the child price.*tick "Already child prices/],
+      ['de', /halben Preis für Erwachsene.*«Bereits Kinderpreise \(halber Preis für Erwachsene\)» ankreuzen/, /auch der Kinderpreis.*«Bereits Kinderpreise/],
+      ['fr', /la moitié du prix adulte.*cocher « Déjà des prix enfant \(moitié du prix adulte\) »/, /aussi le prix enfant.*« Déjà des prix enfant/],
+      ['it', /la metà del prezzo per adulti.*selezionare «Già prezzi per bambini \(metà del prezzo per adulti\)»/, /anche il prezzo per bambini.*«Già prezzi per bambini/],
+      ['rm', /la mesadad dal pretsch per creschids.*tscherner «Gia pretschs per uffants \(mesadad dal pretsch per creschids\)»/, /er il pretsch per uffants.*«Gia pretschs per uffants/]
+    ])('should tell which price to enter in "%s"', (language, hint, lookupHint) => {
+      const { container, t, click } = renderIn(language);
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(t('alreadyChildPrices'))).not.toBeInTheDocument();
+
+      chooseChild(container);
+      click('lookupPrice');
+      click('additionalBudgetHelp');
+      expect(screen.getByText(lookupHint)).toBeInTheDocument();
+      expect(screen.queryByLabelText(t('priceAlreadyHalbtax'))).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(t('additionalBudgetAlreadyHalbtax'))).not.toBeInTheDocument();
+      expect(screen.getAllByLabelText(t('alreadyChildPrices'))).toHaveLength(2); // The route and the budget
+      fireEvent.click(screen.getAllByLabelText(t('alreadyChildPrices'))[0]);
+      expect(container).toHaveTextContent(t('alreadyChildPrice'));
+      expect(container).toHaveTextContent(t('routesWithChildPrice', { count: 1, routes: t('routesWithHalbtaxOne') }).replace(/^⚠️ /, ''));
+
+      ['simpleInput', 'directInput', 'pdfInput'].forEach(mode => {
+        fireEvent.click(screen.getByRole('tab', { name: t(mode) }));
+        expect(screen.getByText(hint)).toBeInTheDocument();
+        expect(screen.getAllByLabelText(t('alreadyChildPrices')).length).toBeGreaterThan(0);
+        expect(screen.queryByLabelText(t('pdfAlreadyHalbtax'))).not.toBeInTheDocument();
+      });
+    });
+
+    test.each<Language>(['en', ...translated])('should not mention a Halbtax anywhere in the results in "%s"', language => {
+      const { container, t, readResults, openCards, click } = renderIn(language);
+      chooseChild(container);
+      click('additionalInfo');
+      fireEvent.click(screen.getByLabelText(t('ganightCheckbox')));
+      click('additionalBudgetHelp');
+      const setBudget = (value: string) => fireEvent.change(screen.getByPlaceholderText('0'), { target: { value } });
+      const expectNoHalbtax = () => {
+        ['halbtaxOnly', 'halbtaxLabel', 'actualHalbtaxBreakEven', 'ganightPlusHalbtax', 'ganightPlusHalbtaxPlus', 'halbtaxTicketsAfterCredit', 'ganightPlusTickets']
+          .forEach(key => expect(readResults()).not.toContain(t(key)));
+        if (language !== 'en') {
+          expect(readResults()).not.toMatch(ENGLISH);
+        }
+      };
+
+      setBudget('1000');
+      openCards();
+      // CHF 2078.40 for the route and CHF 1000 at full price
+      expect(readResults()).toContain(t('childTicketPrices', { cost: "CHF 1'539" }));
+      expect(readResults()).toContain(`${t('ganightPlusChildTickets')}${t('ganightNonCovered', { cost: 'CHF 500' })}`);
+      expect(readResults()).toContain(`${t('halbtaxPlus', { credit: 1000 })}: CHF 600${t('creditCovered', { cost: "CHF 1'000" })}`);
+      expectNoHalbtax();
+
+      setBudget('2400');
+      const packageForChild = `${t('ganightPlusHalbtaxPlusOnly')}${t('halbtaxPlus', { credit: 1000 })}: CHF 600${t('creditCovered', { cost: "CHF 1'000" })}`;
+      expect(readResults()).toContain(`${t('ganight')} + ${t('halbtaxPlus', { credit: 1000 })}CHF 819`);
+      expect(readResults()).toContain(packageForChild);
+      expectNoHalbtax();
+      click('enabled');
+      expect(readResults()).toContain(packageForChild + t('childTicketPrices', { cost: 'CHF 200' }));
+      expectNoHalbtax();
+    });
+
+    test.each<Language>(['en', ...translated])('should name the tickets next to a monthly GA in "%s"', language => {
+      const { container, t, readResults, setMonths, openCards, click } = renderIn(language);
+      chooseChild(container);
+      setMonths('6');
+      click('additionalBudgetHelp');
+      fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '400' } });
+      openCards();
+      expect(readResults()).toContain(t('gaRestOfYearChildTickets', { cost: 'CHF 100' }));
+      expect(readResults()).not.toContain(t('halbtaxLabel'));
+    });
+
+    test.each<Language>(['en', ...translated])('should only offer the other settings in "%s"', language => {
+      const { container, t, click } = renderIn(language);
+      click('halbtaxSettingsTitle');
+      fireEvent.click(screen.getByLabelText(t('hasExistingHalbtax')));
+      const button = (key: string) => screen.getByRole('button', { name: new RegExp(`^${t(key)}`) });
+      expect(button('halbtaxSettingsTitle')).toHaveTextContent(/1$/);
+
+      chooseChild(container);
+      expect(screen.queryByLabelText(t('hasExistingHalbtax'))).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(t('getFreeHalbtax'))).not.toBeInTheDocument();
+      expect(button('extraSubscriptionsTitle')).not.toHaveTextContent(/1$/); // The hidden setting does not count
+      fireEvent.click(screen.getByLabelText(new RegExp(`^${t('hundePass').replace(/[()]/g, '\\$&')}`)));
+      expect(button('extraSubscriptionsTitle')).toHaveTextContent(/1$/);
+    });
+  });
+
   test.each<[Language, string, string, string]>([
     ['en', '1 month', '2 months', 'Pass for 1 month: CHF'],
     ['de', '1 Monat', '2 Monate', 'Abo für 1 Monat: CHF'],

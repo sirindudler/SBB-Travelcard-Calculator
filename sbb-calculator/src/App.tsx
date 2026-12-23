@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
-import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
+import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices } from './pricing';
 import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateSavingsPercent } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
@@ -116,6 +116,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
 
   // Use translation hook
   const t = useTranslation(language);
+
+  // Children pay the reduced price without a Halbtax and cannot buy one, so they need other texts than everyone else
+  const isChild = age === 'kind';
+  const priceAlreadyReduced = isChild ? 'alreadyChildPrices' : 'priceAlreadyHalbtax';
+  const activeSettings = [!isChild && hasExistingHalbtax, !isChild && getFreeHalbtax, hasHundePass, hasVeloPass].filter(Boolean).length;
 
   // Get pricing data from external pricing file
   const prices: PriceStructure = getPricing();
@@ -392,7 +397,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
         case 'ganight': {
           const details = option.gaNightDetails;
           if (details.complementary === 'halbtaxplus') {
-            return `${t('ganight')} + ${t('halbtaxOnly')} + ${t('halbtaxPlus', { credit: details.credit })}`;
+            const halbtax = isHalbtaxAvailable(fareInputs.age) ? ` + ${t('halbtaxOnly')}` : '';
+            return `${t('ganight')}${halbtax} + ${t('halbtaxPlus', { credit: details.credit })}`;
           }
           return details.complementary === 'halbtax' ? `${t('ganight')} + ${t('halbtaxOnly')}` : t('ganight');
         }
@@ -661,11 +667,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
               <div className="flex items-center gap-2 sm:gap-3">
                 <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 text-gray-600" />
                 <span className="text-sm sm:text-base font-semibold text-gray-800">
-                  {t('halbtaxSettingsTitle')}
+                  {t(isChild ? 'extraSubscriptionsTitle' : 'halbtaxSettingsTitle')}
                 </span>
-                {(hasExistingHalbtax || getFreeHalbtax || hasHundePass || hasVeloPass) && (
+                {activeSettings > 0 && (
                   <span className="px-2 py-0.5 bg-sbb-red text-white rounded-full text-xs font-semibold">
-                    {[hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass].filter(Boolean).length}
+                    {activeSettings}
                   </span>
                 )}
               </div>
@@ -681,51 +687,55 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
             {isHalbtaxSettingsExpanded && (
               <div className="px-3 sm:px-4 pb-3 sm:pb-4 border-t border-gray-200/50">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                  {/* Existing Halbtax Checkbox */}
-                  <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition-colors">
-                    <div className="flex items-center gap-2 sm:gap-3 w-full">
-                      <input
-                        type="checkbox"
-                        id="existing-halbtax"
-                        checked={hasExistingHalbtax}
-                        onChange={(e) => setHasExistingHalbtax(e.target.checked)}
-                        className="w-4 h-4 sm:w-5 sm:h-5 text-sbb-red border-slate-300 rounded-sm focus:ring-sbb-red transition-all"
-                        disabled={getFreeHalbtax}
-                      />
-                      <label htmlFor="existing-halbtax" className={`text-xs sm:text-sm font-medium cursor-pointer flex-1 ${
-                        getFreeHalbtax ? 'text-slate-400' : 'text-slate-800'
-                      }`}>
-                        <span className="flex items-center gap-2">
-                          <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
-                          <span className="text-xs sm:text-sm">{t('hasExistingHalbtax')}</span>
-                        </span>
-                      </label>
-                    </div>
-                  </div>
+                  {!isChild && (
+                    <>
+                      {/* Existing Halbtax Checkbox */}
+                      <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition-colors">
+                        <div className="flex items-center gap-2 sm:gap-3 w-full">
+                          <input
+                            type="checkbox"
+                            id="existing-halbtax"
+                            checked={hasExistingHalbtax}
+                            onChange={(e) => setHasExistingHalbtax(e.target.checked)}
+                            className="w-4 h-4 sm:w-5 sm:h-5 text-sbb-red border-slate-300 rounded-sm focus:ring-sbb-red transition-all"
+                            disabled={getFreeHalbtax}
+                          />
+                          <label htmlFor="existing-halbtax" className={`text-xs sm:text-sm font-medium cursor-pointer flex-1 ${
+                            getFreeHalbtax ? 'text-slate-400' : 'text-slate-800'
+                          }`}>
+                            <span className="flex items-center gap-2">
+                              <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
+                              <span className="text-xs sm:text-sm">{t('hasExistingHalbtax')}</span>
+                            </span>
+                          </label>
+                        </div>
+                      </div>
                   
-                  {/* Free Halbtax Checkbox */}
-                  <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition-colors">
-                    <div className="flex items-center gap-2 sm:gap-3 w-full">
-                      <input
-                        type="checkbox"
-                        id="free-halbtax"
-                        checked={getFreeHalbtax}
-                        onChange={(e) => {
-                          setGetFreeHalbtax(e.target.checked);
-                          if (e.target.checked) {
-                            setHasExistingHalbtax(false);
-                          }
-                        }}
-                        className="w-4 h-4 sm:w-5 sm:h-5 text-sbb-red border-slate-300 rounded-sm focus:ring-sbb-red transition-all"
-                      />
-                      <label htmlFor="free-halbtax" className="text-xs sm:text-sm font-medium text-slate-800 cursor-pointer flex-1">
-                        <span className="flex items-center gap-2">
-                          <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
-                          <span className="text-xs sm:text-sm">{t('getFreeHalbtax')}</span>
-                        </span>
-                      </label>
-                    </div>
-                  </div>
+                      {/* Free Halbtax Checkbox */}
+                      <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition-colors">
+                        <div className="flex items-center gap-2 sm:gap-3 w-full">
+                          <input
+                            type="checkbox"
+                            id="free-halbtax"
+                            checked={getFreeHalbtax}
+                            onChange={(e) => {
+                              setGetFreeHalbtax(e.target.checked);
+                              if (e.target.checked) {
+                                setHasExistingHalbtax(false);
+                              }
+                            }}
+                            className="w-4 h-4 sm:w-5 sm:h-5 text-sbb-red border-slate-300 rounded-sm focus:ring-sbb-red transition-all"
+                          />
+                          <label htmlFor="free-halbtax" className="text-xs sm:text-sm font-medium text-slate-800 cursor-pointer flex-1">
+                            <span className="flex items-center gap-2">
+                              <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
+                              <span className="text-xs sm:text-sm">{t('getFreeHalbtax')}</span>
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                    </>
+                  )}
                   
                   {/* Hunde-Pass Checkbox */}
                   <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition-colors">
@@ -798,6 +808,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
               </button>
             ))}
           </div>
+
+          {isChild && (
+            <p className="mb-4 sm:mb-6 p-3 text-xs sm:text-sm text-sky-900 bg-sky-50 border border-sky-200 rounded-xl">
+              {t('childPriceHint', { option: t(priceAlreadyReduced) })}
+            </p>
+          )}
 
           {inputMode === 'simple' ? (
             <div className="space-y-4">
@@ -916,7 +932,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             <label htmlFor={`halbtax-price-${route.id}`} className={`text-xs sm:text-sm font-medium ${route.colorScheme.text} cursor-pointer flex-1`}>
                               <span className="flex items-center gap-2">
                                 <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
-                                <span className="text-xs sm:text-sm">{t('priceAlreadyHalbtax')}</span>
+                                <span className="text-xs sm:text-sm">{t(priceAlreadyReduced)}</span>
                               </span>
                             </label>
                           </div>
@@ -1044,7 +1060,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         </button>
                       </div>
                       <p className="mt-3 text-xs text-slate-500">{t('lookupPriceHelp')}</p>
-                      <p className="mt-1 text-xs text-slate-500">{t('lookupPriceHalbtaxHint', { option: t('priceAlreadyHalbtax') })}</p>
+                      <p className="mt-1 text-xs text-slate-500">{t(isChild ? 'lookupPriceChildHint' : 'lookupPriceHalbtaxHint', { option: t(priceAlreadyReduced) })}</p>
                     </div>
                   )}
 
@@ -1076,7 +1092,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         months: route.durationMonths.toString(),
                         cost: formatCurrency(calculateRouteCost(route))
                       })}
-                      {route.isHalbtaxPrice && <span className="text-orange-700 ml-2 block sm:inline mt-1 sm:mt-0">✨ {t('alreadyHalbtaxPrice')}</span>}
+                      {route.isHalbtaxPrice && <span className="text-orange-700 ml-2 block sm:inline mt-1 sm:mt-0">✨ {t(isChild ? 'alreadyChildPrice' : 'alreadyHalbtaxPrice')}</span>}
                     </div>
                   </div>
                 </div>
@@ -1194,7 +1210,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         <label htmlFor="additional-budget-halbtax" className="text-xs sm:text-sm font-medium text-indigo-800 cursor-pointer flex-1">
                           <span className="flex items-center gap-2">
                             <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
-                            <span className="text-xs sm:text-sm">{t('additionalBudgetAlreadyHalbtax')}</span>
+                            <span className="text-xs sm:text-sm">{t(isChild ? 'alreadyChildPrices' : 'additionalBudgetAlreadyHalbtax')}</span>
                           </span>
                         </label>
                       </div>
@@ -1244,7 +1260,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <div className="flex items-start gap-1 mt-2 p-2 sm:p-3 bg-orange-100 rounded-lg border border-orange-200">
                       <span className="shrink-0">⚠️</span>
                       <span className="font-medium text-orange-800 text-xs sm:text-sm">
-                        {t('routesWithHalbtax', { 
+                        {t(isChild ? 'routesWithChildPrice' : 'routesWithHalbtax', { 
                           count: routes.filter(r => r.isHalbtaxPrice).length,
                           routes: t(routes.filter(r => r.isHalbtaxPrice).length === 1 ? 'routesWithHalbtaxOne' : 'routesWithHalbtaxMany')
                         })}
@@ -1284,7 +1300,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <label htmlFor="direct-halbtax" className="text-xs sm:text-sm font-medium text-orange-800 cursor-pointer flex-1">
                       <span className="flex items-center gap-2">
                         <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
-                        <span className="text-xs sm:text-sm">{t('priceAlreadyHalbtax')}</span>
+                        <span className="text-xs sm:text-sm">{t(priceAlreadyReduced)}</span>
                       </span>
                     </label>
                   </div>
@@ -1435,7 +1451,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <label htmlFor="pdf-halbtax" className="text-xs sm:text-sm font-medium text-slate-800 cursor-pointer flex-1">
                       <span className="flex items-center gap-2">
                         <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
-                        <span className="text-xs sm:text-sm">{t('pdfAlreadyHalbtax')}</span>
+                        <span className="text-xs sm:text-sm">{t(isChild ? 'alreadyChildPrices' : 'pdfAlreadyHalbtax')}</span>
                       </span>
                     </label>
                   </div>
@@ -1585,13 +1601,13 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           
                           {option.type === 'none' && (
                             <>
-                              <div>{t('fullTicketPrices', { cost: formatCurrency(results.yearlySpendingFull) })}</div>
+                              <div>{t(isChild ? 'childTicketPrices' : 'fullTicketPrices', { cost: formatCurrency(results.yearlySpendingFull) })}</div>
                               {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
                               {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(bikePrices.annualPass)}</div>}
                             </>
                           )}
                           
-                          {option.type === 'halbtax' && (
+                          {option.type === 'halbtax' && isHalbtaxAvailable(age) && (
                             <>
                               <div>{t('halbtaxLabel')} {formatCurrency(getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax))}</div>
                               <div>{t('ticketsDiscount', { cost: formatCurrency(results.halbtaxTicketCosts) })}</div>
@@ -1603,7 +1619,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           {option.type === 'halbtaxplus' && (
                             <>
                               <div>{t('halbtaxPlus', { credit: option.credit })}: {formatCurrency(option.details.cost)}</div>
-                              <div>{t('halbtaxLabel')} {formatCurrency(getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax))}</div>
+                              {isHalbtaxAvailable(age) && <div>{t('halbtaxLabel')} {formatCurrency(getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax))}</div>}
                               <div>{t('creditCovered', { cost: formatCurrency(option.details.coveredByCredit) })}</div>
                               
                               {option.details.refundAmount > 0 && (
@@ -1622,8 +1638,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               
                               {option.details.halbtaxTicketsAfterCredit > 0 && !allowHalbtaxPlusReload && (
                                 <>
-                                  <div className="text-blue-600 font-medium">{t('halbtaxTicketsAfterCredit')}</div>
-                                  <div>{t('halbtaxTicketsAfterCreditCost', { cost: formatCurrency(option.details.halbtaxTicketsAfterCredit) })}</div>
+                                  {!isChild && <div className="text-blue-600 font-medium">{t('halbtaxTicketsAfterCredit')}</div>}
+                                  <div>{t(isChild ? 'childTicketPrices' : 'halbtaxTicketsAfterCreditCost', { cost: formatCurrency(option.details.halbtaxTicketsAfterCredit) })}</div>
                                 </>
                               )}
                               {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
@@ -1639,7 +1655,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                   {results.gaHalbtaxPrice !== undefined && <div>{t('halbtaxLabel')} {formatCurrency(results.gaHalbtaxPrice)}</div>}
                                   {results.gaTicketCosts > 0 && (
                                     <div>
-                                      {t(results.gaHalbtaxPrice === undefined ? 'gaRestOfYearTickets' : 'gaRestOfYearHalbtaxTickets', { cost: formatCurrency(results.gaTicketCosts) })}
+                                      {t(isChild ? 'gaRestOfYearChildTickets' : results.gaHalbtaxPrice === undefined ? 'gaRestOfYearTickets' : 'gaRestOfYearHalbtaxTickets', { cost: formatCurrency(results.gaTicketCosts) })}
                                     </div>
                                   )}
                                   <div className="text-green-600 font-medium">✓ {t('gaMonthlyPricing', { months: results.gaMonthsUsed })}</div>
@@ -1675,8 +1691,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               {option.gaNightDetails.complementary === 'halbtaxplus' && (
                                 <>
                                   <div className="mt-2 pt-2 border-t border-gray-200/50">
-                                    <div className="text-blue-600 font-medium">{t('ganightPlusHalbtaxPlus')}</div>
-                                    <div>{t('halbtaxLabel')} {formatCurrency(option.gaNightDetails.halbtaxPrice)}</div>
+                                    <div className="text-blue-600 font-medium">{t(isChild ? 'ganightPlusHalbtaxPlusOnly' : 'ganightPlusHalbtaxPlus')}</div>
+                                    {!isChild && <div>{t('halbtaxLabel')} {formatCurrency(option.gaNightDetails.halbtaxPrice)}</div>}
                                     <div>{t('halbtaxPlus', { credit: option.gaNightDetails.credit })}: {formatCurrency(option.gaNightDetails.halbtaxPlusCost)}</div>
                                     <div>{t('creditCovered', { cost: formatCurrency(option.gaNightDetails.coveredByCredit) })}</div>
                                     
@@ -1688,7 +1704,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                     )}
                                     
                                     {option.gaNightDetails.remainingCosts > 0 && !allowHalbtaxPlusReload && (
-                                      <div className="text-gray-600 mt-1">{t('halbtaxTicketsAfterCreditCost', { cost: formatCurrency(option.gaNightDetails.remainingCosts) })}</div>
+                                      <div className="text-gray-600 mt-1">{t(isChild ? 'childTicketPrices' : 'halbtaxTicketsAfterCreditCost', { cost: formatCurrency(option.gaNightDetails.remainingCosts) })}</div>
                                     )}
                                   </div>
                                 </>
@@ -1697,7 +1713,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               {option.gaNightDetails.complementary === null && option.gaNightDetails.nonCoveredCosts > 0 && (
                                 <>
                                   <div className="mt-2 pt-2 border-t border-gray-200/50">
-                                    <div className="text-gray-600 font-medium">{t('ganightPlusTickets')}</div>
+                                    <div className="text-gray-600 font-medium">{t(isChild ? 'ganightPlusChildTickets' : 'ganightPlusTickets')}</div>
                                     <div>{t('ganightNonCovered', { cost: formatCurrency(option.gaNightDetails.nonCoveredCosts) })}</div>
                                   </div>
                                 </>
@@ -1861,23 +1877,25 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                   </div>
                   <div className="space-y-3 sm:space-y-4 text-xs sm:text-sm">
                     {/* Halbtax Break-even */}
-                    <div className="space-y-2">
-                      <div className="flex justify-between items-center">
-                        <span className="text-gray-600 font-medium text-xs sm:text-sm">{t('halbtaxLabel')}</span>
-                        <span className="font-semibold text-gray-800 text-xs sm:text-sm">{formatCurrency(breakEven.halbtaxVsTickets.cost)}</span>
+                    {breakEven.halbtaxVsTickets && (
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-600 font-medium text-xs sm:text-sm">{t('halbtaxLabel')}</span>
+                          <span className="font-semibold text-gray-800 text-xs sm:text-sm">{formatCurrency(breakEven.halbtaxVsTickets.cost)}</span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-1.5 sm:h-2">
+                          <div 
+                            className="bg-linear-to-r from-blue-500 to-green-500 h-1.5 sm:h-2 rounded-full transition-all duration-500"
+                            style={{
+                              width: `${Math.min(100, breakEven.halbtaxVsTickets.percentReached)}%`
+                            }}
+                          ></div>
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {t('yourCostsLabel')} {formatCurrency(breakEven.currentCosts)} ({Math.round(breakEven.halbtaxVsTickets.percentReached)}%)
+                        </div>
                       </div>
-                      <div className="w-full bg-gray-200 rounded-full h-1.5 sm:h-2">
-                        <div 
-                          className="bg-linear-to-r from-blue-500 to-green-500 h-1.5 sm:h-2 rounded-full transition-all duration-500"
-                          style={{
-                            width: `${Math.min(100, breakEven.halbtaxVsTickets.percentReached)}%`
-                          }}
-                        ></div>
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {t('yourCostsLabel')} {formatCurrency(breakEven.currentCosts)} ({Math.round(breakEven.halbtaxVsTickets.percentReached)}%)
-                      </div>
-                    </div>
+                    )}
                     
                     {/* GA Break-even */}
                     <div className="space-y-2">

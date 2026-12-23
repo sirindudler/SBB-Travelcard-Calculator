@@ -391,12 +391,44 @@ describe('Texts in the other languages', () => {
 
     setMonths('10');
     expect(readResults()).toContain(`(10 ${t('months')})${t('estimate')}${annual}`);
-    expect(readDetails()).toContain(t('streckenaboForMonths', { months: 10, cost: annual }) + t('annualSubscription') + t('streckenabosInfo'));
+    // The details end with the comparison, because Halbtax Plus costs less: 195 + 800 * 0.866
+    const alternative = t('streckenaboAlternative', { option: t('halbtaxPlus', { credit: 1000 }), cost: 'CHF 995' });
+    expect(readDetails()).toContain(
+      t('streckenaboForMonths', { months: 10, cost: annual }) + t('annualSubscription') + alternative + t('streckenabosInfo')
+    );
 
     setMonths('12');
     expect(readDetails()).toContain(
       t('streckenaboForMonths', { months: 12, cost: annual }) + t('annualPassPerMonth', { cost: 'CHF 144' }) + t('annualPrice', { cost: annual })
     );
+  });
+
+  test.each<[Language, string, string, string]>([
+    ['en', 'Not cheaper than other options', 'Cheapest alternative for this route and duration: ', 'GA Travelcard (6 months)'],
+    ['de', 'Nicht günstiger als andere Optionen', 'Günstigste Alternative für diese Strecke und Dauer: ', 'GA (6 Monate)'],
+    ['fr', "Pas moins cher que d'autres options", 'Alternative la moins chère pour ce trajet et cette durée: ', 'AG (6 mois)'],
+    ['it', 'Non costa meno di altre opzioni', 'Alternativa più economica per questa tratta e durata: ', 'AG (6 mesi)'],
+    ['rm', 'Betg pli bunmartgà che autras opziuns', 'Alternativa la pli bunmartgada per questa rutta e durada: ', 'AG (6 mais)']
+  ])('should only call the Streckenabo worthwhile when nothing else costs less in "%s"', (language, badge, alternative, ga) => {
+    const { t, readResults, enter, setMonths, openCards } = renderIn(language);
+    openCards();
+    // CHF 1728 for the pass, less than the tickets for CHF 2078, but Halbtax Plus costs CHF 1026
+    expect(readResults()).toContain(badge);
+    expect(readResults()).not.toContain(t('worthwhile'));
+    expect(readResults()).toContain(`${alternative}${t('halbtaxPlus', { credit: 1000 })}, CHF 1'026`);
+
+    enter('placeholderTrips', '5');
+    expect(readResults()).toContain(t('worthwhile'));
+    expect(readResults()).not.toContain(badge);
+    expect(readResults()).not.toContain(alternative);
+
+    // 6 * 365 for the GA, and CHF 2208 for the pass
+    enter('placeholderTrips', '10');
+    enter('placeholderCost', '66');
+    setMonths('6');
+    expect(readResults()).toContain(badge);
+    expect(readResults()).toContain(`${alternative}${ga}, CHF 2'190`);
+    expect(readResults()).not.toContain(t('worthwhile'));
   });
 
   test.each<[Language, string, string]>([

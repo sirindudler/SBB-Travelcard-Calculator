@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE } from './pricing';
-import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
+import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, ComparedOptions, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { AmountInput } from './components/AmountInput';
@@ -389,34 +389,36 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     pdfIsHalbtaxPrice
   }), [age, isUnder25, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
 
+  /** `compared` are the results that the option is part of */
+  const getOptionName = useCallback((option: SubscriptionOption, compared: ComparedOptions): string => {
+    switch (option.type) {
+      case 'none':
+        return t('noSubscription');
+      case 'halbtax':
+        return t('halbtaxOnly');
+      case 'halbtaxplus':
+        return t('halbtaxPlus', { credit: option.credit });
+      case 'ganight': {
+        const details = option.gaNightDetails;
+        if (details.complementary === 'halbtaxplus') {
+          const halbtax = isHalbtaxAvailable(age) ? ` + ${t('halbtaxOnly')}` : '';
+          return `${t('ganight')}${halbtax} + ${t('halbtaxPlus', { credit: details.credit })}`;
+        }
+        return details.complementary === 'halbtax' ? `${t('ganight')} + ${t('halbtaxOnly')}` : t('ganight');
+      }
+      case 'ga':
+        if (compared.gaMonthsUsed && compared.gaTicketCosts > 0) {
+          const key = compared.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTickets' : 'gaMonthsPlusHalbtaxTickets';
+          return t(key, { months: compared.gaMonthsUsed, cost: formatCurrency(compared.gaTicketCosts) });
+        }
+        return compared.gaMonthsUsed ? `${t('ga')} (${formatMonths(compared.gaMonthsUsed)})` : t('ga');
+    }
+  }, [age, t, formatCurrency, formatMonths]);
+
   // useCallback for functions passed to child components or used in effects
   const calculate = useCallback(() => {
     const fareResults = calculateFareOptions(fareInputs);
 
-    const getOptionName = (option: SubscriptionOption): string => {
-      switch (option.type) {
-        case 'none':
-          return t('noSubscription');
-        case 'halbtax':
-          return t('halbtaxOnly');
-        case 'halbtaxplus':
-          return t('halbtaxPlus', { credit: option.credit });
-        case 'ganight': {
-          const details = option.gaNightDetails;
-          if (details.complementary === 'halbtaxplus') {
-            const halbtax = isHalbtaxAvailable(fareInputs.age) ? ` + ${t('halbtaxOnly')}` : '';
-            return `${t('ganight')}${halbtax} + ${t('halbtaxPlus', { credit: details.credit })}`;
-          }
-          return details.complementary === 'halbtax' ? `${t('ganight')} + ${t('halbtaxOnly')}` : t('ganight');
-        }
-        case 'ga':
-          if (fareResults.gaMonthsUsed && fareResults.gaTicketCosts > 0) {
-            const key = fareResults.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTickets' : 'gaMonthsPlusHalbtaxTickets';
-            return t(key, { months: fareResults.gaMonthsUsed, cost: formatCurrency(fareResults.gaTicketCosts) });
-          }
-          return fareResults.gaMonthsUsed ? `${t('ga')} (${formatMonths(fareResults.gaMonthsUsed)})` : t('ga');
-      }
-    };
     const getShortOptionName = (option: SubscriptionOption): string => {
       if (option.type === 'ga' && fareResults.gaMonthsUsed && fareResults.gaTicketCosts > 0) {
         const key = fareResults.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTicketsShort' : 'gaMonthsPlusHalbtaxTicketsShort';
@@ -426,11 +428,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
         // Like the Halbtax Plus options, whose name does not mention the Halbtax they need either
         return `${t('ganight')} + ${t('halbtaxPlus', { credit: option.gaNightDetails.credit })}`;
       }
-      return getOptionName(option);
+      return getOptionName(option, fareResults);
     };
     const withName = (option: SubscriptionOption): NamedOption => ({
       ...option,
-      name: getOptionName(option),
+      name: getOptionName(option, fareResults),
       shortName: getShortOptionName(option)
     });
 
@@ -441,7 +443,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       // The same object as in the list, so that options with the same total are told apart
       bestOption: options[fareResults.options.indexOf(fareResults.bestOption)]
     });
-  }, [fareInputs, t, formatCurrency, formatMonths]);
+  }, [fareInputs, t, getOptionName]);
 
   useEffect(() => {
     calculate();
@@ -1831,6 +1833,14 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               <div>{t(streckenabo.isAnnualPass ? 'annualPassPerMonth' : 'monthlyPass', { cost: formatCurrency(streckenabo.monthlyCost) })}</div>
                               <div className="text-gray-600 text-xs">{t(streckenabo.isAnnualPass ? 'annualPrice' : 'annualPriceWouldBe', { cost: formatCurrency(streckenabo.annualPrice) })}</div>
                             </>
+                          )}
+                          {!streckenabo.isWorthwhile && (
+                            <div className="text-orange-600 font-medium">
+                              {t('streckenaboAlternative', {
+                                option: getOptionName(streckenabo.alternatives.bestOption, streckenabo.alternatives),
+                                cost: formatCurrency(streckenabo.alternatives.bestOption.total)
+                              })}
+                            </div>
                           )}
                           <div className="pt-1 sm:pt-2 border-t border-gray-200/50">
                             <div className="font-medium text-purple-700 mb-1 text-xs sm:text-sm">{t('streckenabosInfo')}</div>

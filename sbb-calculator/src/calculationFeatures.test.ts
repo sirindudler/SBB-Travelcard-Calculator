@@ -257,10 +257,21 @@ describe('Children', () => {
   test('should compare the Streckenabo with tickets at half price', () => {
     const estimateFor = (trips: number, overrides = {}) =>
       calculateFareOptions(makeInputs({ age: 'kind', routes: [{ trips, cost: 20, ...overrides }] })).streckenabos[0];
-    // The pass for CHF 1255.50 comes from the full price. The tickets cost CHF 1039.20 and 1558.80
+    // The pass for CHF 1255.50 comes from the full price. The tickets cost CHF 1039.20 and 2598
     expect(estimateFor(2)).toMatchObject({ annualPrice: expect.closeTo(1255.5, 6), isWorthwhile: false });
-    expect(estimateFor(3).isWorthwhile).toBe(true);
-    expect(estimateFor(3, { cost: 10, isHalbtaxPrice: true })).toMatchObject({ annualPrice: expect.closeTo(1255.5, 6), isWorthwhile: true });
+    expect(estimateFor(2).alternatives.noAboTotal).toBeCloseTo(1039.2, 6);
+    expect(estimateFor(5).isWorthwhile).toBe(true);
+    expect(estimateFor(5).alternatives.noAboTotal).toBeCloseTo(2598, 6);
+    expect(estimateFor(5, { cost: 10, isHalbtaxPrice: true })).toMatchObject({ annualPrice: expect.closeTo(1255.5, 6), isWorthwhile: true });
+  });
+
+  test('should compare the Streckenabo with Halbtax Plus, but not with a Halbtax', () => {
+    const [estimate] = calculateFareOptions(makeInputs({ age: 'kind', routes: [{ trips: 3 }] })).streckenabos;
+    // The pass costs CHF 1255.50 and the tickets CHF 1558.80. Halbtax Plus covers them for 600 + 55.88% of 600
+    expect(estimate).toMatchObject({
+      isWorthwhile: false,
+      alternatives: { halbtaxTotal: null, bestOption: { type: 'halbtaxplus', credit: 1000, total: expect.closeTo(935.28, 6) } }
+    });
   });
 
   test('should have break-even points for the GA, but none for a Halbtax', () => {
@@ -782,10 +793,89 @@ describe('Streckenabo', () => {
     expect(young).toMatchObject({ annualPrice: expect.closeTo(youth, 6), isInValidRange: true });
   });
 
-  test('should be worthwhile when it costs less than the tickets', () => {
-    expect(estimate({ trips: 1, cost: 20 })).toMatchObject({ isInValidRange: true, isWorthwhile: false }); // tickets: 1039.20
-    expect(estimate({ trips: 2, cost: 20 })).toMatchObject({ isInValidRange: true, isWorthwhile: true }); // tickets: 2078.40
+  test('should cost a twelfth of the annual price per month', () => {
     expect(estimate({ cost: 20 }).monthlyCost).toBeCloseTo(1728 / 12, 6);
+  });
+
+  describe('compared with the other options', () => {
+    const estimateFor = (route: Parameters<typeof makeRoute>[0], settings: Parameters<typeof makeInputs>[0] = {}) =>
+      calculateFareOptions(makeInputs({ ...settings, routes: [route ?? {}] })).streckenabos[0];
+
+    test('should not be worthwhile when tickets at full price cost less', () => {
+      expect(estimateFor({ trips: 1, durationMonths: 1 })).toMatchObject({
+        price: expect.closeTo(192, 6), isInValidRange: true, isWorthwhile: false, alternatives: { bestOption: { type: 'none', total: expect.closeTo(86.6, 6) } }
+      });
+    });
+
+    test('should not be worthwhile when tickets with a Halbtax cost less', () => {
+      const result = estimateFor({ trips: 3, durationMonths: 6 });
+      // Less than the tickets at full price for CHF 1558.80, but more than 195 + 779.40
+      expect(result.price).toBeCloseTo(1152, 6);
+      expect(result.alternatives.noAboTotal).toBeCloseTo(1558.8, 6);
+      expect(result).toMatchObject({ isWorthwhile: false, alternatives: { bestOption: { type: 'halbtax', total: expect.closeTo(974.4, 6) } } });
+    });
+
+    test('should not be worthwhile when Halbtax Plus costs less', () => {
+      // The pass costs CHF 1728. The packages for CHF 2000: 195 + 1500, and three quarters of what exceeds the credit
+      expect(estimateFor({ trips: 3.9 })).toMatchObject({
+        isWorthwhile: false, alternatives: { bestOption: { type: 'halbtaxplus', credit: 2000, total: expect.closeTo(1714.83, 6) } }
+      });
+      expect(estimateFor({ trips: 4 })).toMatchObject({
+        isWorthwhile: true, alternatives: { bestOption: { type: 'halbtaxplus', credit: 2000, total: expect.closeTo(1753.8, 6) } }
+      });
+    });
+
+    test('should take the price of the Halbtax from the settings', () => {
+      // CHF 1734.32 for a new customer, CHF 20 less with the loyalty price and CHF 195 less for a free Halbtax
+      expect(estimateFor({ trips: 3.95 }).isWorthwhile).toBe(true);
+      expect(estimateFor({ trips: 3.95 }, { isNewCustomer: false }).isWorthwhile).toBe(false);
+      expect(estimateFor({ trips: 5 }, { getFreeHalbtax: true }).alternatives.bestOption.total).toBeCloseTo(1948.5, 6);
+      expect(estimateFor({ trips: 4 }, { getFreeHalbtax: true }).isWorthwhile).toBe(false);
+    });
+
+    // The last distance where the pass costs less than the GA, and the next one. T650 (section 4.2.2) mentions this case
+    test.each<[string, Parameters<typeof makeInputs>[0], [number, number], [number, number], number]>([
+      ['adults in 2nd class', {}, [92, 4068], [94, 4158], 4095], // 131-135 and 136-140 km
+      ['adults in 1st class', { isFirstClass: true }, [158, 6714], [160, 6867], 6770],
+      ['children', { age: 'kind' }, [36, 1737], [38.4, 1782], 1780] // 40-42 and 43-45 km
+    ])('should not be worthwhile when the GA costs less: %s', (_, settings, [near, nearPrice], [far, farPrice], ga) => {
+      expect(estimateFor({ trips: 10, cost: near }, settings)).toMatchObject({ price: nearPrice, isWorthwhile: true });
+      expect(estimateFor({ trips: 10, cost: far }, settings)).toMatchObject({
+        price: farPrice, isInValidRange: true, isWorthwhile: false, alternatives: { bestOption: { type: 'ga', total: ga }, gaMonthsUsed: undefined }
+      });
+    });
+
+    test('should count the monthly GA for a short time', () => {
+      const far = { trips: 10, durationMonths: 6 };
+      expect(estimateFor({ ...far, cost: 62 })).toMatchObject({ price: expect.closeTo(2112, 6), isWorthwhile: true });
+      // 6 * 365, and six months are also the shortest time for it
+      expect(estimateFor({ ...far, cost: 66 })).toMatchObject({
+        price: expect.closeTo(2208, 6), isWorthwhile: false, alternatives: { bestOption: { type: 'ga', total: 2190 }, gaMonthsUsed: 6 }
+      });
+      expect(estimateFor({ ...far, cost: 66, durationMonths: 3 })).toMatchObject({ isWorthwhile: true, alternatives: { gaTotal: 2190 } });
+    });
+
+    test('should count the GA Night for a route that it covers', () => {
+      const route = { trips: 5 };
+      expect(estimateFor(route, { age: 'jugend' }).isWorthwhile).toBe(true);
+      expect(estimateFor({ ...route, isGANightEligible: true }, { age: 'jugend' })).toMatchObject({
+        isWorthwhile: false, alternatives: { bestOption: { type: 'ganight', total: 99 } }
+      });
+    });
+
+    test('should only count what the route itself costs', () => {
+      const route = makeRoute({ trips: 4 });
+      const alone = calculateFareOptions(makeInputs({ routes: [route] })).streckenabos[0];
+      const others = makeInputs({
+        routes: [{ id: 2, trips: 10, cost: 90 }, route], additionalBudget: 5000, hasHundePass: true, hasVeloPass: true
+      });
+      expect(calculateFareOptions(others).bestOption.type).toBe('ga');
+      expect(calculateFareOptions(others).streckenabos[1]).toEqual(alone);
+    });
+
+    test('should cost nothing without any trips', () => {
+      expect(estimateFor({ trips: '' })).toMatchObject({ isWorthwhile: false, alternatives: { bestOption: { type: 'none', total: 0 } } });
+    });
   });
 
   test('should cost as much as nine monthly passes for a year', () => {
@@ -806,22 +896,14 @@ describe('Streckenabo', () => {
     );
   });
 
-  test('should compare the pass and the tickets for the duration of the route', () => {
+  test('should compare the pass and the other options for the duration of the route', () => {
+    const isWorthwhile = (trips: number, durationMonths: number) => estimate({ trips, cost: 20, durationMonths }).isWorthwhile;
     // Monthly passes for CHF 192 and tickets for CHF 173.20 a month
-    [1, 3, 6, 8].forEach(durationMonths =>
-      expect(estimate({ trips: 2, cost: 20, durationMonths }).isWorthwhile).toBe(false)
-    );
-    // The annual pass for CHF 1728 and tickets for CHF 1558.80, CHF 1732 and more
-    expect(estimate({ trips: 2, cost: 20, durationMonths: 9 }).isWorthwhile).toBe(false);
-    [10, 11, 12].forEach(durationMonths =>
-      expect(estimate({ trips: 2, cost: 20, durationMonths }).isWorthwhile).toBe(true)
-    );
-
-    // Tickets for CHF 259.80 and for CHF 86.60 a month
-    [1, 3, 6, 9, 12].forEach(durationMonths => {
-      expect(estimate({ trips: 3, cost: 20, durationMonths }).isWorthwhile).toBe(true);
-      expect(estimate({ trips: 1, cost: 20, durationMonths }).isWorthwhile).toBe(false);
-    });
+    [1, 3, 6, 8, 9, 12].forEach(durationMonths => expect(isWorthwhile(2, durationMonths)).toBe(false));
+    // Tickets for CHF 346.40 a month. A Halbtax costs the same for any time, so it takes a few months to pay off. The
+    // annual pass costs no more than nine monthly ones, so it wins again in the end
+    [1, 3, 12].forEach(durationMonths => expect(isWorthwhile(4, durationMonths)).toBe(true));
+    [6, 8, 9].forEach(durationMonths => expect(isWorthwhile(4, durationMonths)).toBe(false));
   });
 
   describe('for young people', () => {
@@ -850,10 +932,10 @@ describe('Streckenabo', () => {
     });
 
     test('should compare the tickets with the price for young people', () => {
-      // Tickets for CHF 1558.80. The pass costs CHF 1255.50, CHF 1908 in 1st class and CHF 1728 for adults
-      expect(estimateFor({ age: 'jugend' }, { trips: 1.5 }).isWorthwhile).toBe(true);
-      expect(estimateFor({ age: 'jugend', isFirstClass: true }, { trips: 1.5 }).isWorthwhile).toBe(false);
-      expect(estimateFor({ age: 'fuenfundzwanzig' }, { trips: 1.5 }).isWorthwhile).toBe(false);
+      // Halbtax Plus for CHF 1259.87, for adults CHF 1714.83. The pass costs CHF 1255.50, CHF 1908 in 1st class and CHF 1728 for adults
+      expect(estimateFor({ age: 'jugend' }, { trips: 3.9 }).isWorthwhile).toBe(true);
+      expect(estimateFor({ age: 'jugend', isFirstClass: true }, { trips: 3.9 }).isWorthwhile).toBe(false);
+      expect(estimateFor({ age: 'fuenfundzwanzig' }, { trips: 3.9 }).isWorthwhile).toBe(false);
     });
   });
 
@@ -865,12 +947,12 @@ describe('Streckenabo', () => {
     test('should charge the price for young people under 25', () => {
       expect(estimateFor({ isUnder25: true })).toMatchObject({ annualPrice: expect.closeTo(1255.5, 6), price: expect.closeTo(1255.5, 6) });
       expect(estimateFor({ isUnder25: true }, { durationMonths: 1 }).price).toBeCloseTo(1255.5 / 9, 6);
-      // Tickets for CHF 1558.80
-      expect(estimateFor({ isUnder25: true }, { trips: 1.5 }).isWorthwhile).toBe(true);
+      // Halbtax Plus for CHF 1259.87
+      expect(estimateFor({ isUnder25: true }, { trips: 3.9 }).isWorthwhile).toBe(true);
     });
 
     test('should charge the price for adults from 25 years on and in 1st class', () => {
-      expect(estimateFor({ isUnder25: false }, { trips: 1.5 })).toMatchObject({ annualPrice: expect.closeTo(1728, 6), isWorthwhile: false });
+      expect(estimateFor({ isUnder25: false }, { trips: 3.9 })).toMatchObject({ annualPrice: expect.closeTo(1728, 6), isWorthwhile: false });
       expect(estimateFor({ isUnder25: true, isFirstClass: true }).annualPrice).toBe(1908);
     });
 
@@ -923,13 +1005,13 @@ describe('Streckenabo', () => {
     test('should compare the pass with the 1st class tickets', () => {
       // Tickets for CHF 2556.43 and a pass for CHF 3483. In 2nd class it would cost CHF 2781
       expect(estimateFirstClass({ trips: 1, cost: 49.2 }).isWorthwhile).toBe(false);
-      // Tickets for CHF 2078.40 and a pass for CHF 1908
-      expect(estimateFirstClass({ trips: 2, cost: 20 }).isWorthwhile).toBe(true);
+      // A pass for CHF 1908, and tickets for CHF 5196, which cost CHF 2143.50 with Halbtax Plus
+      expect(estimateFirstClass({ trips: 5, cost: 20 }).isWorthwhile).toBe(true);
     });
   });
 
   test('should use the full price for routes entered at Halbtax price', () => {
-    const result = estimate({ trips: 2, cost: 10, isHalbtaxPrice: true });
+    const result = estimate({ trips: 5, cost: 10, isHalbtaxPrice: true });
     expect(result.annualPrice).toBeCloseTo(1728, 6);
     expect(result.isWorthwhile).toBe(true);
   });
@@ -943,8 +1025,8 @@ describe('Streckenabo', () => {
     const at = (overrides: Parameters<typeof makeRoute>[0]) =>
       calculateFareOptions(makeInputs({ age, isFirstClass, routes: [{ trips: 10, ...overrides }] })).streckenabos[0];
     expect(at({ cost: min - 0.1 })).toMatchObject({ validRange: { min, max }, isInValidRange: false, isWorthwhile: false });
-    expect(at({ cost: min }).isInValidRange).toBe(true);
-    expect(at({ cost: max })).toMatchObject({ isInValidRange: true, isWorthwhile: true });
+    expect(at({ cost: min })).toMatchObject({ isInValidRange: true, isWorthwhile: true });
+    expect(at({ cost: max })).toMatchObject({ isInValidRange: true, isWorthwhile: false }); // The GA costs less
     expect(at({ cost: max + 0.1 })).toMatchObject({ isInValidRange: false, isWorthwhile: false });
     // The limits are full prices
     expect(at({ cost: max / 2, isHalbtaxPrice: true }).isInValidRange).toBe(true);

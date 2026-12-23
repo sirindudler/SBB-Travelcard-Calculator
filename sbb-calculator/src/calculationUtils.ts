@@ -202,13 +202,6 @@ const costOfTrips = (route: Route, roundTripPrice: number): number => {
 };
 
 /**
- * Cost of a route over its duration, at the price the user entered
- */
-export function calculateRouteCost(route: Route): number {
-  return costOfTrips(route, toAmount(route.cost));
-}
-
-/**
  * Cost of the additional travel budget, at the price the user entered.
  * A weekly or monthly budget runs as long as the longest route.
  */

@@ -379,6 +379,24 @@ describe('Texts in the other languages', () => {
     expect(container).toHaveTextContent(two);
   });
 
+  test.each<[Language, RegExp, RegExp]>([
+    ['en', /\(full price, converted from the Half Fare Travelcard price\)/, /travel budget already entered.*Half Fare Travelcard prices are converted to full prices here/],
+    ['de', /\(Vollpreis, aus dem Halbtax-Preis umgerechnet\)/, /Reisebudget bereits mit Halbtax-Rabatt eingegeben.*Halbtax-Preise sind hier in Vollpreise umgerechnet/],
+    ['fr', /\(plein tarif, converti à partir du prix Demi-tarif\)/, /Budget .* déjà saisi avec réduction Demi-tarif.*prix Demi-tarif sont convertis ici en plein tarif/],
+    ['it', /\(prezzo pieno, convertito dal prezzo Metà-prezzo\)/, /Budget .* già inserito con sconto Metà-prezzo.*prezzi Metà-prezzo sono convertiti qui in prezzi pieni/],
+    ['rm', /\(pretsch cumplain, convertì dal pretsch da mesa taxa\)/, /Budget .* gia endatà cun reducziun da mesa taxa.*pretschs da mesa taxa èn convertids qua en pretschs cumplains/]
+  ])('should tell that prices with a Halbtax are converted to full prices in "%s"', (language, route, total) => {
+    const { container, t, click } = renderIn(language);
+    fireEvent.click(screen.getByLabelText(t('priceAlreadyHalbtax')));
+    expect(container).toHaveTextContent(route);
+    click('additionalBudgetHelp');
+    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '500' } });
+    fireEvent.click(screen.getByLabelText(t('additionalBudgetAlreadyHalbtax')));
+    expect(container).toHaveTextContent(total);
+    // CHF 2078.40 and CHF 500 with a Halbtax
+    expect(container.textContent!.replace(/’/g, "'")).toContain(t('totalTravelCosts', { cost: "CHF 5'157" }));
+  });
+
   test.each<Language>(['en', ...translated])('should show the sign of a warning about reduced prices only once in "%s"', language => {
     const { container, t } = renderIn(language);
     const readSigns = () => container.textContent!.match(/⚠️/g);

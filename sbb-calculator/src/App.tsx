@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE } from './pricing';
-import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, ComparedOptions, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
+import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, ComparedOptions, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateBreakEvenPoints, calculateFareOptions, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { AmountInput } from './components/AmountInput';
@@ -124,8 +124,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   // Children pay the reduced price without a Halbtax and cannot buy one, so they need other texts than everyone else
   const isChild = age === 'kind';
   const priceAlreadyReduced = isChild ? 'alreadyChildPrices' : 'priceAlreadyHalbtax';
-  // The amounts next to the inputs: as entered, but for children what they really pay, like in the results
-  const getShownRouteCost = (route: Route): number => isChild ? calculateRouteTicketCosts(route, age) : calculateRouteCost(route);
+  const reducedRoutesCount = routes.filter(route => route.isHalbtaxPrice).length;
+  const isBudgetConverted = !isChild && additionalBudgetIsHalbtax && Number(additionalBudget) > 0;
   const activeSettings = [!isChild && hasExistingHalbtax, !isChild && getFreeHalbtax, hasHundePass, hasVeloPass].filter(Boolean).length;
 
   // Get pricing data from external pricing file
@@ -1119,7 +1119,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       {t(route.durationMonths === 1 ? 'routeNamedCostOne' : 'routeNamedCost', {
                         name: getRouteLabel(route, index),
                         months: route.durationMonths.toString(),
-                        cost: formatCurrency(getShownRouteCost(route))
+                        cost: formatCurrency(calculateRouteTicketCosts(route, age))
                       })}
                       {route.isHalbtaxPrice && <span className="text-orange-700 ml-2 block sm:inline mt-1 sm:mt-0">✨ {t(isChild ? 'alreadyChildPrice' : 'alreadyHalbtaxPrice')}</span>}
                     </div>
@@ -1276,25 +1276,26 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <Calculator className="w-3 h-3 sm:w-4 sm:h-4" />
                   </div>
                   <span className="font-bold text-white text-base sm:text-lg tabular">
-                    {t('totalTravelCosts', {
-                      cost: formatCurrency(isChild
-                        ? calculateYearlySpending(fareInputs)
-                        : routes.reduce((total, route) => total + calculateRouteCost(route), 0)
-                          + calculateAdditionalBudgetCost({ routes, additionalBudget, additionalBudgetFrequency })
-                      )
-                    })}
+                    {t('totalTravelCosts', { cost: formatCurrency(calculateYearlySpending(fareInputs)) })}
                   </span>
                 </div>
                 <div className="text-xs sm:text-sm text-amber-700">
-                  {routes.filter(r => r.isHalbtaxPrice).length > 0 && (
+                  {(reducedRoutesCount > 0 || isBudgetConverted) && (
                     <div className="flex items-start gap-1 mt-2 p-2 sm:p-3 bg-orange-100 rounded-lg border border-orange-200">
                       <span className="shrink-0">⚠️</span>
-                      <span className="font-medium text-orange-800 text-xs sm:text-sm">
-                        {t(isChild ? 'routesWithChildPrice' : 'routesWithHalbtax', { 
-                          count: routes.filter(r => r.isHalbtaxPrice).length,
-                          routes: t(routes.filter(r => r.isHalbtaxPrice).length === 1 ? 'routesWithHalbtaxOne' : 'routesWithHalbtaxMany')
-                        })}
-                      </span>
+                      <div className="font-medium text-orange-800 text-xs sm:text-sm">
+                        {reducedRoutesCount > 0 && (
+                          <div>
+                            {t(isChild ? 'routesWithChildPrice' : 'routesWithHalbtax', {
+                              count: reducedRoutesCount,
+                              routes: t(reducedRoutesCount === 1 ? 'routesWithHalbtaxOne' : 'routesWithHalbtaxMany')
+                            })}
+                          </div>
+                        )}
+                        {isBudgetConverted && <div>{t('budgetWithHalbtax')}</div>}
+                        {/* Children pay the price they entered, so nothing is converted for them */}
+                        {!isChild && <div>{t('halbtaxPricesConverted')}</div>}
+                      </div>
                     </div>
                   )}
                 </div>

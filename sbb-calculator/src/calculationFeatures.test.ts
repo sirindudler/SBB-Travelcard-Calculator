@@ -3,7 +3,7 @@ import {
   calculateAdditionalBudgetCost,
   calculateBreakEvenPoints,
   calculateFareOptions,
-  calculateRouteCost,
+  calculateRouteTicketCosts,
   calculateSavingsPercent,
   calculateStreckenabo,
   findBreakEvenPoint,
@@ -27,24 +27,29 @@ const breakEvenFor = (overrides: Parameters<typeof makeInputs>[0]) => {
   return calculateBreakEvenPoints(inputs, calculateFareOptions(inputs));
 };
 
+/** At full price, for an adult without a subscription */
+const routeCosts = (route: Parameters<typeof makeRoute>[0]) => calculateRouteTicketCosts(makeRoute(route), 'erwachsene');
+
 describe('Route costs', () => {
   test('should count 4.33 weeks per month for weekly trips', () => {
-    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20 }))).toBeCloseTo(2078.4, 6);
-    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20, durationMonths: 3 }))).toBeCloseTo(519.6, 6);
+    expect(routeCosts({ trips: 2, cost: 20 })).toBeCloseTo(2078.4, 6);
+    expect(routeCosts({ trips: 2, cost: 20, durationMonths: 3 })).toBeCloseTo(519.6, 6);
   });
 
   test('should count monthly trips once per month', () => {
-    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20, frequencyType: 'monthly' }))).toBe(480);
-    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20, frequencyType: 'monthly', durationMonths: 5 }))).toBe(200);
+    expect(routeCosts({ trips: 2, cost: 20, frequencyType: 'monthly' })).toBe(480);
+    expect(routeCosts({ trips: 2, cost: 20, frequencyType: 'monthly', durationMonths: 5 })).toBe(200);
   });
 
-  test('should return the price as entered, also for Halbtax prices', () => {
-    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20, frequencyType: 'monthly', isHalbtaxPrice: true }))).toBe(480);
+  test('should return what the traveller pays without a subscription for a reduced price', () => {
+    const route = makeRoute({ trips: 2, cost: 20, frequencyType: 'monthly', isHalbtaxPrice: true });
+    expect(calculateRouteTicketCosts(route, 'erwachsene')).toBe(960);
+    expect(calculateRouteTicketCosts(route, 'kind')).toBe(480);
   });
 
   test('should treat cleared fields as zero', () => {
-    expect(calculateRouteCost(makeRoute({ trips: '' }))).toBe(0);
-    expect(calculateRouteCost(makeRoute({ cost: '' }))).toBe(0);
+    expect(routeCosts({ trips: '' })).toBe(0);
+    expect(routeCosts({ cost: '' })).toBe(0);
   });
 });
 
@@ -112,10 +117,10 @@ describe('Negative amounts', () => {
   });
 
   test('should count as zero in every field of a route', () => {
-    expect(calculateRouteCost(makeRoute({ trips: -2 }))).toBe(0);
-    expect(calculateRouteCost(makeRoute({ cost: -20 }))).toBe(0);
-    expect(calculateRouteCost(makeRoute({ durationMonths: -3 }))).toBe(0);
-    expect(calculateRouteCost(makeRoute({ trips: -2, cost: -20 }))).toBe(0);
+    expect(routeCosts({ trips: -2 })).toBe(0);
+    expect(routeCosts({ cost: -20 })).toBe(0);
+    expect(routeCosts({ durationMonths: -3 })).toBe(0);
+    expect(routeCosts({ trips: -2, cost: -20 })).toBe(0);
   });
 
   test('should not reduce the costs of other travel', () => {

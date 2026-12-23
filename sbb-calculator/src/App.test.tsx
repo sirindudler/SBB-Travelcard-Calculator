@@ -199,10 +199,58 @@ describe('Calculator results', () => {
       expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 2'578"]);
     });
 
-    test('should show the amounts of everyone else as entered', () => {
-      const { expectCosts } = renderWithTotal();
+    test('should show the full price for everyone else, like the option without a subscription', () => {
+      const { container, readOptions, expectCosts } = renderWithTotal();
+      expect(container).not.toHaveTextContent(text.halbtaxPricesConverted);
       fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
-      expectCosts("CHF 2'078", "CHF 2'078");
+      // Two round trips a week for CHF 20 with a Halbtax cost CHF 40 without one
+      expectCosts("CHF 4'157", "CHF 4'157");
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 4'157"]);
+      expect(container).toHaveTextContent(`12 months✨ ${text.alreadyHalbtaxPrice}`);
+      expect(container).toHaveTextContent(`1 route already entered with Half Fare Travelcard price${text.halbtaxPricesConverted}`);
+    });
+
+    test('should convert a price below twice the lowest one like the results', () => {
+      const { readOptions, expectCosts } = renderWithTotal();
+      fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value: '3.40' } });
+      fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
+      expectCosts('CHF 686', 'CHF 686'); // CHF 6.60 for 103.92 round trips, and not CHF 6.80
+      expect(readOptions()[0]).toEqual([text.noSubscription, 'CHF 686']);
+    });
+
+    test('should convert a budget at Halbtax price and say so', () => {
+      const { container, readOptions, expectCosts } = renderWithTotal();
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+      fireEvent.click(screen.getByLabelText(text.additionalBudgetAlreadyHalbtax));
+      expect(container).not.toHaveTextContent(text.halbtaxPricesConverted); // There is no budget yet
+      fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '500' } });
+      expectCosts("CHF 2'078", "CHF 3'078");
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 3'078"]);
+      expect(container).toHaveTextContent(`${text.budgetWithHalbtax}${text.halbtaxPricesConverted}`);
+      expect(container).not.toHaveTextContent('1 route already entered');
+
+      fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
+      expectCosts("CHF 4'157", "CHF 5'157");
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 5'157"]);
+      expect(container).toHaveTextContent(
+        `⚠️1 route already entered with Half Fare Travelcard price${text.budgetWithHalbtax}${text.halbtaxPricesConverted}`
+      );
+    });
+
+    test('should not say that the prices of a child were converted', () => {
+      const { container, chooseChild } = renderWithTotal();
+      chooseChild();
+      fireEvent.click(screen.getByLabelText(text.alreadyChildPrices));
+      expect(container).toHaveTextContent('1 route already entered with child price');
+      expect(container).not.toHaveTextContent(text.halbtaxPricesConverted);
+    });
+
+    test('should show the full price in the results of the other input modes as well', () => {
+      const { readResults, readOptions } = renderWithTotal();
+      enterDirectAmount('1000');
+      fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
+      expect(readResults()).toContain(text.costComparison.replace('{cost}', "CHF 2'000"));
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 2'000"]);
     });
   });
 

@@ -611,7 +611,8 @@ function getStreckenabo<R extends Route>(route: R, { age, isUnder25, isFirstClas
   const toPrice = (annualPass: number): number => isAnnualPass ? annualPass : toMonthlyPrice(annualPass) * durationMonths;
   const price = toPrice(annualPrice);
   // A cheaper ticket is not from this tariff, but for example from a regional fare network, which has passes of its own
-  // (T650, sections 1.2 and 2.2.1). A more expensive one is for more than 250 km, where the tariff ends.
+  // (T650, sections 1.2 and 2.2.1). A more expensive one is for more than 250 km, where the tariff ends. To and
+  // from Geneva airport it ends at a ticket for 260 km, which has the pass for 250 km.
   const validRange = { min: prices[0].roundTrip, max: prices[prices.length - 1].roundTrip };
   const isInValidRange = isTariffPrice || (fullCost > validRange.min && fullCost < validRange.max);
   return {

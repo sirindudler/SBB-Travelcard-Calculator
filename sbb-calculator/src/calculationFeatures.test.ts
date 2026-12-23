@@ -869,7 +869,21 @@ describe('Streckenabo', () => {
     // Lausanne: CHF 328 a month at SBB. The ticket price is also the one for a shorter pass
     expect(estimate({ ...airport, cost: 60, durationMonths: 2 })).toMatchObject({ monthlyCost: 328, price: 656, shorterDistancePrice: 640 });
     // Cheaper than a ticket from Genève, so it is not from this tariff
-    expect(estimate({ ...airport, cost: 8 })).toMatchObject({ isTariffPrice: false, isInValidRange: false, validRange: { min: 13.2, max: 152 } });
+    expect(estimate({ ...airport, cost: 8 })).toMatchObject({ isTariffPrice: false, isInValidRange: false, validRange: { min: 13.2, max: 158 } });
+  });
+
+  test('should have the longest pass for a ticket of up to 260 km to and from Geneva airport', () => {
+    const longest = { trips: 5, cost: 158, isGenevaAirport: true };
+    expect(estimate(longest)).toMatchObject({ annualPrice: 6111, price: 6111, isTariffPrice: true, isInValidRange: true, shorterDistancePrice: undefined });
+    expect(estimate({ ...longest, cost: 79, isHalbtaxPrice: true })).toMatchObject({ annualPrice: 6111, isTariffPrice: true, isInValidRange: true });
+    // An estimate between the passes for 231-240 and 241-250 km
+    expect(estimate({ ...longest, cost: 155 })).toMatchObject({ annualPrice: 6021, isTariffPrice: false, isInValidRange: true });
+    // 261-270 km would need a pass for 251-260 km
+    expect(estimate({ ...longest, cost: 162 })).toMatchObject({ isTariffPrice: false, isInValidRange: false });
+    // Other routes end at a ticket for 250 km
+    expect(estimate({ ...longest, isGenevaAirport: false })).toMatchObject({ isTariffPrice: false, isInValidRange: false, validRange: { min: 6.6, max: 152 } });
+    const [firstClass] = calculateFareOptions(makeInputs({ isFirstClass: true, routes: [{ ...longest, cost: 270 }] })).streckenabos;
+    expect(firstClass).toMatchObject({ annualPrice: 10089, isTariffPrice: true, isInValidRange: true, validRange: { min: 22.8, max: 270 } });
   });
 
   test('should only change the price of the route to Geneva airport', () => {

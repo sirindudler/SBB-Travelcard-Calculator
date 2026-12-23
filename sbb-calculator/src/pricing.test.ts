@@ -117,6 +117,22 @@ describe('SBB Pricing Tests', () => {
         expect(getStreckenaboPrices('erwachsene', false, true)[0].roundTrip).toBe(13.2);
       });
 
+      // T601, section 11: tickets for 251-260 km
+      test('should have the longest pass for tickets of up to 260 km', () => {
+        expect(at(152)).toEqual({ roundTrip: 152, annualPass: 5931 }); // 241-250 km, so 231-240 km
+        expect(at(158)).toEqual({ roundTrip: 158, annualPass: 6111 }); // 251-260 km, so 241-250 km
+        expect(at(158, 'jugend')).toEqual({ roundTrip: 158, annualPass: 4437 });
+        expect(at(270, 'erwachsene', true)).toEqual({ roundTrip: 270, annualPass: 10089 });
+        // The next ticket is for 261-270 km, and there is no pass for 251-260 km
+        const lastOf = (isFirstClass: boolean, isGenevaAirport: boolean) =>
+          getStreckenaboPrices('erwachsene', isFirstClass, isGenevaAirport).slice(-1)[0];
+        expect(lastOf(false, true).roundTrip).toBe(158);
+        expect(lastOf(true, true).roundTrip).toBe(270);
+        // Other routes keep the range of the passes
+        expect(lastOf(false, false)).toEqual({ roundTrip: 152, annualPass: 6111 });
+        expect(lastOf(true, false)).toEqual({ roundTrip: 260, annualPass: 10089 });
+      });
+
       test('should have a table for each age and class', () => {
         expect(at(122, 'jugend')).toEqual({ roundTrip: 122, annualPass: 3537 });
         expect(at(122, 'kind')).toEqual({ roundTrip: 122, annualPass: 3537 });
@@ -126,7 +142,8 @@ describe('SBB Pricing Tests', () => {
       test('should never cost more than the pass for the distance of the ticket', () => {
         ([['erwachsene', false], ['jugend', false], ['erwachsene', true]] as const).forEach(([ageGroup, isFirstClass]) => {
           const others = getStreckenaboPrices(ageGroup, isFirstClass);
-          const prices = getStreckenaboPrices(ageGroup, isFirstClass, true);
+          // Without the last one, because no pass is for the distance of its ticket
+          const prices = getStreckenaboPrices(ageGroup, isFirstClass, true).slice(0, -1);
           expect(prices.map(price => price.roundTrip)).toEqual(others.slice(-prices.length).map(price => price.roundTrip));
           prices.forEach(({ annualPass, shorterDistancePass = 0 }, index) => {
             expect(annualPass).toBeLessThan(others.slice(-prices.length)[index].annualPass);

@@ -281,10 +281,20 @@ const streckenaboTariff: StreckenaboTariffRow[] = [
 // Source: Alliance SwissPass T603 (edition 13.12.2026, section 4.1)
 const genevaAirport = { extraTicketKm: 10, lowestPassKm: 6, lowestTicketKm: 13 };
 
+// The longest pass is for 250 km, so there it belongs to a ticket for up to 260 km. Longer tickets have no pass.
+// Source: T601 (edition 13.12.2026, section 11)
+type TicketTariffRow = [km: string, roundTripSecond: number, roundTripFirst: number];
+const ticketsBeyondLongestPass: TicketTariffRow[] = [
+  ['251-260', 158, 270]
+];
+
 const toKmRange = (km: string): number[] => km.split('-').map(Number);
 
 /** The ticket prices of the tariff with the passes for the same journey to or from Geneva airport. These can be two for a ticket price. */
-const genevaAirportTariff = streckenaboTariff
+const genevaAirportTariff = [
+  ...streckenaboTariff.map(([km, roundTripSecond, roundTripFirst]): TicketTariffRow => [km, roundTripSecond, roundTripFirst]),
+  ...ticketsBeyondLongestPass
+]
   .filter(([km]) => toKmRange(km)[0] >= genevaAirport.lowestTicketKm)
   .flatMap(([km, roundTripSecond, roundTripFirst]) => {
     const [from, to] = toKmRange(km).map(ticketKm => Math.max(ticketKm - genevaAirport.extraTicketKm, genevaAirport.lowestPassKm));

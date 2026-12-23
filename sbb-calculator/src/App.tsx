@@ -145,11 +145,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   /** Marks amounts that depend on the estimated price of a Streckenabo */
   const formatEstimate = (amount: number, isEstimate: boolean): string => `${isEstimate ? '≈ ' : ''}${formatCurrency(amount)}`;
 
-  const getRouteName = (route: Route): string => route.name ?? `${t('route')} ${route.id}`;
-  const getRouteLabel = (route: Route, index: number): string =>
+  const getRouteName = useCallback((route: Route): string => route.name ?? `${t('route')} ${route.id}`, [t]);
+  const getRouteLabel = useCallback((route: Route): string =>
     route.from && route.to
       ? t('routeFromTo', { from: route.from, to: route.to })
-      : getRouteName(route).trim() || `${t('route')} ${index + 1}`;
+      : getRouteName(route).trim() || `${t('route')} ${routes.findIndex(r => r.id === route.id) + 1}`,
+  [routes, t, getRouteName]);
 
   const formatMonths = useCallback((count: number): string => `${count} ${t(count === 1 ? 'month' : 'months')}`, [t]);
 
@@ -398,8 +399,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     pdfIsHalbtaxPrice
   }), [age, isUnder25, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
 
-  /** `compared` are the results that the option is part of */
-  const getOptionName = useCallback((option: SubscriptionOption, compared: ComparedOptions): string => {
+  /** `compared` are the results that the option is part of. Only names with several parts have a short form. */
+  const getOptionName = useCallback((option: SubscriptionOption, compared: ComparedOptions, isShort: boolean = false): string => {
     switch (option.type) {
       case 'none':
         return t('noSubscription');
@@ -410,7 +411,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       case 'ganight': {
         const details = option.gaNightDetails;
         if (details.complementary === 'halbtaxplus') {
-          const halbtax = isHalbtaxAvailable(age) ? ` + ${t('halbtaxOnly')}` : '';
+          // Short like the Halbtax Plus options, whose name does not mention the Halbtax they need either
+          const halbtax = isHalbtaxAvailable(age) && !isShort ? ` + ${t('halbtaxOnly')}` : '';
           return `${t('ganight')}${halbtax} + ${t('halbtaxPlus', { credit: details.credit })}`;
         }
         return details.complementary === 'halbtax' ? `${t('ganight')} + ${t('halbtaxOnly')}` : t('ganight');
@@ -418,7 +420,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       case 'ga':
         if (compared.gaMonthsUsed && compared.gaTicketCosts > 0) {
           const key = compared.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTickets' : 'gaMonthsPlusHalbtaxTickets';
-          return t(key, { months: compared.gaMonthsUsed, cost: formatCurrency(compared.gaTicketCosts) });
+          return t(isShort ? `${key}Short` : key, { months: compared.gaMonthsUsed, cost: formatCurrency(compared.gaTicketCosts) });
         }
         return compared.gaMonthsUsed ? `${t('ga')} (${formatMonths(compared.gaMonthsUsed)})` : t('ga');
     }
@@ -428,21 +430,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   const calculate = useCallback(() => {
     const fareResults = calculateFareOptions(fareInputs);
 
-    const getShortOptionName = (option: SubscriptionOption): string => {
-      if (option.type === 'ga' && fareResults.gaMonthsUsed && fareResults.gaTicketCosts > 0) {
-        const key = fareResults.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTicketsShort' : 'gaMonthsPlusHalbtaxTicketsShort';
-        return t(key, { months: fareResults.gaMonthsUsed });
-      }
-      if (option.type === 'ganight' && option.gaNightDetails.complementary === 'halbtaxplus') {
-        // Like the Halbtax Plus options, whose name does not mention the Halbtax they need either
-        return `${t('ganight')} + ${t('halbtaxPlus', { credit: option.gaNightDetails.credit })}`;
-      }
-      return getOptionName(option, fareResults);
-    };
     const withName = (option: SubscriptionOption): NamedOption => ({
       ...option,
       name: getOptionName(option, fareResults),
-      shortName: getShortOptionName(option)
+      shortName: getOptionName(option, fareResults, true)
     });
 
     const options = fareResults.options.map(withName);
@@ -452,7 +443,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       // The same object as in the list, so that options with the same total are told apart
       bestOption: options[fareResults.options.indexOf(fareResults.bestOption)]
     });
-  }, [fareInputs, t, getOptionName]);
+  }, [fareInputs, getOptionName]);
 
   useEffect(() => {
     calculate();
@@ -529,6 +520,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     if (increase <= 75) return 'bg-orange-500';
     return 'bg-red-500';
   }, []);
+
+  const savings = results ? results.noAboTotal - results.bestOption.total : 0;
 
   const breakEven = results && isAdditionalInfoExpanded ? calculateBreakEvenPoints(fareInputs, results) : null;
 
@@ -1142,7 +1135,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                   <div className={`${route.colorScheme.summaryBg} p-3 rounded-lg border ${route.colorScheme.border200}`}>
                     <div className={`text-xs sm:text-sm font-semibold ${route.colorScheme.text}`}>
                       {t(route.durationMonths === 1 ? 'routeNamedCostOne' : 'routeNamedCost', {
-                        name: getRouteLabel(route, index),
+                        name: getRouteLabel(route),
                         months: route.durationMonths.toString(),
                         cost: formatCurrency(calculateRouteTicketCosts(route, age))
                       })}
@@ -1555,9 +1548,9 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 </div>
                 <div className="sm:text-right shrink-0">
                   <div className="text-3xl sm:text-5xl font-extrabold tabular tracking-tight">{formatCurrency(results.bestOption.total)}</div>
-                  {results.noAboTotal > results.bestOption.total && (
+                  {savings > 0 && (
                     <div className="mt-1 text-sm font-medium text-emerald-300 tabular">
-                      −{formatCurrency(results.noAboTotal - results.bestOption.total)} · −{Math.round(((results.noAboTotal - results.bestOption.total) / results.noAboTotal) * 100)}%
+                      −{formatCurrency(savings)} · −{Math.round(calculateSavingsPercent(results))}%
                     </div>
                   )}
                 </div>
@@ -1565,7 +1558,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
             </div>
 
             {/* Slim support strip directly under the savings hero */}
-            {results.noAboTotal - results.bestOption.total > 0 && (
+            {savings > 0 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200">
                 <span className="text-xs sm:text-sm text-slate-700 text-center sm:text-left">{t('supportStrip')}</span>
                 <a
@@ -1788,7 +1781,6 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
               
               {/* Streckenabo cards */}
               {results.streckenabos.filter(s => s.isInValidRange).length > 0 && results.streckenabos.filter(s => s.isInValidRange).map((streckenabo, index) => {
-                const routeIndex = routes.findIndex(r => r.id === streckenabo.route.id);
                 const statusInfo = streckenabo.isWorthwhile
                   ? { badge: t('worthwhile'), badgeColor: 'bg-green-100 text-green-700', cardColor: 'border-slate-200 bg-white' }
                   : { badge: t('notWorthwhile'), badgeColor: 'bg-orange-100 text-orange-700', cardColor: 'border-slate-200 bg-white' };
@@ -1810,7 +1802,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         <div className="flex items-center gap-2 flex-1 min-w-0">
                           <h3 className="font-semibold flex flex-col sm:flex-row items-start sm:items-center gap-1 sm:gap-2 text-sm sm:text-base">
                             <span className="flex items-center gap-1">
-                              🚂 <span className="truncate">{t('streckenabo')} - {getRouteLabel(streckenabo.route, routeIndex)}{streckenabo.route.durationMonths !== 12 ? ` (${formatMonths(streckenabo.route.durationMonths)})` : ''}</span>
+                              🚂 <span className="truncate">{t('streckenabo')} - {getRouteLabel(streckenabo.route)}{streckenabo.route.durationMonths !== 12 ? ` (${formatMonths(streckenabo.route.durationMonths)})` : ''}</span>
                             </span>
                             <div className={`text-xs px-2 py-1 rounded-full ${statusInfo.badgeColor} whitespace-nowrap`}>
                               {t(streckenabo.isTariffPrice ? 'tariffPrice' : 'estimate')}
@@ -2113,7 +2105,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           </div>
                         </div>
                         <div className="flex justify-between text-xs text-gray-500">
-                          <span className="truncate pr-2">{t('savedAmount', { amount: formatCurrency(results.noAboTotal - results.bestOption.total) })}</span>
+                          <span className="truncate pr-2">{t('savedAmount', { amount: formatCurrency(savings) })}</span>
                           <span className="whitespace-nowrap">{t('totalCostLabel')}</span>
                         </div>
                       </div>
@@ -2124,10 +2116,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       <div className="space-y-2">
                         <div className="inline-flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-linear-to-r from-emerald-500 to-green-500 text-white rounded-full shadow-xs text-xs sm:text-sm">
                           <span>💰</span>
-                          <span className="font-semibold truncate">{t('saveAnnually', { amount: formatCurrency(results.noAboTotal - results.bestOption.total) })}</span>
+                          <span className="font-semibold truncate">{t('saveAnnually', { amount: formatCurrency(savings) })}</span>
                         </div>
                         <div className="text-xs text-gray-500 text-center">
-                          {t('savedMonthly', { amount: formatCurrency((results.noAboTotal - results.bestOption.total) / 12) })}
+                          {t('savedMonthly', { amount: formatCurrency(savings / 12) })}
                         </div>
                       </div>
                     </div>
@@ -2154,11 +2146,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
               </div>
 
               {/* Support card, shown at the moment the user sees their savings */}
-              {results.noAboTotal - results.bestOption.total > 0 && (
+              {savings > 0 && (
                 <div className="mt-6 p-4 sm:p-5 bg-linear-to-r from-amber-50 to-orange-50 rounded-lg border border-orange-200 text-center">
                   <div className="font-semibold text-gray-800 text-sm sm:text-base mb-1">{t('supportTitle')}</div>
                   <p className="text-xs sm:text-sm text-gray-600 mb-4">
-                    {t('supportBody', { amount: formatCurrency(results.noAboTotal - results.bestOption.total) })}
+                    {t('supportBody', { amount: formatCurrency(savings) })}
                   </p>
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                     <a

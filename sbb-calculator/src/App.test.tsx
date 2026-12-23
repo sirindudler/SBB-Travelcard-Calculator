@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import App from './App';
 import { Language, translations } from './translations';
-import { getColorScheme } from './utils/colorSchemes';
+import { getColorScheme, routeColorSchemes } from './utils/colorSchemes';
 
 // The PDF library needs browser features that jsdom does not have
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {} }));
@@ -161,6 +161,25 @@ describe('Calculator results', () => {
     toggles.forEach((toggle, index) => expect(toggle).toHaveClass('border-2', getColorScheme(index).border200));
     // A template placeholder in a plain string ends up in the page as it is
     expect(container.innerHTML).not.toContain('${');
+  });
+
+  test('should give the duration slider the colour of its route', () => {
+    renderApp();
+    // The 500 shades of Tailwind
+    const shades: Record<string, string> = {
+      'bg-green-500': '34, 197, 94',
+      'bg-blue-500': '59, 130, 246',
+      'bg-purple-500': '168, 85, 247',
+      'bg-orange-500': '249, 115, 22',
+      'bg-pink-500': '236, 72, 153',
+      'bg-teal-500': '20, 184, 166'
+    };
+    routeColorSchemes.slice(1).forEach(() => fireEvent.click(screen.getByRole('button', { name: text.addRoute })));
+
+    const sliders = screen.getAllByRole('slider');
+    expect(sliders).toHaveLength(routeColorSchemes.length);
+    expect(sliders.map(slider => Array.from(slider.style.background.matchAll(/rgb\((\d+, \d+, \d+)\)/g), match => match[1]).slice(0, 2)))
+      .toEqual(routeColorSchemes.map(({ buttonBg }) => [shades[buttonBg], shades[buttonBg]]));
   });
 
   test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should have the texts for GA tickets in "%s"', language => {

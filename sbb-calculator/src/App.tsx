@@ -961,11 +961,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               route.colorScheme.buttonBg.includes('blue') ? '59, 130, 246' :
                               route.colorScheme.buttonBg.includes('purple') ? '168, 85, 247' :
                               route.colorScheme.buttonBg.includes('orange') ? '249, 115, 22' :
-                              route.colorScheme.buttonBg.includes('rose') ? '244, 63, 94' : '20, 184, 166'}) 0%, rgb(${route.colorScheme.buttonBg.includes('green') ? '34, 197, 94' : 
+                              route.colorScheme.buttonBg.includes('pink') ? '236, 72, 153' : '20, 184, 166'}) 0%, rgb(${route.colorScheme.buttonBg.includes('green') ? '34, 197, 94' : 
                               route.colorScheme.buttonBg.includes('blue') ? '59, 130, 246' :
                               route.colorScheme.buttonBg.includes('purple') ? '168, 85, 247' :
                               route.colorScheme.buttonBg.includes('orange') ? '249, 115, 22' :
-                              route.colorScheme.buttonBg.includes('rose') ? '244, 63, 94' : '20, 184, 166'}) ${(route.durationMonths - 1) / 11 * 100}%, #e5e7eb ${(route.durationMonths - 1) / 11 * 100}%, #e5e7eb 100%)`
+                              route.colorScheme.buttonBg.includes('pink') ? '236, 72, 153' : '20, 184, 166'}) ${(route.durationMonths - 1) / 11 * 100}%, #e5e7eb ${(route.durationMonths - 1) / 11 * 100}%, #e5e7eb 100%)`
                           }}
                         />
                         

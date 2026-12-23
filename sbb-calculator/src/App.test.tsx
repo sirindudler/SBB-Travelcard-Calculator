@@ -25,12 +25,21 @@ const renderApp = () => {
   // The thousands separator depends on the ICU version
   const read = (element: Element | null) => element?.textContent?.replace('’', "'");
   return {
+    container,
     readResults: () => read(section),
     readOptions: () => Array.from(section.querySelectorAll('button[aria-expanded] .tabular')).map(price => [
       read(price.closest('button')!.querySelector('h3 span')),
       read(price)
     ])
   };
+};
+
+const openAdditionalInfo = () =>
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalInfo) }));
+
+const enterDirectAmount = (value: string) => {
+  fireEvent.click(screen.getByRole('tab', { name: text.directInput }));
+  fireEvent.change(screen.getByPlaceholderText(text.placeholderYearly), { target: { value } });
 };
 
 describe('Calculator results', () => {
@@ -64,9 +73,9 @@ describe('Calculator results', () => {
     expect(readOptions()).toContainEqual([`${text.ga} (7 months)`, "CHF 2'555"]);
   });
 
-  test('should show the GA break-even point', () => {
+  test('should show the break-even points', () => {
     const { readResults } = renderApp();
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalInfo) }));
+    openAdditionalInfo();
     expect(readResults()).toContain("CHF 11'143");
   });
 });

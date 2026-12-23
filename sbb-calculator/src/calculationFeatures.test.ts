@@ -1,6 +1,7 @@
 import {
   CalculationResults,
   calculateAdditionalBudgetCost,
+  calculateBreakEvenPoints,
   calculateFareOptions,
   calculateRouteCost,
   calculateStreckenabo,
@@ -17,6 +18,11 @@ const totals = (results: CalculationResults) =>
 const gaNightOf = (results: CalculationResults): GANightDetails | undefined => {
   const option = results.options.find(o => o.type === 'ganight');
   return option?.type === 'ganight' ? option.gaNightDetails : undefined;
+};
+
+const breakEvenFor = (overrides: Parameters<typeof makeInputs>[0]) => {
+  const inputs = makeInputs(overrides);
+  return calculateBreakEvenPoints(inputs, calculateFareOptions(inputs));
 };
 
 describe('Route costs', () => {
@@ -137,6 +143,13 @@ describe('Halbtax Plus refund', () => {
     expect(result.bestOption.type).toBe('halbtax');
     expect(result.bestOption.total).toBe(695);
   });
+
+  // Known oddity: this describes the app today, it does not say it is right
+  test('should name Halbtax Plus as the best option when rounding breaks a tie', () => {
+    const result = calculateFareOptions(makeInputs({ routes: [{ trips: 1, cost: 10 }] }));
+    expect(result.bestOption.type).toBe('halbtaxplus');
+    expect(result.bestOption.total).toBeCloseTo(result.halbtaxTotal, 6);
+  });
 });
 
 describe('GA prices', () => {
@@ -172,6 +185,13 @@ describe('GA prices', () => {
     expect(gaFor(6, { age, isFirstClass: true }).gaTotal).toBe(halfFirst);
     expect(gaFor(12, { age }).gaTotal).toBe(yearSecond);
     expect(gaFor(12, { age, isFirstClass: true }).gaTotal).toBe(yearFirst);
+  });
+
+  // Known oddity: this describes the app today, it does not say it is right
+  test('should bill six months of GA although a yearly budget covers the whole year', () => {
+    const result = calculateFareOptions(makeInputs({ routes: [{ trips: 2, durationMonths: 6 }], additionalBudget: 8000 }));
+    expect(result.bestOption.type).toBe('ga');
+    expect(result.gaTotal).toBe(2190);
   });
 
   test('should use the annual GA when no duration is known', () => {
@@ -239,6 +259,15 @@ describe('GA Night', () => {
     });
   });
 
+  // Known oddity: this describes the app today, it does not say it is right
+  test('should not offer children GA Night with Halbtax Plus', () => {
+    const routes = [{ trips: 2, cost: 30, isGANightEligible: true }, { id: 2, trips: 1, cost: 60 }];
+    const child = gaNightOf(calculateFareOptions(makeInputs({ age: 'kind', routes })));
+    const youth = gaNightOf(calculateFareOptions(makeInputs({ age: 'jugend', routes })));
+    expect(child).toMatchObject({ complementary: 'halbtax', total: expect.closeTo(1777.8, 6) });
+    expect(youth).toMatchObject({ complementary: 'halbtaxplus', total: expect.closeTo(1154.28, 6) });
+  });
+
   test('should reload Halbtax Plus or buy Halbtax tickets for the rest', () => {
     // CHF 1200 of Halbtax tickets, CHF 200 more than the smallest credit
     const inputs = makeInputs({ age: 'jugend', routes: [nightRoute, dayRoute(20)] });
@@ -281,6 +310,14 @@ describe('Streckenabo', () => {
     expect(estimate({ trips: 2, cost: 20 })).toMatchObject({ isInValidRange: true, isWorthwhile: false }); // tickets: 2078.40
     expect(estimate({ trips: 3, cost: 20 })).toMatchObject({ isInValidRange: true, isWorthwhile: true }); // tickets: 3117.60
     expect(estimate({ cost: 20 }).monthlyCost).toBeCloseTo(2494 / 12, 6);
+  });
+
+  // Known oddity: this describes the app today, it does not say it is right
+  test('should compare the annual Streckenabo with the tickets of a shorter route', () => {
+    // Three months cost about CHF 624 with the pass and CHF 1299 with tickets
+    const [estimate] = calculateFareOptions(makeInputs({ routes: [{ trips: 5, cost: 20, durationMonths: 3 }] })).streckenabos;
+    expect(estimate.monthlyCost * 3).toBeCloseTo(623.5, 6);
+    expect(estimate.isWorthwhile).toBe(false);
   });
 
   test('should use the full price for routes entered at Halbtax price', () => {
@@ -327,48 +364,19 @@ describe('Break-even points', () => {
     const bestAt = (yearlySpendingDirect: number) =>
       calculateFareOptions(makeInputs({ ...current, inputMode: 'direct', yearlySpendingDirect })).bestOption.type;
 
-    expect(findBreakEvenPoint('ga', current)).toBe(expected);
+    expect(findBreakEvenPoint('ga', makeInputs(current))).toBe(expected);
     expect(bestAt(expected)).toBe('ga');
     expect(bestAt(expected - 1)).not.toBe('ga');
   });
 
-  test('should return null when the GA never wins in the range', () => {
-    expect(findBreakEvenPoint('ga', settings, 5000)).toBeNull();
-  });
-});
-
-// The app behaves this way today. These tests make a change visible, they do not say it is right.
-describe('Known oddities', () => {
+  // Known oddity: this describes the app today, it does not say it is right
   test('should not find a Halbtax break-even, although the Halbtax wins from CHF 391', () => {
     const settings = makeInputs({ inputMode: 'direct', yearlySpendingDirect: 391 });
     expect(calculateFareOptions(settings).bestOption.type).toBe('halbtax');
     expect(findBreakEvenPoint('halbtax', settings)).toBeNull();
   });
 
-  test('should not offer children GA Night with Halbtax Plus', () => {
-    const routes = [{ trips: 2, cost: 30, isGANightEligible: true }, { id: 2, trips: 1, cost: 60 }];
-    const child = gaNightOf(calculateFareOptions(makeInputs({ age: 'kind', routes })));
-    const youth = gaNightOf(calculateFareOptions(makeInputs({ age: 'jugend', routes })));
-    expect(child).toMatchObject({ complementary: 'halbtax', total: expect.closeTo(1777.8, 6) });
-    expect(youth).toMatchObject({ complementary: 'halbtaxplus', total: expect.closeTo(1154.28, 6) });
-  });
-
-  test('should compare the annual Streckenabo with the tickets of a shorter route', () => {
-    // Three months cost about CHF 624 with the pass and CHF 1299 with tickets
-    const [estimate] = calculateFareOptions(makeInputs({ routes: [{ trips: 5, cost: 20, durationMonths: 3 }] })).streckenabos;
-    expect(estimate.monthlyCost * 3).toBeCloseTo(623.5, 6);
-    expect(estimate.isWorthwhile).toBe(false);
-  });
-
-  test('should name Halbtax Plus as the best option when rounding breaks a tie', () => {
-    const result = calculateFareOptions(makeInputs({ routes: [{ trips: 1, cost: 10 }] }));
-    expect(result.bestOption.type).toBe('halbtaxplus');
-    expect(result.bestOption.total).toBeCloseTo(result.halbtaxTotal, 6);
-  });
-
-  test('should bill six months of GA although a yearly budget covers the whole year', () => {
-    const result = calculateFareOptions(makeInputs({ routes: [{ trips: 2, durationMonths: 6 }], additionalBudget: 8000 }));
-    expect(result.bestOption.type).toBe('ga');
-    expect(result.gaTotal).toBe(2190);
+  test('should return null when the GA never wins in the range', () => {
+    expect(findBreakEvenPoint('ga', makeInputs(settings), 5000)).toBeNull();
   });
 });

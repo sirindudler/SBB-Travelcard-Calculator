@@ -213,9 +213,10 @@ export const STRECKENABO_MONTHS_PER_ANNUAL_PRICE = 9;
 // to whole francs. 72.5% of the annual price would be up to CHF 9 too low.
 // Sources: Alliance SwissPass T601 (edition 13.12.2026, section 11),
 // https://www.allianceswisspass.ch/de/asp/Downloads?download=16350, and T650 (same edition as above, section 4.2.1)
-const streckenaboTariff: [
+type StreckenaboTariffRow = [
   km: string, roundTripSecond: number, roundTripFirst: number, passSecond: number, passYouth: number, passFirst: number
-][] = [
+];
+const streckenaboTariff: StreckenaboTariffRow[] = [
   ['1-4', 6.6, 11.2, 639, 468, 1062],
   ['5-6', 8, 13.6, 765, 558, 1269],
   ['7-8', 8, 13.6, 900, 657, 1485],
@@ -272,15 +273,39 @@ const streckenaboTariff: [
   ['241-250', 152, 260, 6111, 4437, 10089]
 ];
 
-/** Full price of a round trip and price of an annual Streckenabo for the same distance */
+// To and from the station Genève-Aéroport, tickets count more kilometres than passes. Between Genève and the airport a
+// ticket counts 16 km, or 13 km without a longer journey, and a pass counts 6 km in both cases. So the pass is for 10 km
+// less than the ticket, and for at least 6 km. No ticket is for less than 13 km.
+// Tickets to and from Zürich Flughafen count more too, but the tariff does not say how many. The prices of SBB show that
+// it depends on the direction: about 5 to 8 km from Olten, and nothing from St. Gallen.
+// Source: Alliance SwissPass T603 (edition 13.12.2026, section 4.1)
+const genevaAirport = { extraTicketKm: 10, lowestPassKm: 6, lowestTicketKm: 13 };
+
+const toKmRange = (km: string): number[] => km.split('-').map(Number);
+
+/** The ticket prices of the tariff with the passes for the same journey to or from Geneva airport. These can be two for a ticket price. */
+const genevaAirportTariff = streckenaboTariff
+  .filter(([km]) => toKmRange(km)[0] >= genevaAirport.lowestTicketKm)
+  .flatMap(([km, roundTripSecond, roundTripFirst]) => {
+    const [from, to] = toKmRange(km).map(ticketKm => Math.max(ticketKm - genevaAirport.extraTicketKm, genevaAirport.lowestPassKm));
+    return streckenaboTariff
+      .filter(([passKm]) => toKmRange(passKm)[0] <= to && toKmRange(passKm)[1] >= from)
+      .map(([passKm, , , ...passes]): StreckenaboTariffRow => [passKm, roundTripSecond, roundTripFirst, ...passes]);
+  });
+
+/** Full price of a round trip and price of an annual Streckenabo for the same journey */
 export interface StreckenaboPrice {
   roundTrip: number;
   annualPass: number;
-  /** Only where the tariff has a cheaper pass for the shorter of two distances with the same ticket price: 5-6 km instead of 7-8 km */
+  /**
+   * Only where the tariff has a cheaper pass for the shorter of two distances with the same ticket price: 5-6 km instead
+   * of 7-8 km, and several distances to and from Geneva airport
+   */
   shorterDistancePass?: number;
 }
 
-// Tickets have one price for 5-8 km, where the pass has two: for 5-6 km and for 7-8 km. The ticket price does not tell
+// Tickets have one price for 5-8 km, where the pass has two: for 5-6 km and for 7-8 km. To and from Geneva airport, this
+// happens for longer distances, because the passes are for other distances than the tickets. The ticket price does not tell
 // which one a route has, so distances with the same ticket price count as one, with the higher price for the comparison.
 // It can only be too high, so no pass looks cheaper than it is. An average would be a price that nobody pays.
 const toStreckenaboPrices = (prices: StreckenaboPrice[]): StreckenaboPrice[] =>
@@ -290,18 +315,22 @@ const toStreckenaboPrices = (prices: StreckenaboPrice[]): StreckenaboPrice[] =>
     return passes.length > 1 ? { roundTrip, annualPass, shorterDistancePass: Math.min(...passes) } : { roundTrip, annualPass };
   });
 
-const streckenaboPrices = {
-  secondClass: toStreckenaboPrices(streckenaboTariff.map(([, roundTrip, , annualPass]) => ({ roundTrip, annualPass }))),
-  secondClassYouth: toStreckenaboPrices(streckenaboTariff.map(([, roundTrip, , , annualPass]) => ({ roundTrip, annualPass }))),
-  firstClass: toStreckenaboPrices(streckenaboTariff.map(([, , roundTrip, , , annualPass]) => ({ roundTrip, annualPass })))
-};
+const toPriceTables = (tariff: StreckenaboTariffRow[]) => ({
+  secondClass: toStreckenaboPrices(tariff.map(([, roundTrip, , annualPass]) => ({ roundTrip, annualPass }))),
+  secondClassYouth: toStreckenaboPrices(tariff.map(([, roundTrip, , , annualPass]) => ({ roundTrip, annualPass }))),
+  firstClass: toStreckenaboPrices(tariff.map(([, , roundTrip, , , annualPass]) => ({ roundTrip, annualPass })))
+});
 
-/** The price table for the class and the age of a traveller, from the shortest distance to the longest */
-export const getStreckenaboPrices = (ageGroup: AgeGroup, isFirstClass: boolean): StreckenaboPrice[] => {
+const streckenaboPrices = toPriceTables(streckenaboTariff);
+const genevaAirportPrices = toPriceTables(genevaAirportTariff);
+
+/** The price table for the class and the age of a traveller, from the shortest distance to the longest. Routes to and from Geneva airport have their own. */
+export const getStreckenaboPrices = (ageGroup: AgeGroup, isFirstClass: boolean, isGenevaAirport: boolean = false): StreckenaboPrice[] => {
+  const prices = isGenevaAirport ? genevaAirportPrices : streckenaboPrices;
   if (isFirstClass) {
-    return streckenaboPrices.firstClass;
+    return prices.firstClass;
   }
-  return ageGroup === 'kind' || ageGroup === 'jugend' ? streckenaboPrices.secondClassYouth : streckenaboPrices.secondClass;
+  return ageGroup === 'kind' || ageGroup === 'jugend' ? prices.secondClassYouth : prices.secondClass;
 };
 
 // Special pricing variants (for future extension)

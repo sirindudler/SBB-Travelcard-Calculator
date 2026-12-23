@@ -37,6 +37,8 @@ export interface Route {
   durationMonths: number;
   frequencyType: 'weekly' | 'monthly';
   isGANightEligible: boolean;
+  /** The route starts or ends at Geneva airport, where a Streckenabo is for fewer kilometres than a ticket */
+  isGenevaAirport?: boolean;
 }
 
 /** Travel the user enters. Only the fields of the active input mode count. */
@@ -129,7 +131,10 @@ export interface StreckenaboPass<R extends Route = Route> {
   monthlyCost: number;
   /** Price for the duration of the route: monthly passes, or the annual pass when it costs no more */
   price: number;
-  /** The same for 5-6 km, when the ticket price is the one for 5-8 km. `price` is the one for 7-8 km then. */
+  /**
+   * The same for the shorter of two distances with the same ticket price, for example for 5-6 km when the ticket price is
+   * the one for 5-8 km. `price` is the one for the longer distance then.
+   */
   shorterDistancePrice?: number;
   isAnnualPass: boolean;
   /** Full price of a round trip over the shortest and the longest distance that the tariff has a pass for */
@@ -561,7 +566,8 @@ type StreckenaboMatch = Pick<StreckenaboPrice, 'annualPass' | 'shorterDistancePa
  *
  * Passes and tickets go by the same distance (T603, edition 13.12.2026, sections 0.2 and 4.2.1), with one exception: on
  * the lines to the airports of Geneva and Zurich, tickets count more kilometres than passes (sections 2.3.1 and 4.1, and
- * "ohne T650" in 4.2.1). The pass can cost less there than this price.
+ * "ohne T650" in 4.2.1). Geneva airport has a price table of its own for that. For Zurich airport the tariff does not say
+ * how many kilometres it is, so the pass can cost less there than this price.
  *
  * The Modul-Abo for a route together with zones of a fare network can cost less too (T657, edition 13.12.2026, sections
  * 1.2 and 4.2). Its price depends on the networks at both ends, on their zones and on the station where the route leaves
@@ -595,7 +601,7 @@ const compareOptionsForRoute = (route: Route, inputs: CalculationInputs): Compar
 function getStreckenabo<R extends Route>(route: R, { age, isUnder25, isFirstClass }: SubscriptionSettings): StreckenaboPass<R> {
   const fullCost = getRoundTripPrices(route).full;
   // T650 (edition 13.12.2026, section 2.1.2) has the groups from 6 to 24.99 and from 25 years, and none for disabilities
-  const prices = getStreckenaboPrices(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass);
+  const prices = getStreckenaboPrices(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass, route.isGenevaAirport);
   const { annualPass: annualPrice, shorterDistancePass, isTariffPrice } = calculateStreckenabo(fullCost, prices);
   const durationMonths = toAmount(route.durationMonths);
   const isAnnualPass = durationMonths >= STRECKENABO_MONTHS_PER_ANNUAL_PRICE;

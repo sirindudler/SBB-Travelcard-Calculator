@@ -11,6 +11,7 @@ import { Faq } from './components/Faq';
 // Import new utilities (keeping existing functionality)
 import { RouteColorScheme, routeColorSchemes, getColorScheme } from './utils/colorSchemes';
 import { formatCurrency } from './utils/formatters';
+import { isGenevaAirport } from './utils/airportStations';
 import { getLocalDate, getTomorrowInSwitzerland } from './utils/dates';
 import { parseSbbPdfText } from './utils/parseSbbPdf';
 
@@ -394,7 +395,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     hasVeloPass,
     allowHalbtaxPlusReload,
     inputMode,
-    routes,
+    routes: routes.map(route => ({ ...route, isGenevaAirport: [route.from, route.to].some(isGenevaAirport) })),
     additionalBudget,
     additionalBudgetFrequency,
     additionalBudgetIsHalbtax,
@@ -1842,7 +1843,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                     )}
                                     {pass.shorterDistancePrice !== undefined && (
                                       <div className="text-gray-600 text-xs">
-                                        {t('streckenaboTwoPrices', { lower: formatCurrency(pass.shorterDistancePrice), higher: formatCurrency(pass.price) })}
+                                        {t(pass.route.isGenevaAirport ? 'streckenaboTwoPricesAirport' : 'streckenaboTwoPrices', { lower: formatCurrency(pass.shorterDistancePrice), higher: formatCurrency(pass.price) })}
                                       </div>
                                     )}
                                   </div>
@@ -1962,10 +1963,15 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             <div className="font-medium text-purple-700 mb-1 text-xs sm:text-sm">{t('streckenabosInfo')}</div>
                             {streckenabo.shorterDistancePrice !== undefined && (
                               <div className="text-gray-600 text-xs sm:text-sm mb-1">
-                                {t('streckenaboTwoPrices', { lower: formatCurrency(streckenabo.shorterDistancePrice), higher: formatCurrency(streckenabo.price) })}
+                                {t(streckenabo.route.isGenevaAirport ? 'streckenaboTwoPricesAirport' : 'streckenaboTwoPrices', { lower: formatCurrency(streckenabo.shorterDistancePrice), higher: formatCurrency(streckenabo.price) })}
                               </div>
                             )}
                             <div className="text-gray-600 text-xs sm:text-sm">{t(streckenabo.isTariffPrice ? 'streckenaboTariffExplanation' : 'streckenaboEstimateExplanation')}</div>
+                            {streckenabo.route.isGenevaAirport ? (
+                              <div className="text-gray-600 text-xs sm:text-sm mt-1">{t('streckenaboGenevaAirport')}</div>
+                            ) : streckenabo.isTariffPrice && (
+                              <div className="text-gray-600 text-xs sm:text-sm mt-1">{t('streckenaboAirports', { lookup: t('lookupPrice') })}</div>
+                            )}
                             <div className="text-gray-600 text-xs sm:text-sm mt-1">{t('streckenaboModularPass')}</div>
                             <div className="text-gray-500 italic text-xs mt-1">{t('streckenabosRange', { min: streckenabo.validRange.min.toFixed(2), max: streckenabo.validRange.max.toFixed(2) })}</div>
                           </div>

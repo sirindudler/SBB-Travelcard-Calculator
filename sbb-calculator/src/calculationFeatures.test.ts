@@ -860,6 +860,27 @@ describe('Streckenabo', () => {
     expect(calculateStreckenabo(500, adults)).toEqual({ annualPass: 6111, isTariffPrice: false });
   });
 
+  test('should use the shorter distance of the pass to and from Geneva airport', () => {
+    // Bern - Genève-Aéroport. A pass for the distance of the ticket would cost CHF 5049
+    const airport = { trips: 5, cost: 122, isGenevaAirport: true };
+    expect(estimate(airport)).toMatchObject({ annualPrice: 4869, price: 4869, isTariffPrice: true, isInValidRange: true, shorterDistancePrice: undefined });
+    expect(estimate({ ...airport, isGenevaAirport: false })).toMatchObject({ annualPrice: 5049, isTariffPrice: true });
+    expect(estimate({ ...airport, cost: 61, isHalbtaxPrice: true })).toMatchObject({ annualPrice: 4869, isTariffPrice: true });
+    // Lausanne: CHF 328 a month at SBB. The ticket price is also the one for a shorter pass
+    expect(estimate({ ...airport, cost: 60, durationMonths: 2 })).toMatchObject({ monthlyCost: 328, price: 656, shorterDistancePrice: 640 });
+    // Cheaper than a ticket from Genève, so it is not from this tariff
+    expect(estimate({ ...airport, cost: 8 })).toMatchObject({ isTariffPrice: false, isInValidRange: false, validRange: { min: 13.2, max: 152 } });
+  });
+
+  test('should only change the price of the route to Geneva airport', () => {
+    const routes = [{ trips: 5, cost: 60, isGenevaAirport: true }, { id: 2, trips: 5, cost: 14.8 }];
+    const { streckenabos, options, yearlySpendingFull } = calculateFareOptions(makeInputs({ routes }));
+    expect(streckenabos.map(streckenabo => streckenabo.price)).toEqual([2952, 1404]);
+    expect(options.find(option => option.type === 'streckenabo')).toMatchObject({ total: 2952 + 1404 });
+    // Tickets cost the same as for every other route
+    expect(yearlySpendingFull).toBeCloseTo(5 * 51.96 * 74.8, 6);
+  });
+
   test('should tell every ticket price of the tariff from the prices around it', () => {
     ([['erwachsene', false], ['jugend', false], ['erwachsene', true]] as const).forEach(([age, isFirstClass]) => {
       const prices = getStreckenaboPrices(age, isFirstClass);

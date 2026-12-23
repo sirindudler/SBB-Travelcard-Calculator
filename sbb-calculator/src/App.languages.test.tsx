@@ -524,7 +524,7 @@ describe('Texts in the other languages', () => {
 
     // It has one for CHF 20 in 1st class: 11-12 km
     fireEvent.change(screen.getByDisplayValue(t('secondClass')), { target: { value: 'first' } });
-    expect(readResults()).toContain(t('streckenabosInfo') + t('streckenaboTariffExplanation') + t('streckenaboModularPass') + firstClass);
+    expect(readResults()).toContain(t('streckenabosInfo') + t('streckenaboTariffExplanation') + t('streckenaboAirports', { lookup: t('lookupPrice') }) + t('streckenaboModularPass') + firstClass);
     expect(readResults()).toContain(`${t('streckenabo')} - ${t('route')} 1${t('tariffPrice')}CHF 1'908`);
     expect(readResults()).not.toContain(t('streckenaboEstimateExplanation'));
     expect(readResults()).not.toContain('≈');
@@ -547,6 +547,42 @@ describe('Texts in the other languages', () => {
     openCards();
     expect(t('streckenaboModularPass')).toContain(name);
     expect(readResults().split(t('streckenaboModularPass'))).toHaveLength(3);
+  });
+
+  test.each<Language>(['en', ...translated])('should use the price to Geneva airport for its station in "%s"', language => {
+    const { t, readResults, enter, click, openCards } = renderIn(language);
+    openCards();
+    enter('placeholderCost', '122');
+    enter('placeholderTrips', '5');
+    const airports = t('streckenaboAirports', { lookup: t('lookupPrice') });
+    expect(readResults()).toContain(`${t('tariffPrice')}CHF 5'049`);
+    expect(readResults()).toContain(airports);
+    expect(readResults()).not.toContain(t('streckenaboGenevaAirport'));
+
+    click('lookupPrice');
+    enter('placeholderFrom', 'Bern');
+    enter('placeholderTo', 'Genève-Aéroport');
+    expect(readResults()).toContain(`${t('tariffPrice')}CHF 4'869`);
+    expect(readResults()).toContain(t('streckenaboGenevaAirport'));
+    expect(readResults()).not.toContain(airports);
+
+    // Also in the other direction, and with two passes for this ticket price in the card of the pass and of the option
+    enter('placeholderFrom', 'geneva airport');
+    enter('placeholderTo', 'Lausanne');
+    enter('placeholderCost', '60');
+    const twoPrices = t('streckenaboTwoPricesAirport', { lower: "CHF 2'880", higher: "CHF 2'952" });
+    expect(readResults().split(twoPrices)).toHaveLength(3);
+    expect(readResults()).not.toContain(t('streckenaboTwoPrices', {}).split('{')[0]);
+    if (language !== 'en') {
+      expect(readResults()).not.toMatch(ENGLISH);
+    }
+
+    // For Zurich airport the tariff does not say how many kilometres it is
+    enter('placeholderFrom', 'Bern');
+    enter('placeholderTo', 'Zürich Flughafen');
+    enter('placeholderCost', '122');
+    expect(readResults()).toContain(`${t('tariffPrice')}CHF 5'049`);
+    expect(readResults()).toContain(airports);
   });
 
   test.each<Language>(['en', ...translated])('should show both prices of the Streckenabo for 5-8 km in "%s"', language => {

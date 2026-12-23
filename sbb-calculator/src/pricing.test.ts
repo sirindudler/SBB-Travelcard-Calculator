@@ -92,6 +92,49 @@ describe('SBB Pricing Tests', () => {
       );
       (['kind', 'jugend', 'senior'] as AgeGroup[]).forEach(age => expect(getStreckenaboPrices(age, true)).toBe(firstClass));
     });
+
+    // T603 (edition 13.12.2026), section 4.1
+    describe('to and from Geneva airport', () => {
+      const at = (roundTrip: number, ageGroup: AgeGroup = 'erwachsene', isFirstClass = false) =>
+        getStreckenaboPrices(ageGroup, isFirstClass, true).find(price => price.roundTrip === roundTrip);
+
+      test.each<[string, number, number, number | undefined]>([
+        // Pass prices that SBB shows for these routes, nine times the monthly price
+        ['Bern, 185 km for tickets and 175 km for passes', 122, 4869, undefined],
+        ['Fribourg, 149 and 139 km', 100, 4158, undefined],
+        ['Lausanne, 80 and 70 km', 60, 2952, 2880],
+        // The pass for 141 km is the one for the shorter distance
+        ['Neuchâtel, 151 and 141 km', 106, 4338, 4248]
+      ])('should have the pass for %s', (_, roundTrip, annualPass, shorterDistancePass) => {
+        expect(at(roundTrip)).toEqual({ roundTrip, annualPass, shorterDistancePass });
+      });
+
+      test('should be for 6 km at least', () => {
+        expect(at(13.2)).toEqual({ roundTrip: 13.2, annualPass: 765 }); // 13 km for tickets from Genève
+        expect(at(14.8)).toEqual({ roundTrip: 14.8, annualPass: 765 });
+        expect(at(16.4)).toEqual({ roundTrip: 16.4, annualPass: 900 }); // 17-18 km, so 7-8 km
+        // No ticket is cheaper than the one from Genève
+        expect(getStreckenaboPrices('erwachsene', false, true)[0].roundTrip).toBe(13.2);
+      });
+
+      test('should have a table for each age and class', () => {
+        expect(at(122, 'jugend')).toEqual({ roundTrip: 122, annualPass: 3537 });
+        expect(at(122, 'kind')).toEqual({ roundTrip: 122, annualPass: 3537 });
+        expect(at(208, 'jugend', true)).toEqual({ roundTrip: 208, annualPass: 8037 });
+      });
+
+      test('should never cost more than the pass for the distance of the ticket', () => {
+        ([['erwachsene', false], ['jugend', false], ['erwachsene', true]] as const).forEach(([ageGroup, isFirstClass]) => {
+          const others = getStreckenaboPrices(ageGroup, isFirstClass);
+          const prices = getStreckenaboPrices(ageGroup, isFirstClass, true);
+          expect(prices.map(price => price.roundTrip)).toEqual(others.slice(-prices.length).map(price => price.roundTrip));
+          prices.forEach(({ annualPass, shorterDistancePass = 0 }, index) => {
+            expect(annualPass).toBeLessThan(others.slice(-prices.length)[index].annualPass);
+            expect(shorterDistancePass).toBeLessThan(annualPass);
+          });
+        });
+      });
+    });
   });
 
   describe('Reduced prices', () => {

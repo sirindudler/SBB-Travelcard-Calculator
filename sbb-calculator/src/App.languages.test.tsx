@@ -727,6 +727,29 @@ describe('Texts in the other languages', () => {
       expect(readResults()).not.toContain(t('streckenaboNetworkNote'));
     });
 
+    test.each<[Language, string, string]>([
+      ['en', 'Purchase this route pass', 'Purchase these route passes'],
+      ['de', 'Dieses Streckenabo kaufen', 'Diese Streckenabos kaufen'],
+      ['fr', 'Acheter cet abonnement de parcours', 'Acheter ces abonnements de parcours'],
+      ['it', 'Acquista questo abbonamento di tratta', 'Acquista questi abbonamenti di tratta'],
+      ['rm', 'Cumprar quest abonnament da percurs', 'Cumprar quests abonnamaints da percurs']
+    ])('should offer one or several passes on the button in "%s"', (language, one, several) => {
+      const { t, enter, click, openCards } = renderIn(language);
+      const change = (key: string, value: string) => fireEvent.change(screen.getAllByPlaceholderText(t(key))[1], { target: { value } });
+      const countLinks = (name: string) => screen.queryAllByRole('link', { name }).length;
+      enter('placeholderCost', '14.80');
+      enter('placeholderTrips', '14');
+      openCards();
+      expect([countLinks(one), countLinks(several)]).toEqual([2, 0]); // The option, and the pass on its own
+
+      click('addRoute');
+      change('placeholderCost', '8');
+      change('placeholderTrips', '14');
+      // The open cards are the option with both passes, and the first pass on its own
+      expect([countLinks(one), countLinks(several)]).toEqual([1, 1]);
+      screen.getAllByRole('link', { name: several }).forEach(link => expect(link).toHaveAttribute('href', expect.stringContaining('sbb.ch')));
+    });
+
     test.each<Language>(['en', ...translated])('should name every route with a pass in "%s"', language => {
       const { t, readResults, openCards, click } = renderIn(language);
       const change = (key: string, index: number, value: string) =>

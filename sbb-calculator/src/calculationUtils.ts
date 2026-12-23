@@ -138,6 +138,7 @@ export interface CalculationResults<R extends Route = Route> {
 /** Costs from which a subscription pays off, and how far the user is towards them. */
 export interface BreakEvenPoint {
   cost: number;
+  /** At most 99 before the point is reached, at least 100 from there on */
   percentReached: number;
 }
 
@@ -596,18 +597,20 @@ export function calculateBreakEvenPoints(inputs: CalculationInputs, results: Cal
   const currentCosts = results.yearlySpendingFull;
   const halbtaxBest = findBreakEvenPoint('halbtax', inputs);
   const gaBest = findBreakEvenPoint('ga', inputs);
-  const toPoint = (cost: number): BreakEvenPoint => ({
-    cost,
+  const bestType = results.bestOption.type;
+  // The points of the best option are whole CHF, so it can win up to a franc below them
+  const toPoint = (cost: number, isBest: boolean = false): BreakEvenPoint => {
     // A free Halbtax pays off from the start
-    percentReached: cost > 0 ? (currentCosts / cost) * 100 : 100
-  });
+    const percent = cost > 0 ? (currentCosts / cost) * 100 : 100;
+    return { cost, percentReached: isBest || currentCosts >= cost ? Math.max(100, percent) : Math.min(99, percent) };
+  };
 
   return {
     currentCosts,
     halbtaxVsTickets: toPoint(getHalbtaxCost(inputs) * 2),
-    halbtaxBest: halbtaxBest === null ? null : toPoint(halbtaxBest),
+    halbtaxBest: halbtaxBest === null ? null : toPoint(halbtaxBest, bestType === 'halbtax'),
     gaVsTickets: toPoint(results.gaTotal - getAdditionalPassCosts(inputs)),
-    gaBest: gaBest === null ? null : toPoint(gaBest),
-    isGABest: results.bestOption.type === 'ga'
+    gaBest: gaBest === null ? null : toPoint(gaBest, bestType === 'ga'),
+    isGABest: bestType === 'ga'
   };
 }

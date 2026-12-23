@@ -613,6 +613,39 @@ describe('Break-even points', () => {
     });
   });
 
+  test('should not be at 100% before a point is reached', () => {
+    const percentAt = (yearlySpendingDirect: number, overrides = {}) => {
+      const points = breakEvenFor({ inputMode: 'direct', yearlySpendingDirect, ...overrides });
+      const percent = (point: { percentReached: number } | null) => Math.round(point!.percentReached);
+      return {
+        halbtaxVsTickets: percent(points.halbtaxVsTickets),
+        gaVsTickets: percent(points.gaVsTickets),
+        halbtaxBest: percent(points.halbtaxBest),
+        gaBest: percent(points.gaBest),
+        isGABest: points.isGABest
+      };
+    };
+
+    // The GA wins from CHF 11142.86, which is shown as CHF 11143
+    expect(percentAt(11000)).toMatchObject({ gaBest: 99, isGABest: false });
+    expect(percentAt(11100)).toMatchObject({ gaBest: 99, isGABest: false });
+    expect(percentAt(11142)).toMatchObject({ gaBest: 99, isGABest: false });
+    expect(percentAt(11142.9)).toMatchObject({ gaBest: 100, isGABest: true });
+    expect(percentAt(11143)).toMatchObject({ gaBest: 100, isGABest: true });
+    expect(percentAt(11300)).toMatchObject({ gaBest: 101, isGABest: true });
+
+    expect(percentAt(4094)).toMatchObject({ gaVsTickets: 99 });
+    expect(percentAt(4095)).toMatchObject({ gaVsTickets: 100 });
+    expect(percentAt(389)).toMatchObject({ halbtaxVsTickets: 99, halbtaxBest: 99 });
+    expect(percentAt(390)).toMatchObject({ halbtaxVsTickets: 100, halbtaxBest: 99 });
+    expect(percentAt(390.5)).toMatchObject({ halbtaxVsTickets: 100, halbtaxBest: 100 });
+  });
+
+  test('should keep the exact share further below a point', () => {
+    expect(breakEvenFor({ inputMode: 'direct', yearlySpendingDirect: 5571.5 }).gaBest?.percentReached).toBe(50);
+    expect(breakEvenFor({ inputMode: 'direct', yearlySpendingDirect: 0 }).gaBest?.percentReached).toBe(0);
+  });
+
   test('should return null when the Halbtax never wins', () => {
     // A GA Night with full-price tickets always beats it when half of the travel is at night
     const routes = [{ isGANightEligible: true }, { id: 2 }];

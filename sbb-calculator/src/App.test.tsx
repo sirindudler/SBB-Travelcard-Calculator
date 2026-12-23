@@ -190,6 +190,22 @@ describe('Calculator results', () => {
     expect(readResults()).toContain("CHF 11'143");
   });
 
+  test('should not show 100% before the GA is the best option', () => {
+    const { container, readResults } = renderApp();
+    openAdditionalInfo();
+    enterDirectAmount('11100');
+    expect(readResults()).toContain(`99% ${text.percentageOfWayThere}`);
+    expect(readResults()).not.toContain(text.gaIsOptimal);
+    expect(container.querySelector('.bg-purple-100 > div[style]')).toHaveStyle({ width: '99%' });
+
+    enterDirectAmount('11143');
+    expect(readResults()).toContain(`100% ${text.percentageOfWayThere}`);
+    expect(readResults()).toContain(text.gaIsOptimal);
+
+    enterDirectAmount('4094');
+    expect(readResults()?.match(/\(\d+%\)/g)).toEqual(['(1050%)', '(99%)']);
+  });
+
   test('should not call the GA optimal because of a dog pass', () => {
     const { readResults, readOptions } = renderApp();
     openAdditionalInfo();

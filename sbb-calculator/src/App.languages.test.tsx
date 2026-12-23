@@ -275,6 +275,23 @@ describe('Texts in the other languages', () => {
       expect(readLinks(container)).toEqual(purchaseLinks[2][1].map((link, index) => index === 2 ? stored.ga : link));
     });
 
+    test('should open only German pages in Romansh', () => {
+      const { container, t, openCards } = renderIn('rm');
+      openCards();
+      const readAllLinks = () => Array.from(container.querySelectorAll('a'))
+        .map(link => link.href)
+        .filter(href => /\b(sbb|cff|ffs)\.ch/.test(href));
+
+      // The cards and the disclaimer
+      expect(readAllLinks()).toHaveLength(7);
+      expect(readAllLinks().filter(href => !href.startsWith('https://www.sbb.ch/de'))).toEqual([]);
+
+      // The two links in the instructions, and the disclaimer
+      fireEvent.click(screen.getByRole('tab', { name: t('pdfInput') }));
+      expect(screen.getByRole('link', { name: 'VFF.ch' })).toHaveAttribute('href', 'https://www.sbb.ch/de');
+      expect(readAllLinks().filter(href => !href.startsWith('https://www.sbb.ch/de'))).toEqual([]);
+    });
+
     const lookUpPrice = (language: Language, from: string, to: string): string => {
       const open = vi.fn();
       vi.stubGlobal('open', open);

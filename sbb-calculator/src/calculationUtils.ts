@@ -1,6 +1,7 @@
 import {
   AgeGroup,
   HalbtaxPlusOption,
+  MIN_MONTHS_OF_MONTHLY_GA,
   STRECKENABO_MONTHS_PER_ANNUAL_PRICE,
   StreckenaboPrice,
   bikePrices,
@@ -11,6 +12,7 @@ import {
   getHalbtaxPlusOptions,
   getHalbtaxPrice,
   getMonthlyGAPrice,
+  getOneMonthGAPrice,
   getStreckenaboPrices,
   isGANightEligible,
   isHalbtaxAvailable,
@@ -20,9 +22,6 @@ import {
 
 /** Average weeks per month. Twelve months count as 51.96 weeks. */
 const WEEKS_PER_MONTH = 4.33;
-
-/** The monthly GA has a minimum contract of six months. */
-const MIN_GA_MONTHS = 6;
 
 export type InputMode = 'simple' | 'direct' | 'pdf';
 export type BudgetFrequency = 'weekly' | 'monthly' | 'yearly';
@@ -163,6 +162,9 @@ export interface StreckenaboOption<R extends Route = Route> {
 
 export type SubscriptionOption<R extends Route = Route> = BasicOption | StreckenaboOption<R>;
 
+/** The annual GA, paid once a year or every month, or GAs for one month each */
+export type GAType = 'annual' | 'monthlyPayment' | 'oneMonth';
+
 /** All options but the Streckenabo for some travel, and the best of them */
 export interface ComparedOptions {
   /** Tickets without a subscription: at full price, for children at the reduced price */
@@ -175,10 +177,12 @@ export interface ComparedOptions {
   halbtaxPlusOptions: HalbtaxPlusDetails[];
   /** Includes `gaTicketCosts` and `gaHalbtaxPrice` */
   gaTotal: number;
-  /** Billed months, set only when the monthly GA is cheaper than the annual one. */
+  /** The cheapest GA for the routes and the budget */
+  gaType: GAType;
+  /** Months to pay for, and the price of each. Not set for the type 'annual'. */
   gaMonthsUsed?: number;
-  gaIsMonthlyPricing: boolean;
-  /** Tickets for the part of a yearly budget outside the billed months. 0 with the annual GA. */
+  gaPricePerMonth?: number;
+  /** Tickets for the part of a yearly budget outside these months. 0 with the annual GA. */
   gaTicketCosts: number;
   /** Set only when a Halbtax makes these tickets cheaper. 0 when the Halbtax is free. */
   gaHalbtaxPrice?: number;
@@ -439,40 +443,45 @@ export function calculateHalbtaxPlusOptions(
 }
 
 interface GACosts {
+  type: GAType;
   total: number;
   monthsUsed?: number;
+  pricePerMonth?: number;
   ticketCosts: number;
   halbtaxPrice?: number;
 }
 
 /**
- * Compare the annual GA with the monthly GA. Monthly billing only applies to
- * routes, because the other input modes have no duration. A yearly budget is
- * travel spread evenly over the year, so the monthly GA also needs tickets for
- * the months it does not cover, at the usual price or with a Halbtax at half price.
- * The routes need no tickets next to it, because it is valid for as long as they last.
+ * Compare the annual GA with those for a shorter time: the GA with monthly payment, which has a minimum term, and one or
+ * more GAs for one month. They only apply to routes, because the other input modes have no duration. A yearly budget is
+ * travel spread evenly over the year, so a shorter GA also needs tickets for the months it does not cover, at the usual
+ * price or with a Halbtax at half price. The routes need no tickets next to it, because it is valid for as long as they last.
  */
 function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
-  const annual: GACosts = { total: getGAPrice(inputs.age, inputs.isFirstClass), ticketCosts: 0 };
+  const { age, isUnder25, isFirstClass } = inputs;
+  const annual: GACosts = { type: 'annual', total: getGAPrice(age, isFirstClass), ticketCosts: 0 };
   if (inputs.inputMode !== 'simple') {
     return annual;
   }
 
-  const monthsUsed = Math.max(longestDuration(inputs.routes), MIN_GA_MONTHS);
-  const monthlyPrice = getMonthlyGAPrice(inputs.age, inputs.isFirstClass) * monthsUsed;
+  const duration = longestDuration(inputs.routes);
+  // More months than the routes need are never worth it for the budget. If they were, a whole year would be even better,
+  // and the annual GA costs less than twelve months of the others.
+  const shorterGAs: Required<Pick<GACosts, 'type' | 'monthsUsed' | 'pricePerMonth'>>[] = [
+    { type: 'monthlyPayment', monthsUsed: Math.max(duration, MIN_MONTHS_OF_MONTHLY_GA), pricePerMonth: getMonthlyGAPrice(age, isFirstClass) },
+    { type: 'oneMonth', monthsUsed: duration, pricePerMonth: getOneMonthGAPrice(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass) }
+  ];
+  const withTickets = (yearlyCosts: number, addedHalbtax?: number): GACosts[] => shorterGAs.map(ga => {
+    const ticketCosts = inputs.additionalBudgetFrequency === 'yearly' ? yearlyCosts * (12 - ga.monthsUsed) / 12 : 0;
+    return { ...ga, total: ga.pricePerMonth * ga.monthsUsed + (addedHalbtax ?? 0) + ticketCosts, ticketCosts, halbtaxPrice: addedHalbtax };
+  });
   const budgetCosts = ticketCostsOfBudget(inputs);
-  const toUncoveredPart = (yearlyCosts: number): number =>
-    inputs.additionalBudgetFrequency === 'yearly' ? yearlyCosts * (12 - monthsUsed) / 12 : 0;
-  const ticketCosts = toUncoveredPart(budgetCosts.regular);
-  const halbtaxTicketCosts = toUncoveredPart(budgetCosts.reduced);
 
-  // On a tie the first variant wins, so simpler variants come first
-  return cheapest<GACosts>([
+  // On a tie the first variant wins, so simpler variants come first, and then the GA that covers more months
+  return cheapest([
     annual,
-    { total: monthlyPrice + ticketCosts, monthsUsed, ticketCosts },
-    ...(isHalbtaxAvailable(inputs.age)
-      ? [{ total: monthlyPrice + halbtaxPrice + halbtaxTicketCosts, monthsUsed, ticketCosts: halbtaxTicketCosts, halbtaxPrice }]
-      : [])
+    ...withTickets(budgetCosts.regular),
+    ...(isHalbtaxAvailable(age) ? withTickets(budgetCosts.reduced, halbtaxPrice) : [])
   ]);
 }
 
@@ -665,8 +674,9 @@ function compareOptions(inputs: CalculationInputs, travelCosts: TravelCosts = ge
     halbtaxTotal,
     halbtaxPlusOptions,
     gaTotal,
+    gaType: ga.type,
     gaMonthsUsed: ga.monthsUsed,
-    gaIsMonthlyPricing: ga.monthsUsed !== undefined,
+    gaPricePerMonth: ga.pricePerMonth,
     gaTicketCosts: ga.ticketCosts,
     gaHalbtaxPrice: ga.halbtaxPrice,
     options,

@@ -158,6 +158,12 @@ export const getMonthlyGAPrice = (ageGroup: AgeGroup, firstClass: boolean = fals
     : monthlyPricing.ga[ageGroup].secondClass;
 };
 
+/** Price of one GA-Monatskarte. It has no price for disabilities, so pass the age group from `getAgeGroupWithoutDisability`. */
+export const getOneMonthGAPrice = (ageGroup: AgeGroup, firstClass: boolean = false): number => {
+  const prices = ageGroup === 'kind' || ageGroup === 'jugend' ? oneMonthGAPrices.under25 : oneMonthGAPrices.from25;
+  return firstClass ? prices.firstClass : prices.secondClass;
+};
+
 export const getHalbtaxPlusOptions = (ageGroup: 'jugend' | 'erwachsene'): Record<string, HalbtaxPlusOption> => {
   return sbbPricing.halbtaxPlus[ageGroup];
 };
@@ -311,7 +317,10 @@ export const gaFamilia: FamiliaGAPrices = {
   erwachsene: { secondClass: 2400, firstClass: 3765 } // GA Familia Erwachsene
 };
 
-// Monthly pricing (for reference - 6 month minimum contract)
+// The annual GA with monthly payment. The contract runs for at least six months and renews itself. After that it can be
+// cancelled with one month's notice.
+// Sources: Alliance SwissPass T654 (edition 13.12.2026, sections 4.5.1 and 13.2.1) and T600.9 (section 6.2.1.1)
+export const MIN_MONTHS_OF_MONTHLY_GA = 6;
 export const monthlyPricing = {
   ga: {
     kind: { secondClass: 170, firstClass: 270 },
@@ -321,6 +330,14 @@ export const monthlyPricing = {
     senior: { secondClass: 295, firstClass: 465 },
     behinderung: { secondClass: 245, firstClass: 380 }
   }
+};
+
+// The GA for one month (GA-Monatskarte). Everyone can buy it, without a Halbtax and as often as they like. It has no
+// minimum term and does not renew itself. There are only two age groups, and no lower price for seniors or disabilities.
+// Source: Alliance SwissPass T654 (edition 13.12.2026, sections 11.5 and 13.2.5)
+const oneMonthGAPrices: Record<'under25' | 'from25', GAPrice> = {
+  under25: { secondClass: 310, firstClass: 520 }, // 6-24.99 years
+  from25: { secondClass: 465, firstClass: 730 }   // 25+ years
 };
 
 // MyRide.ch Smart-Abo progressive bonus system

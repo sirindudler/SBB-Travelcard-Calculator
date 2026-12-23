@@ -4,6 +4,8 @@ export interface PurchaseLinks {
   halbtax: string;
   halbtaxPlus: string;
   ga: string;
+  /** The GA for one month, which is not sold on the page of the annual GA */
+  gaOneMonth: string;
   streckenabo: string;
   myride: string;
 }
@@ -12,6 +14,7 @@ export const defaultLinks: PurchaseLinks = {
   halbtax: 'https://www.sbb.ch/de/billette-angebote/abos/halbtax.html',
   halbtaxPlus: 'https://www.sbb.ch/de/angebote/halbtax-plus',
   ga: 'https://www.sbb.ch/de/billette-angebote/abos/ga/ga-preise.html',
+  gaOneMonth: 'https://www.sbb.ch/de/angebote/ga-monatskarte',
   streckenabo: 'https://www.sbb.ch/de/billette-angebote/abos/strecken-verbund-abo/streckenabonnemente.html',
   myride: 'https://myride.ch'
 };
@@ -22,18 +25,21 @@ const localizedLinks: Partial<Record<Language, Partial<PurchaseLinks>>> = {
     halbtax: 'https://www.sbb.ch/en/offers/half-fare-travelcard',
     halbtaxPlus: 'https://www.sbb.ch/en/offers/half-fare-travelcard-plus',
     ga: 'https://www.sbb.ch/en/offers/ga-travelcard',
+    gaOneMonth: 'https://www.sbb.ch/en/offers/ga-1-month',
     streckenabo: 'https://www.sbb.ch/en/offers/point-to-point-travelcard'
   },
   fr: {
     halbtax: 'https://www.sbb.ch/fr/offres/demi-tarif',
     halbtaxPlus: 'https://www.sbb.ch/fr/offres/demi-tarif-plus',
     ga: 'https://www.sbb.ch/fr/offres/ag',
+    gaOneMonth: 'https://www.sbb.ch/fr/offres/carte-mensuelle-ag',
     streckenabo: 'https://www.sbb.ch/fr/offres/abonnement-parcours'
   },
   it: {
     halbtax: 'https://www.sbb.ch/it/offerte/meta-prezzo',
     halbtaxPlus: 'https://www.sbb.ch/it/offerte/meta-prezzo-plus',
     ga: 'https://www.sbb.ch/it/offerte/ag',
+    gaOneMonth: 'https://www.sbb.ch/it/offerte/carta-mensile-ag',
     streckenabo: 'https://www.sbb.ch/it/offerte/abbonamento-percorso'
   }
 };

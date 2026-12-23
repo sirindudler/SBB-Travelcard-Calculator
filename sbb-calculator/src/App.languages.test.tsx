@@ -83,14 +83,31 @@ describe('Texts in the other languages', () => {
     click('additionalInfo');
 
     const results = readResults();
-    expect(results).toContain(`${t('ga')} (6 ${t('months')})CHF 2'190`);
-    expect(results).toContain(`${t('ga')} (${t('secondClass')}): CHF 365 × 6 ${t('months')}✓ ${t('gaMonthlyPricing', { months: 6 })}`);
+    expect(results).toContain(`${t('gaMonthlyPayment', { months: 6 })}CHF 2'190`);
+    expect(results).toContain(
+      `${t('ga')} (${t('secondClass')}): CHF 365 × 6 ${t('months')}✓ ${t('gaMonthlyPricing', { months: 6 })}${t('gaMonthlyPaymentInfo', { months: 6 })}`
+    );
     expect(results).toContain(t('annualPriceWouldBe', { cost: "CHF 4'095" }));
     expect(results).toContain(`${t('streckenabo')} - ${t('route')} 1 (6 ${t('months')})`);
     expect(results).toContain(t('streckenaboForMonths', { months: 6, cost: "≈ CHF 1'152" }) + t('monthlyPass', { cost: '≈ CHF 192' }));
     expect(results).toContain(t('annualPriceWouldBe', { cost: "≈ CHF 1'728" }));
     expect(results).toContain(t('savedMonthly', { amount: 'CHF 27' }));
     expect(results).not.toMatch(ENGLISH);
+  });
+
+  test.each<Language>(['en', ...translated])('should say what GAs for one month are in "%s"', language => {
+    const { t, readResults, setMonths, openCards } = renderIn(language);
+    openCards();
+    ([['1', 'month'], ['2', 'months']] as const).forEach(([months, unit]) => {
+      setMonths(months);
+      expect(readResults()).toContain(
+        `${t('gaOneMonth')} (${t('secondClass')}): CHF 465 × ${months} ${t(unit)}${t('gaOneMonthInfo')}${t('annualPriceWouldBe', { cost: "CHF 4'095" })}`
+      );
+      expect(readResults()).not.toContain(t('gaMonthlyPaymentInfo', { months: 6 }));
+      if (language !== 'en') {
+        expect(readResults()).not.toMatch(ENGLISH);
+      }
+    });
   });
 
   test.each(translated)('should cover Halbtax tickets next to Halbtax Plus in "%s"', language => {
@@ -447,11 +464,11 @@ describe('Texts in the other languages', () => {
   });
 
   test.each<[Language, string, string, string]>([
-    ['en', 'Not cheaper than other options', 'Cheapest alternative for this route and duration: ', 'GA Travelcard (6 months)'],
-    ['de', 'Nicht günstiger als andere Optionen', 'Günstigste Alternative für diese Strecke und Dauer: ', 'GA (6 Monate)'],
-    ['fr', "Pas moins cher que d'autres options", 'Alternative la moins chère pour ce trajet et cette durée: ', 'AG (6 mois)'],
-    ['it', 'Non costa meno di altre opzioni', 'Alternativa più economica per questa tratta e durata: ', 'AG (6 mesi)'],
-    ['rm', 'Betg pli bunmartgà che autras opziuns', 'Alternativa la pli bunmartgada per questa rutta e durada: ', 'AG (6 mais)']
+    ['en', 'Not cheaper than other options', 'Cheapest alternative for this route and duration: ', 'GA Travelcard with monthly payment (6 months)'],
+    ['de', 'Nicht günstiger als andere Optionen', 'Günstigste Alternative für diese Strecke und Dauer: ', 'GA mit monatlicher Zahlung (6 Monate)'],
+    ['fr', "Pas moins cher que d'autres options", 'Alternative la moins chère pour ce trajet et cette durée: ', 'AG avec paiement mensuel (6 mois)'],
+    ['it', 'Non costa meno di altre opzioni', 'Alternativa più economica per questa tratta e durata: ', 'AG con pagamento mensile (6 mesi)'],
+    ['rm', 'Betg pli bunmartgà che autras opziuns', 'Alternativa la pli bunmartgada per questa rutta e durada: ', 'AG cun pajament mensil (6 mais)']
   ])('should only call the Streckenabo worthwhile when nothing else costs less in "%s"', (language, badge, alternative, ga) => {
     const { t, readResults, enter, setMonths, openCards } = renderIn(language);
     openCards();
@@ -713,6 +730,22 @@ describe('Texts in the other languages', () => {
     test.each(purchaseLinks)('should open the purchase pages in "%s"', (language, links) => {
       const { container, openCards } = renderIn(language);
       openCards();
+      expect(readLinks(container)).toEqual(links);
+    });
+
+    test.each<[Language, string]>([
+      ['en', 'https://www.sbb.ch/en/offers/ga-1-month'],
+      ['de', 'https://www.sbb.ch/de/angebote/ga-monatskarte'],
+      ['fr', 'https://www.sbb.ch/fr/offres/carte-mensuelle-ag'],
+      ['it', 'https://www.sbb.ch/it/offerte/carta-mensile-ag'],
+      ['rm', 'https://www.sbb.ch/de/angebote/ga-monatskarte']
+    ])('should open the page of the GA for one month in "%s"', (language, link) => {
+      const { container, openCards, setMonths } = renderIn(language);
+      const links = purchaseLinks.find(([other]) => other === language)![1];
+      openCards();
+      setMonths('3');
+      expect(readLinks(container)).toEqual(links.map((other, index) => index === 2 ? link : other));
+      setMonths('6');
       expect(readLinks(container)).toEqual(links);
     });
 

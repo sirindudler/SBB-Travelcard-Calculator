@@ -6,10 +6,12 @@ import {
   getHalbtaxPlusOptions,
   getHalbtaxPlusBonus,
   getAgeGroupFromAge,
+  getAgeGroupWithoutDisability,
   AgeGroup,
   HalbtaxAgeGroup,
   HalbtaxPlusOption,
   getMonthlyGAPrice,
+  getOneMonthGAPrice,
   gaFamilia,
   dogPrices,
   bikePrices,
@@ -161,6 +163,14 @@ describe('SBB Pricing Tests', () => {
       const prices = (['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[])
         .map(age => [getMonthlyGAPrice(age, false), getMonthlyGAPrice(age, true)]);
       expect(prices).toEqual([[170, 270], [265, 415], [315, 495], [365, 585], [295, 465], [245, 380]]);
+    });
+
+    test('should return correct prices for the GA for one month', () => {
+      const prices = (['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior'] as AgeGroup[])
+        .map(age => [getOneMonthGAPrice(age), getOneMonthGAPrice(age, true)]);
+      expect(prices).toEqual([[310, 520], [310, 520], [465, 730], [465, 730], [465, 730]]);
+      // Travellers with disabilities pay the price for their age
+      expect([true, false].map(isUnder25 => getOneMonthGAPrice(getAgeGroupWithoutDisability('behinderung', isUnder25)))).toEqual([310, 465]);
     });
 
     test('should have correct GA Familia prices', () => {

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
-import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE, LOWEST_REDUCED_SINGLE_PRICE } from './pricing';
+import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE, LOWEST_REDUCED_SINGLE_PRICE, MIN_MONTHS_OF_MONTHLY_GA } from './pricing';
 import { BasicOption, BudgetFrequency, CalculationInputs, CalculationResults as FareResults, ComparedOptions, HalbtaxPlusDetails, InputMode, Route as FareRoute, StreckenaboOption, SubscriptionOption, calculateBreakEvenPoints, calculateFareOptions, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, getJuniorCardLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
@@ -33,11 +33,11 @@ interface Route extends FareRoute {
 const isDoubledPriceUnclear = ({ isHalbtaxPrice, doubledFrom }: Route): boolean =>
   isHalbtaxPrice && doubledFrom !== null && doubledFrom <= LOWEST_REDUCED_SINGLE_PRICE;
 
-/** `shortName` is for the mobile summary bar. Only names with several parts are shorter there. */
+/** `shortName` is for the mobile summary bar. Only names with several parts, and those of a GA for some months, are shorter there. */
 type NamedOption = SubscriptionOption<Route> & { name: string; shortName: string };
 
 /** What the name of a GA depends on */
-type GAResults = Pick<ComparedOptions, 'gaMonthsUsed' | 'gaTicketCosts' | 'gaHalbtaxPrice'>;
+type GAResults = Pick<ComparedOptions, 'gaType' | 'gaMonthsUsed' | 'gaTicketCosts' | 'gaHalbtaxPrice'>;
 
 interface CalculationResults extends FareResults<Route> {
   options: NamedOption[];
@@ -298,14 +298,14 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   }, [results, t]);
 
   // Get purchase link for option type
-  const getPurchaseLink = useCallback((optionType: string): string => {
+  const getPurchaseLink = useCallback((optionType: string, { gaType }: GAResults): string => {
     switch (optionType) {
       case 'halbtax':
         return purchaseLinks.halbtax;
       case 'halbtaxplus':
         return purchaseLinks.halbtaxPlus;
       case 'ga':
-        return purchaseLinks.ga;
+        return gaType === 'oneMonth' ? purchaseLinks.gaOneMonth : purchaseLinks.ga;
       case 'streckenabo':
         return purchaseLinks.streckenabo;
       default:
@@ -405,7 +405,21 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     pdfIsHalbtaxPrice
   }), [age, isUnder25, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
 
-  /** `compared` are the results that the option is part of. Only names with several parts have a short form. */
+  /** Says which GA it is, because their prices and conditions differ */
+  const getGAName = useCallback(({ gaType, gaMonthsUsed: months = 0 }: GAResults, isShort: boolean): string => {
+    const toKey = (key: string): string => isShort ? `${key}Short` : key;
+    switch (gaType) {
+      case 'annual':
+        return t('ga');
+      case 'monthlyPayment':
+        return t(toKey('gaMonthlyPayment'), { months });
+      case 'oneMonth':
+        // The full name contains the number twice
+        return months === 1 ? t(toKey('gaOneMonth')) : t(toKey('gaOneMonths'), { months, count: months });
+    }
+  }, [t]);
+
+  /** `compared` are the results that the option is part of. Only names with several parts, and those of a GA for some months, have a short form. */
   const getBasicOptionName = useCallback((option: BasicOption, compared: GAResults, isShort: boolean = false): string => {
     switch (option.type) {
       case 'none':
@@ -423,14 +437,16 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
         }
         return details.complementary === 'halbtax' ? `${t('ganight')} + ${t('halbtaxOnly')}` : t('ganight');
       }
-      case 'ga':
-        if (compared.gaMonthsUsed && compared.gaTicketCosts > 0) {
-          const key = compared.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTickets' : 'gaMonthsPlusHalbtaxTickets';
-          return t(isShort ? `${key}Short` : key, { months: compared.gaMonthsUsed, cost: formatCurrency(compared.gaTicketCosts) });
+      case 'ga': {
+        const ga = getGAName(compared, isShort);
+        if (compared.gaTicketCosts > 0) {
+          const key = compared.gaHalbtaxPrice === undefined ? 'gaPlusTickets' : 'gaPlusHalbtaxTickets';
+          return t(isShort ? `${key}Short` : key, { ga, cost: formatCurrency(compared.gaTicketCosts) });
         }
-        return compared.gaMonthsUsed ? `${t('ga')} (${formatMonths(compared.gaMonthsUsed)})` : t('ga');
+        return ga;
+      }
     }
-  }, [age, t, formatCurrency, formatMonths]);
+  }, [age, t, getGAName, formatCurrency]);
 
   /** What pays for the travel that the Streckenabos do not cover */
   const getRestName = useCallback((rest: StreckenaboOption['rest'], compared: GAResults, isShort: boolean = false): string => {
@@ -1666,10 +1682,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       <div className="px-3 sm:px-4 pb-3 sm:pb-4 border-t border-gray-200/50">
                         <div className="pt-2 sm:pt-3 text-xs sm:text-sm space-y-1 sm:space-y-2">
                           {/* Purchase Link */}
-                          {getPurchaseLink(option.type) && (
+                          {getPurchaseLink(option.type, results) && (
                             <div className="mb-3 pb-2 border-b border-gray-200/50">
                               <a
-                                href={getPurchaseLink(option.type)}
+                                href={getPurchaseLink(option.type, results)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-all duration-200 hover:scale-105 shadow-xs hover:shadow-md text-xs sm:text-sm font-medium"
@@ -1730,16 +1746,23 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           
                           {option.type === 'ga' && (
                             <>
-                              {results.gaIsMonthlyPricing && results.gaMonthsUsed ? (
+                              {results.gaMonthsUsed !== undefined && results.gaPricePerMonth !== undefined ? (
                                 <>
-                                  <div>{t('ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getMonthlyGAPrice(age, isFirstClass))} × {formatMonths(results.gaMonthsUsed)}</div>
+                                  <div>{t(results.gaType === 'oneMonth' ? 'gaOneMonth' : 'ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(results.gaPricePerMonth)} × {formatMonths(results.gaMonthsUsed)}</div>
                                   {results.gaHalbtaxPrice !== undefined && <div>{t('halbtaxLabel')} {formatCurrency(results.gaHalbtaxPrice)}</div>}
                                   {results.gaTicketCosts > 0 && (
                                     <div>
                                       {t(isChild ? 'gaRestOfYearChildTickets' : results.gaHalbtaxPrice === undefined ? 'gaRestOfYearTickets' : 'gaRestOfYearHalbtaxTickets', { cost: formatCurrency(results.gaTicketCosts) })}
                                     </div>
                                   )}
-                                  <div className="text-green-600 font-medium">✓ {t('gaMonthlyPricing', { months: results.gaMonthsUsed })}</div>
+                                  {results.gaType === 'oneMonth' ? (
+                                    <div className="text-gray-600 text-xs">{t('gaOneMonthInfo')}</div>
+                                  ) : (
+                                    <>
+                                      <div className="text-green-600 font-medium">✓ {t('gaMonthlyPricing', { months: results.gaMonthsUsed })}</div>
+                                      <div className="text-gray-600 text-xs">{t('gaMonthlyPaymentInfo', { months: MIN_MONTHS_OF_MONTHLY_GA })}</div>
+                                    </>
+                                  )}
                                   <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(getGAPrice(age, isFirstClass)) })}</div>
                                 </>
                               ) : (
@@ -2026,7 +2049,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <div className="space-y-2">
                       <div className="flex justify-between items-center">
                         <span className="text-gray-600 font-medium text-xs sm:text-sm pr-2">
-                          {results.gaIsMonthlyPricing ? `${results.options.find(option => option.type === 'ga')?.name}:` : t('gaLabel')}
+                          {results.gaType !== 'annual' ? `${results.options.find(option => option.type === 'ga')?.name}:` : t('gaLabel')}
                         </span>
                         <span className="font-semibold text-gray-800 text-xs sm:text-sm whitespace-nowrap">{formatCurrency(breakEven.gaVsTickets.cost)}</span>
                       </div>

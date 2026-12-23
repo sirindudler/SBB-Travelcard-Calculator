@@ -258,18 +258,36 @@ describe('Calculator results', () => {
   test('should name the monthly GA and show its billed months', () => {
     const { readOptions } = renderApp();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });
-    expect(readOptions()).toContainEqual([`${text.ga} (7 months)`, "CHF 2'555"]);
+    expect(readOptions()).toContainEqual(['GA Travelcard with monthly payment (7 months)', "CHF 2'555"]);
+  });
+
+  test.each<[Language, string, string]>([
+    ['en', '1-month GA Travelcard', 'GA Travelcard for 3 months (3 × 1-month GA Travelcard)'],
+    ['de', 'GA-Monatskarte', 'GA für 3 Monate (3 GA-Monatskarten)'],
+    ['fr', 'Carte mensuelle AG', 'AG pour 3 mois (3 cartes mensuelles AG)'],
+    ['it', 'Carta mensile AG', 'AG per 3 mesi (3 carte mensili AG)'],
+    ['rm', 'Carta mensila AG', 'AG per 3 mais (3 cartas mensilas AG)']
+  ])('should name GAs for one month in "%s"', (language, one, three) => {
+    const { readOptions, readResults } = renderApp();
+    openAdditionalInfo();
+    fireEvent.change(screen.getByDisplayValue('English'), { target: { value: language } });
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '1' } });
+    expect(readOptions()).toContainEqual([one, 'CHF 465']);
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '3' } });
+    expect(readOptions()).toContainEqual([three, "CHF 1'395"]);
+    expect(readResults()).toContain(`${three}:CHF 1'395${translations[language].yourCostsLabel}`);
+    expect(readResults()).not.toContain(`${translations[language].gaLabel}CHF`);
   });
 
   test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should name the billed months of the monthly GA in the break-even view in "%s"', language => {
     const { readResults, readOptions } = renderApp();
     openAdditionalInfo();
     fireEvent.change(screen.getByDisplayValue('English'), { target: { value: language } });
-    const { gaLabel, ga, months, yourCostsLabel } = translations[language];
+    const { gaLabel, gaMonthlyPayment, yourCostsLabel } = translations[language];
     expect(readResults()).toContain(`${gaLabel}CHF 4'095${yourCostsLabel}`);
 
     fireEvent.change(screen.getByRole('slider'), { target: { value: '6' } });
-    const name = `${ga} (6 ${months})`;
+    const name = gaMonthlyPayment.replace('{months}', '6');
     expect(readOptions()).toContainEqual([name, "CHF 2'190"]);
     expect(readResults()).toContain(`${name}:CHF 2'190${yourCostsLabel}`);
     expect(readResults()).not.toContain(`${gaLabel}CHF`);
@@ -285,7 +303,7 @@ describe('Calculator results', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
     fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '100' } });
 
-    const name = 'GA Travelcard (6 months) + tickets for the rest of the year (CHF 50)';
+    const name = 'GA Travelcard with monthly payment (6 months) + tickets for the rest of the year (CHF 50)';
     expect(readOptions()).toContainEqual([name, "CHF 2'240"]);
     expect(readResults()).toContain(`${text.bestOption}${name}CHF 2'240`);
     expect(readResults()).toContain(`${name}:CHF 2'240${text.yourCostsLabel}`);
@@ -294,6 +312,28 @@ describe('Calculator results', () => {
     const card = Array.from(container.querySelectorAll('button[aria-expanded]')).find(button => button.querySelector('h3')?.textContent?.includes(name))!;
     fireEvent.click(card);
     expect(readResults()).toContain(`CHF 365 × 6 months${text.gaRestOfYearTickets.replace('{cost}', 'CHF 50')}`);
+  });
+
+  test('should show the tickets next to GAs for one month', () => {
+    const { container, readResults, readOptions } = renderApp();
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '3' } });
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderTrips), { target: { value: '5' } });
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value: '200' } });
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '100' } });
+
+    const name = 'GA Travelcard for 3 months (3 × 1-month GA Travelcard) + tickets for the rest of the year (CHF 75)';
+    expect(readOptions()).toContainEqual([name, "CHF 1'470"]);
+    expect(readResults()).toContain(`${text.bestOption}${name}CHF 1'470`);
+    fireEvent.click(Array.from(container.querySelectorAll('button[aria-expanded]')).find(button => button.textContent!.includes(name))!);
+    expect(readResults()).toContain(
+      `1-month GA Travelcard (${text.secondClass}): CHF 465 × 3 months${text.gaRestOfYearTickets.replace('{cost}', 'CHF 75')}`
+      + `${text.gaOneMonthInfo}${text.annualPriceWouldBe.replace('{cost}', "CHF 4'095")}`
+    );
+
+    // No duration, so only the annual GA
+    enterDirectAmount('20000');
+    expect(readOptions()).toContainEqual([text.ga, "CHF 4'095"]);
   });
 
   test('should give the frequency toggle the border colour of its route', () => {
@@ -326,7 +366,8 @@ describe('Calculator results', () => {
   });
 
   test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should have the texts for GA tickets in "%s"', language => {
-    expect(translations[language].gaMonthsPlusTickets).toMatch(/\{months\}.*\{cost\}/);
+    expect(translations[language].gaPlusTickets).toMatch(/\{ga\}.*\{cost\}/);
+    expect(translations[language].gaPlusTicketsShort).toContain('{ga}');
     expect(translations[language].gaRestOfYearTickets).toContain('{cost}');
   });
 
@@ -339,7 +380,7 @@ describe('Calculator results', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
     fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '3000' } });
 
-    const name = 'GA Travelcard (6 months) + Half Fare Travelcard + tickets for the rest of the year (CHF 750)';
+    const name = 'GA Travelcard with monthly payment (6 months) + Half Fare Travelcard + tickets for the rest of the year (CHF 750)';
     expect(readOptions()).toContainEqual([name, "CHF 3'135"]);
     expect(readResults()).toContain(`${text.bestOption}${name}CHF 3'135`);
     expect(readResults()).toContain(`${name}:CHF 3'135${text.yourCostsLabel}`);
@@ -357,7 +398,8 @@ describe('Calculator results', () => {
   });
 
   test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should have the texts for a GA with a Halbtax in "%s"', language => {
-    expect(translations[language].gaMonthsPlusHalbtaxTickets).toMatch(/\{months\}.*\{cost\}/);
+    expect(translations[language].gaPlusHalbtaxTickets).toMatch(/\{ga\}.*\{cost\}/);
+    expect(translations[language].gaPlusHalbtaxTicketsShort).toContain('{ga}');
     expect(translations[language].gaRestOfYearHalbtaxTickets).toContain('{cost}');
   });
 
@@ -594,9 +636,28 @@ describe('Calculator results', () => {
       expect(readBar(container)).toBe(withHalbtax);
       // The list keeps the full name
       expect(readOptions()).toContainEqual([
-        translations[language].gaMonthsPlusHalbtaxTickets.replace('{months}', '6').replace('{cost}', 'CHF 750'),
+        translations[language].gaPlusHalbtaxTickets
+          .replace('{ga}', translations[language].gaMonthlyPayment.replace('{months}', '6'))
+          .replace('{cost}', 'CHF 750'),
         "CHF 3'135"
       ]);
+    });
+
+    test.each<[Language, string, string, string]>([
+      ['en', '1-month GA', '3 × 1-month GA', 'GA (6 months)'],
+      ['de', 'GA-Monatskarte', '3 GA-Monatskarten', 'GA (6 Monate)'],
+      ['fr', 'Carte mensuelle AG', '3 cartes mensuelles AG', 'AG (6 mois)'],
+      ['it', 'Carta mensile AG', '3 carte mensili AG', 'AG (6 mesi)'],
+      ['rm', 'Carta mensila AG', '3 cartas mensilas AG', 'AG (6 mais)']
+    ])('should show a short name for a GA for some months in "%s"', (language, one, three, six) => {
+      const { container } = renderApp();
+      change(screen.getByPlaceholderText(text.placeholderTrips), '5');
+      change(screen.getByPlaceholderText(text.placeholderCost), '200');
+      change(screen.getByDisplayValue('English'), language);
+      [['1', one], ['3', three], ['6', six], ['12', translations[language].ga]].forEach(([months, name]) => {
+        change(screen.getByRole('slider'), months);
+        expect(readBar(container)).toBe(name);
+      });
     });
 
     test('should show a short name for a GA Night with Halbtax Plus', () => {

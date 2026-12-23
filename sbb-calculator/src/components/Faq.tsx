@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 import { Language } from '../translations';
 import { faqContent } from '../faqContent';
-import { getGAPrice, getHalbtaxPrice, getMonthlyGAPrice, getHalbtaxPlusOptions, getGANightPrice, dogPrices, bikePrices } from '../pricing';
+import { getGAPrice, getHalbtaxPrice, getMonthlyGAPrice, getOneMonthGAPrice, MIN_MONTHS_OF_MONTHLY_GA, getHalbtaxPlusOptions, getGANightPrice, dogPrices, bikePrices } from '../pricing';
 
 interface FaqProps {
   language: Language;
@@ -18,6 +18,7 @@ export const Faq: React.FC<FaqProps> = ({ language }) => {
     const htPrice = getHalbtaxPrice('erwachsene', true);
     const gaPrice = getGAPrice('erwachsene', false);
     const gaMonthly = getMonthlyGAPrice('erwachsene', false);
+    const gaOneMonth = getOneMonthGAPrice('erwachsene', false);
     const halbtaxPlus = getHalbtaxPlusOptions('erwachsene');
     return {
       htPrice: formatNumber(htPrice),
@@ -29,6 +30,9 @@ export const Faq: React.FC<FaqProps> = ({ language }) => {
       gaBreakeven: formatNumber(Math.round((gaPrice - htPrice) * 2)),
       gaMonthly: formatNumber(gaMonthly),
       gaMonthsBreakeven: String(Math.floor(gaPrice / gaMonthly)),
+      gaOneMonth: formatNumber(gaOneMonth),
+      // Up to here, GAs for one month cost less than the shortest contract with monthly payment
+      gaOneMonthMax: String(Math.ceil(gaMonthly * MIN_MONTHS_OF_MONTHLY_GA / gaOneMonth) - 1),
       gaSenior: formatNumber(getGAPrice('senior', false)),
       gaNight: formatNumber(getGANightPrice()),
       dogDay: formatNumber(dogPrices.dayPass),

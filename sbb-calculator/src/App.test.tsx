@@ -166,7 +166,10 @@ describe('Calculator results', () => {
 
   test('should not accept negative numbers', () => {
     const { readOptions } = renderApp();
-    const enter = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+    const enter = (input: HTMLElement, value: string) => {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+    };
 
     fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
     const trips = screen.getByPlaceholderText(text.placeholderTrips);
@@ -175,12 +178,85 @@ describe('Calculator results', () => {
     enter(trips, '-2');
     enter(cost, '-20');
     enter(budget, '-100');
-    [trips, cost, budget].forEach(input => expect(input).toHaveValue(null));
+    [trips, cost, budget].forEach(input => expect(input).toHaveValue(''));
     expect(readOptions()[0]).toEqual([text.noSubscription, 'CHF 0']);
 
-    enterDirectAmount('-500');
-    expect(screen.getByPlaceholderText(text.placeholderYearly)).toHaveValue(null);
+    fireEvent.click(screen.getByRole('tab', { name: text.directInput }));
+    const direct = screen.getByPlaceholderText(text.placeholderYearly);
+    enter(direct, '-500');
+    expect(direct).toHaveValue('');
     expect(readOptions()[0]).toEqual([text.noSubscription, 'CHF 0']);
+  });
+
+  describe('Number fields', () => {
+    // Monthly trips for a year make the travel costs 12 times the product of trips and price
+    const fields: [string, (value: string) => HTMLElement, number][] = [
+      ['trips', value => {
+        fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value: '10' } });
+        return change(text.placeholderTrips, value);
+      }, 120],
+      ['price', value => {
+        fireEvent.change(screen.getByPlaceholderText(text.placeholderTrips), { target: { value: '10' } });
+        return change(text.placeholderCost, value);
+      }, 120],
+      ['budget', value => {
+        fireEvent.change(screen.getByPlaceholderText(text.placeholderTrips), { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+        fireEvent.click(screen.getAllByRole('button', { name: text.monthly })[1]);
+        return change('0', value);
+      }, 12],
+      ['direct amount', value => {
+        fireEvent.click(screen.getByRole('tab', { name: text.directInput }));
+        return change(text.placeholderYearly, value);
+      }, 1]
+    ];
+    const change = (placeholder: string, value: string) => {
+      const input = screen.getByPlaceholderText(placeholder);
+      fireEvent.change(input, { target: { value } });
+      return input;
+    };
+
+    describe.each(fields)('for the %s', (_, enter, factor) => {
+      test.each<[string, number]>([
+        ['99.90', 99.9],
+        ['99,90', 99.9],
+        ["1'000", 1000],
+        ['1e2', 100],
+        ['0.5', 0.5],
+        ['-5', 0],
+        ['12abc', 0]
+      ])('should read "%s" as %d', (typed, amount) => {
+        const { container } = renderApp();
+        fireEvent.click(screen.getAllByRole('button', { name: text.monthly })[0]);
+        const input = enter(typed);
+        const shown = `CHF ${Math.round(amount * factor)}`.replace(/(\d)(\d{3})$/, "$1'$2");
+        expect(container.querySelector('[data-results-section] h2')!.textContent!.replace('’', "'"))
+          .toBe(text.costComparison.replace('{cost}', shown));
+
+        // Keeps what the user typed, unless it does not count
+        expect(input).toHaveValue(typed);
+        fireEvent.blur(input);
+        expect(input).toHaveValue(amount > 0 ? typed : '');
+      });
+    });
+
+    test('should keep every step while an amount is typed', () => {
+      renderApp();
+      const input = screen.getByPlaceholderText(text.placeholderCost);
+      ['0', '0.', '0.0', '0.05', '0.055'].forEach(typed => {
+        fireEvent.change(input, { target: { value: typed } });
+        expect(input).toHaveValue(typed);
+      });
+    });
+
+    test('should show the doubled price', () => {
+      const { readOptions } = renderApp();
+      const input = screen.getByPlaceholderText(text.placeholderCost);
+      fireEvent.change(input, { target: { value: '13,60' } });
+      fireEvent.click(screen.getByTitle(text.doublePriceTooltip));
+      expect(input).toHaveValue('27.2');
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 2'827"]);
+    });
   });
 
   test('should show the break-even points', () => {

@@ -67,6 +67,16 @@ describe('Calculator results', () => {
     expect(readOptions()).toHaveLength(6);
   });
 
+  test('should let a free Halbtax pay off from CHF 0', () => {
+    const { readResults } = renderApp();
+    openAdditionalInfo();
+    expect(readResults()).toContain(`${text.breakEvenPoints}${text.halbtaxLabel}CHF 390`);
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.halbtaxSettingsTitle) }));
+    fireEvent.click(screen.getByLabelText(text.getFreeHalbtax));
+    expect(readResults()).toContain(`${text.breakEvenPoints}${text.halbtaxLabel}CHF 0`);
+    expect(readResults()).not.toContain('Infinity');
+  });
+
   test('should name the monthly GA and show its billed months', () => {
     const { readOptions } = renderApp();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });

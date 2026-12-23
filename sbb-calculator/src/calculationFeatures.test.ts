@@ -106,6 +106,12 @@ describe('Halbtax and passes', () => {
     expect(result.halbtaxPlusOptions[0].total).toBe(1200); // 800 + half a reload
   });
 
+  test('should let a free Halbtax pay off from the start', () => {
+    const direct = { inputMode: 'direct' as const, getFreeHalbtax: true };
+    expect(breakEvenFor({ ...direct, yearlySpendingDirect: 2500 }).halbtaxVsTickets).toEqual({ cost: 0, percentReached: 100 });
+    expect(breakEvenFor({ ...direct, yearlySpendingDirect: 0 }).halbtaxVsTickets).toEqual({ cost: 0, percentReached: 100 });
+  });
+
   test('should add dog and bike passes to every option', () => {
     const inputs = makeInputs({
       age: 'jugend',

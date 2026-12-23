@@ -558,11 +558,15 @@ export function calculateBreakEvenPoints(inputs: CalculationInputs, results: Cal
   const currentCosts = results.yearlySpendingFull;
   const halbtaxBest = findBreakEvenPoint('halbtax', inputs);
   const gaBest = findBreakEvenPoint('ga', inputs);
-  const toPoint = (cost: number): BreakEvenPoint => ({ cost, percentReached: (currentCosts / cost) * 100 });
+  const toPoint = (cost: number): BreakEvenPoint => ({
+    cost,
+    // A free Halbtax pays off from the start
+    percentReached: cost > 0 ? (currentCosts / cost) * 100 : 100
+  });
 
   return {
     currentCosts,
-    halbtaxVsTickets: toPoint(getHalbtaxPrice(inputs.age, inputs.isNewCustomer) * 2),
+    halbtaxVsTickets: toPoint(getHalbtaxCost(inputs) * 2),
     halbtaxBest: halbtaxBest === null ? null : toPoint(halbtaxBest),
     gaVsTickets: toPoint(results.gaTotal - getAdditionalPassCosts(inputs)),
     gaBest: gaBest === null ? null : toPoint(gaBest),

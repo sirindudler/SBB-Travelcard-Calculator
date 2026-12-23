@@ -265,9 +265,9 @@ describe('GA prices', () => {
     // CHF 15588 of tickets in six months, for which the GA costs CHF 2190
     const halfYear = { trips: 10, cost: 60, durationMonths: 6 };
     const gaWithBudget = (additionalBudget: number | '', overrides = {}) => {
-      const { gaTotal, gaMonthsUsed, gaTicketCosts } =
+      const { gaTotal, gaMonthsUsed, gaTicketCosts, gaHalbtaxPrice } =
         calculateFareOptions(makeInputs({ routes: [halfYear], additionalBudget, ...overrides }));
-      return { gaTotal, gaMonthsUsed, gaTicketCosts };
+      return { gaTotal, gaMonthsUsed, gaTicketCosts, gaHalbtaxPrice };
     };
     const annual = { gaTotal: 4095, gaMonthsUsed: undefined, gaTicketCosts: 0 };
 
@@ -278,31 +278,52 @@ describe('GA prices', () => {
     });
 
     test('should use the annual GA when it is cheaper than the monthly GA with tickets', () => {
-      // The monthly GA would cost 2190 + 4000
+      // The monthly GA would cost 2190 + 4000, or 2190 + 195 + 2000 with a Halbtax
       const result = calculateFareOptions(makeInputs({ routes: [halfYear], additionalBudget: 8000 }));
       expect(result).toMatchObject({ gaTotal: 4095, gaMonthsUsed: undefined, gaIsMonthlyPricing: false });
       expect(result.bestOption).toEqual({ type: 'ga', total: 4095 });
     });
 
     test('should switch to the annual GA when both cost the same', () => {
-      expect(gaWithBudget(3809)).toEqual({ gaTotal: 4094.5, gaMonthsUsed: 6, gaTicketCosts: 1904.5 });
-      expect(gaWithBudget(3810)).toEqual(annual);
-      expect(gaWithBudget(3811)).toEqual(annual);
+      // The monthly GA with a Halbtax costs 2190 + 195 + a quarter of the budget
+      expect(gaWithBudget(6839)).toEqual({ gaTotal: 4094.75, gaMonthsUsed: 6, gaTicketCosts: 1709.75, gaHalbtaxPrice: 195 });
+      expect(gaWithBudget(6840)).toEqual(annual);
+      expect(gaWithBudget(6841)).toEqual(annual);
+    });
+
+    test('should add a Halbtax when it makes the tickets cheaper', () => {
+      const result = calculateFareOptions(makeInputs({ routes: [halfYear], additionalBudget: 3000 }));
+      // 2190 + 195 + 750, instead of 2190 + 1500 or the annual GA for 4095
+      expect(result).toMatchObject({ gaTotal: 3135, gaMonthsUsed: 6, gaIsMonthlyPricing: true, gaTicketCosts: 750, gaHalbtaxPrice: 195 });
+      expect(result.bestOption).toEqual({ type: 'ga', total: 3135 });
+    });
+
+    test('should only add a Halbtax when it saves more than it costs', () => {
+      expect(gaWithBudget(780)).toEqual({ gaTotal: 2580, gaMonthsUsed: 6, gaTicketCosts: 390 }); // a tie
+      expect(gaWithBudget(784)).toEqual({ gaTotal: 2581, gaMonthsUsed: 6, gaTicketCosts: 196, gaHalbtaxPrice: 195 });
+    });
+
+    test('should charge the Halbtax price that applies to the user', () => {
+      const tickets = { gaMonthsUsed: 6, gaTicketCosts: 750 };
+      expect(gaWithBudget(3000, { isNewCustomer: false })).toEqual({ ...tickets, gaTotal: 3115, gaHalbtaxPrice: 175 });
+      expect(gaWithBudget(3000, { age: 'jugend' })).toEqual({ ...tickets, gaTotal: 2460, gaHalbtaxPrice: 120 });
+      expect(gaWithBudget(3000, { getFreeHalbtax: true })).toEqual({ ...tickets, gaTotal: 2940, gaHalbtaxPrice: 0 });
+      expect(gaWithBudget(3000, { hasHundePass: true })).toEqual({ ...tickets, gaTotal: 3505, gaHalbtaxPrice: 195 });
     });
 
     test('should pay the full price for a budget entered at Halbtax price', () => {
       const halbtax = { additionalBudgetIsHalbtax: true };
       expect(gaWithBudget(100, halbtax)).toEqual({ gaTotal: 2290, gaMonthsUsed: 6, gaTicketCosts: 100 });
-      expect(gaWithBudget(1904, halbtax)).toEqual({ gaTotal: 4094, gaMonthsUsed: 6, gaTicketCosts: 1904 });
-      expect(gaWithBudget(1905, halbtax)).toEqual(annual);
+      expect(gaWithBudget(3419, halbtax)).toEqual({ gaTotal: 4094.5, gaMonthsUsed: 6, gaTicketCosts: 1709.5, gaHalbtaxPrice: 195 });
+      expect(gaWithBudget(3420, halbtax)).toEqual(annual);
     });
 
     test('should need tickets for the months after the billed ones', () => {
       const gaFor1200 = (...durations: number[]) =>
         gaWithBudget(1200, { routes: durations.map((durationMonths, id) => ({ id, durationMonths })) });
 
-      expect(gaFor1200(2)).toEqual({ gaTotal: 2790, gaMonthsUsed: 6, gaTicketCosts: 600 }); // At least six months are billed
-      expect(gaFor1200(7)).toEqual({ gaTotal: 3055, gaMonthsUsed: 7, gaTicketCosts: 500 });
+      expect(gaFor1200(2)).toEqual({ gaTotal: 2685, gaMonthsUsed: 6, gaTicketCosts: 300, gaHalbtaxPrice: 195 }); // At least six months are billed
+      expect(gaFor1200(7)).toEqual({ gaTotal: 3000, gaMonthsUsed: 7, gaTicketCosts: 250, gaHalbtaxPrice: 195 });
       expect(gaFor1200(2, 9, 5)).toEqual({ gaTotal: 3585, gaMonthsUsed: 9, gaTicketCosts: 300 });
       expect(gaFor1200(11)).toEqual(annual); // 4015 + 100
       expect(gaFor1200(3, 12)).toEqual(annual);
@@ -325,12 +346,13 @@ describe('GA prices', () => {
     });
 
     test('should not need tickets for a budget that ends with the longest route', () => {
-      const sixMonths = { gaTotal: 2190, gaMonthsUsed: 6 };
+      const sixMonths = { gaTotal: 2190, gaMonthsUsed: 6, gaHalbtaxPrice: undefined };
       expect(gaWithBudget(8000, { additionalBudgetFrequency: 'monthly' })).toMatchObject(sixMonths);
       expect(gaWithBudget(8000, { additionalBudgetFrequency: 'weekly' })).toMatchObject(sixMonths);
       expect(gaWithBudget(0)).toMatchObject(sixMonths);
       expect(gaWithBudget('')).toMatchObject(sixMonths);
       expect(gaWithBudget(-100)).toMatchObject(sixMonths);
+      expect(gaWithBudget(0, { getFreeHalbtax: true })).toMatchObject(sixMonths);
     });
 
     test('should not use a monthly GA in the other input modes', () => {
@@ -569,10 +591,10 @@ describe('Break-even points', () => {
       additionalBudget: 1000
     });
 
-    // From here 195 + 2100 + 70% of the Halbtax tickets above CHF 3000 exceeds 2190 + 500
-    const gaBest = 7129;
-    expect(breakEvenFor(withTotal(9000))).toMatchObject({ gaVsTickets: { cost: 2690 }, gaBest: { cost: gaBest }, isGABest: true });
-    expect(breakEvenFor(withTotal(5000))).toMatchObject({ gaVsTickets: { cost: 2690 }, gaBest: { cost: gaBest }, isGABest: false });
+    // From here 195 + 2100 + 70% of the Halbtax tickets above CHF 3000 exceeds 2190 + 195 + 250
+    const gaBest = 6972;
+    expect(breakEvenFor(withTotal(9000))).toMatchObject({ gaVsTickets: { cost: 2635 }, gaBest: { cost: gaBest }, isGABest: true });
+    expect(breakEvenFor(withTotal(5000))).toMatchObject({ gaVsTickets: { cost: 2635 }, gaBest: { cost: gaBest }, isGABest: false });
     expect(calculateFareOptions(withTotal(gaBest)).bestOption.type).toBe('ga');
     expect(calculateFareOptions(withTotal(gaBest - 1)).bestOption.type).not.toBe('ga');
   });

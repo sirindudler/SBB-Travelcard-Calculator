@@ -121,13 +121,15 @@ export interface CalculationResults<R extends Route = Route> {
   noAboTotal: number;
   halbtaxTotal: number;
   halbtaxPlusOptions: HalbtaxPlusDetails[];
-  /** Includes `gaTicketCosts` */
+  /** Includes `gaTicketCosts` and `gaHalbtaxPrice` */
   gaTotal: number;
   /** Billed months, set only when the monthly GA is cheaper than the annual one. */
   gaMonthsUsed?: number;
   gaIsMonthlyPricing: boolean;
-  /** Full-price tickets for the part of a yearly budget outside the billed months. 0 with the annual GA. */
+  /** Tickets for the part of a yearly budget outside the billed months. 0 with the annual GA. */
   gaTicketCosts: number;
+  /** Set only when a Halbtax makes these tickets cheaper, so that they cost half. 0 when the Halbtax is free. */
+  gaHalbtaxPrice?: number;
   streckenabos: StreckenaboEstimate<R>[];
   options: SubscriptionOption[];
   bestOption: SubscriptionOption;
@@ -337,25 +339,38 @@ export function calculateHalbtaxPlusOptions(
   });
 }
 
+interface GACosts {
+  total: number;
+  monthsUsed?: number;
+  ticketCosts: number;
+  halbtaxPrice?: number;
+}
+
 /**
  * Compare the annual GA with the monthly GA. Monthly billing only applies to
  * routes, because the other input modes have no duration. A yearly budget is
- * travel spread evenly over the year, so the monthly GA also needs full-price
- * tickets for the months it does not cover. On a tie the annual GA wins.
+ * travel spread evenly over the year, so the monthly GA also needs tickets for
+ * the months it does not cover, at full price or at half price with a Halbtax.
  */
-function calculateGA(inputs: CalculationInputs): { price: number; monthsUsed?: number; ticketCosts: number } {
-  const annualPrice = getGAPrice(inputs.age, inputs.isFirstClass);
-  if (inputs.inputMode === 'simple') {
-    const billedMonths = Math.max(longestDuration(inputs.routes), MIN_GA_MONTHS);
-    const ticketCosts = inputs.additionalBudgetFrequency === 'yearly'
-      ? fullPriceOfBudget(inputs) * (12 - billedMonths) / 12
-      : 0;
-    const monthlyTotal = getMonthlyGAPrice(inputs.age, inputs.isFirstClass) * billedMonths + ticketCosts;
-    if (monthlyTotal < annualPrice) {
-      return { price: monthlyTotal, monthsUsed: billedMonths, ticketCosts };
-    }
+function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
+  const annual: GACosts = { total: getGAPrice(inputs.age, inputs.isFirstClass), ticketCosts: 0 };
+  if (inputs.inputMode !== 'simple') {
+    return annual;
   }
-  return { price: annualPrice, ticketCosts: 0 };
+
+  const monthsUsed = Math.max(longestDuration(inputs.routes), MIN_GA_MONTHS);
+  const monthlyPrice = getMonthlyGAPrice(inputs.age, inputs.isFirstClass) * monthsUsed;
+  const ticketCosts = inputs.additionalBudgetFrequency === 'yearly'
+    ? fullPriceOfBudget(inputs) * (12 - monthsUsed) / 12
+    : 0;
+  const halbtaxTicketCosts = calculateHalbtaxTicketCosts(ticketCosts);
+
+  // On a tie the first variant wins, so simpler variants come first
+  return cheapest<GACosts>([
+    annual,
+    { total: monthlyPrice + ticketCosts, monthsUsed, ticketCosts },
+    { total: monthlyPrice + halbtaxPrice + halbtaxTicketCosts, monthsUsed, ticketCosts: halbtaxTicketCosts, halbtaxPrice }
+  ]);
 }
 
 /**
@@ -471,8 +486,8 @@ export function calculateFareOptions<R extends Route>(
     additionalPassCosts
   );
   const gaNight = calculateGANight(inputs, travelCosts.outsideGANight, halbtaxPrice, additionalPassCosts);
-  const ga = calculateGA(inputs);
-  const gaTotal = ga.price + additionalPassCosts;
+  const ga = calculateGA(inputs, halbtaxPrice);
+  const gaTotal = ga.total + additionalPassCosts;
 
   // On a tie the first option wins, so simpler options come first
   const options: SubscriptionOption[] = [
@@ -498,6 +513,7 @@ export function calculateFareOptions<R extends Route>(
     gaMonthsUsed: ga.monthsUsed,
     gaIsMonthlyPricing: ga.monthsUsed !== undefined,
     gaTicketCosts: ga.ticketCosts,
+    gaHalbtaxPrice: ga.halbtaxPrice,
     streckenabos: inputs.inputMode === 'simple' ? inputs.routes.map(estimateStreckenabo) : [],
     options,
     bestOption: cheapest(options)

@@ -118,6 +118,37 @@ describe('Calculator results', () => {
     expect(translations[language].gaRestOfYearTickets).toContain('{cost}');
   });
 
+  test('should show the Halbtax that makes the tickets next to a monthly GA cheaper', () => {
+    const { container, readResults, readOptions } = renderApp();
+    openAdditionalInfo();
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '6' } });
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderTrips), { target: { value: '10' } });
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '3000' } });
+
+    const name = 'GA Travelcard (6 months) + Half Fare Travelcard + tickets for the rest of the year (CHF 750)';
+    expect(readOptions()).toContainEqual([name, "CHF 3'135"]);
+    expect(readResults()).toContain(`${text.bestOption}${name}CHF 3'135`);
+    expect(readResults()).toContain(`${name}:CHF 3'135${text.yourCostsLabel}`);
+
+    const card = Array.from(container.querySelectorAll('button[aria-expanded]')).find(button => button.querySelector('h3')?.textContent?.includes(name))!;
+    fireEvent.click(card);
+    const tickets = text.gaRestOfYearHalbtaxTickets.replace('{cost}', 'CHF 750');
+    expect(readResults()).toContain(`CHF 365 × 6 months${text.halbtaxLabel} CHF 195${tickets}`);
+
+    // A free Halbtax is still part of the option
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.halbtaxSettingsTitle) }));
+    fireEvent.click(screen.getByLabelText(text.getFreeHalbtax));
+    expect(readOptions()).toContainEqual([name, "CHF 2'940"]);
+    expect(readResults()).toContain(`${text.halbtaxLabel} CHF 0${tickets}`);
+  });
+
+  test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should have the texts for a GA with a Halbtax in "%s"', language => {
+    expect(translations[language].gaMonthsPlusHalbtaxTickets).toMatch(/\{months\}.*\{cost\}/);
+    expect(translations[language].gaRestOfYearHalbtaxTickets).toContain('{cost}');
+  });
+
   test('should not accept negative numbers', () => {
     const { readOptions } = renderApp();
     const enter = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });

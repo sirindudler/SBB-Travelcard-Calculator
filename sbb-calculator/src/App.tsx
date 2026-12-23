@@ -335,7 +335,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
         }
         case 'ga':
           if (fareResults.gaMonthsUsed && fareResults.gaTicketCosts > 0) {
-            return t('gaMonthsPlusTickets', { months: fareResults.gaMonthsUsed, cost: formatCurrency(fareResults.gaTicketCosts) });
+            const key = fareResults.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTickets' : 'gaMonthsPlusHalbtaxTickets';
+            return t(key, { months: fareResults.gaMonthsUsed, cost: formatCurrency(fareResults.gaTicketCosts) });
           }
           return fareResults.gaMonthsUsed ? `${t('ga')} (${fareResults.gaMonthsUsed} months)` : t('ga');
       }
@@ -1600,7 +1601,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               {results.gaIsMonthlyPricing && results.gaMonthsUsed ? (
                                 <>
                                   <div>GA ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getMonthlyGAPrice(age, isFirstClass))} × {results.gaMonthsUsed} months</div>
-                                  {results.gaTicketCosts > 0 && <div>{t('gaRestOfYearTickets', { cost: formatCurrency(results.gaTicketCosts) })}</div>}
+                                  {results.gaHalbtaxPrice !== undefined && <div>{t('halbtaxLabel')} {formatCurrency(results.gaHalbtaxPrice)}</div>}
+                                  {results.gaTicketCosts > 0 && (
+                                    <div>
+                                      {t(results.gaHalbtaxPrice === undefined ? 'gaRestOfYearTickets' : 'gaRestOfYearHalbtaxTickets', { cost: formatCurrency(results.gaTicketCosts) })}
+                                    </div>
+                                  )}
                                   <div className="text-green-600 font-medium">✓ Monthly pricing (valid for {results.gaMonthsUsed} months)</div>
                                   <div className="text-gray-600 text-xs">Annual price would be: {formatCurrency(getGAPrice(age, isFirstClass))}</div>
                                 </>

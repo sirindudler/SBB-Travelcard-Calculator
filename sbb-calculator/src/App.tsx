@@ -142,6 +142,9 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     return `CHF ${Math.round(amount).toLocaleString('de-CH')}`;
   }, []);
 
+  /** Marks amounts that depend on the estimated price of a Streckenabo */
+  const formatEstimate = (amount: number, isEstimate: boolean): string => `${isEstimate ? '≈ ' : ''}${formatCurrency(amount)}`;
+
   const getRouteName = (route: Route): string => route.name ?? `${t('route')} ${route.id}`;
   const getRouteLabel = (route: Route, index: number): string =>
     route.from && route.to
@@ -1792,6 +1795,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 
                 const cardId = `streckenabo-${index}`;
                 const isExpanded = expandedCards.has(cardId);
+                const formatPassPrice = (amount: number): string => formatEstimate(amount, !streckenabo.isTariffPrice);
                 
                 return (
                   <div 
@@ -1809,13 +1813,13 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               🚂 <span className="truncate">{t('streckenabo')} - {getRouteLabel(streckenabo.route, routeIndex)}{streckenabo.route.durationMonths !== 12 ? ` (${formatMonths(streckenabo.route.durationMonths)})` : ''}</span>
                             </span>
                             <div className={`text-xs px-2 py-1 rounded-full ${statusInfo.badgeColor} whitespace-nowrap`}>
-                              {t('estimate')}
+                              {t(streckenabo.isTariffPrice ? 'tariffPrice' : 'estimate')}
                             </div>
                           </h3>
                         </div>
                         <div className="flex items-center gap-2 sm:gap-3 self-end sm:self-auto">
                           <div className="text-base sm:text-lg font-bold text-purple-700">
-                            {formatCurrency(streckenabo.price)}
+                            {formatPassPrice(streckenabo.price)}
                           </div>
                           {isExpanded ? (
                             <ChevronUp className="w-4 h-4 sm:w-5 sm:h-5 text-purple-500" />
@@ -1848,13 +1852,13 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             </div>
                           )}
                           
-                          <div className="text-green-600 font-medium">✓ {t(streckenabo.route.durationMonths === 1 ? 'streckenaboForMonthsOne' : 'streckenaboForMonths', { months: streckenabo.route.durationMonths, cost: formatCurrency(streckenabo.price) })}</div>
+                          <div className="text-green-600 font-medium">✓ {t(streckenabo.route.durationMonths === 1 ? 'streckenaboForMonthsOne' : 'streckenaboForMonths', { months: streckenabo.route.durationMonths, cost: formatPassPrice(streckenabo.price) })}</div>
                           {streckenabo.isAnnualPass && streckenabo.route.durationMonths < 12 ? (
                             <div className="text-blue-600 font-medium">{t('annualSubscription')}</div>
                           ) : (
                             <>
-                              <div>{t(streckenabo.isAnnualPass ? 'annualPassPerMonth' : 'monthlyPass', { cost: formatCurrency(streckenabo.monthlyCost) })}</div>
-                              <div className="text-gray-600 text-xs">{t(streckenabo.isAnnualPass ? 'annualPrice' : 'annualPriceWouldBe', { cost: formatCurrency(streckenabo.annualPrice) })}</div>
+                              <div>{t(streckenabo.isAnnualPass ? 'annualPassPerMonth' : 'monthlyPass', { cost: formatPassPrice(streckenabo.monthlyCost) })}</div>
+                              <div className="text-gray-600 text-xs">{t(streckenabo.isAnnualPass ? 'annualPrice' : 'annualPriceWouldBe', { cost: formatPassPrice(streckenabo.annualPrice) })}</div>
                             </>
                           )}
                           {!streckenabo.isWorthwhile && (
@@ -1867,7 +1871,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           )}
                           <div className="pt-1 sm:pt-2 border-t border-gray-200/50">
                             <div className="font-medium text-purple-700 mb-1 text-xs sm:text-sm">{t('streckenabosInfo')}</div>
-                            <div className="text-gray-600 text-xs sm:text-sm">{t('streckenabosExplanation')}</div>
+                            {streckenabo.shorterDistancePrice !== undefined && (
+                              <div className="text-gray-600 text-xs sm:text-sm mb-1">
+                                {t('streckenaboTwoPrices', { lower: formatCurrency(streckenabo.shorterDistancePrice), higher: formatCurrency(streckenabo.price) })}
+                              </div>
+                            )}
+                            <div className="text-gray-600 text-xs sm:text-sm">{t(streckenabo.isTariffPrice ? 'streckenaboTariffExplanation' : 'streckenaboEstimateExplanation')}</div>
                             <div className="text-gray-500 italic text-xs mt-1">{t('streckenabosRange', { min: streckenabo.validRange.min.toFixed(2), max: streckenabo.validRange.max.toFixed(2) })}</div>
                           </div>
                         </div>

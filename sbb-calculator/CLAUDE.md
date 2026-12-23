@@ -45,7 +45,7 @@ The application follows a centralized pricing model:
 - **Route-based calculation**: Users can input multiple travel routes with frequency and costs
 - **Direct cost input**: Alternative input method for users who know their annual travel costs
 - **Multi-language support**: Full localization for Switzerland's official languages
-- **Subscription comparison**: Compares No Subscription, Halbtax, Halbtax Plus variants, and GA options
+- **Subscription comparison**: Compares No Subscription, Halbtax, Halbtax Plus variants, GA Night and GA options, and Streckenabos for some routes together with the cheapest of these (but the GA) for all other travel
 - **Dynamic pricing**: Supports different age groups, travel classes, and customer types (new vs. loyalty pricing)
 
 ## Development Commands

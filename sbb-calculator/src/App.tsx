@@ -334,6 +334,9 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
           return details.complementary === 'halbtax' ? `${t('ganight')} + ${t('halbtaxOnly')}` : t('ganight');
         }
         case 'ga':
+          if (fareResults.gaMonthsUsed && fareResults.gaTicketCosts > 0) {
+            return t('gaMonthsPlusTickets', { months: fareResults.gaMonthsUsed, cost: formatCurrency(fareResults.gaTicketCosts) });
+          }
           return fareResults.gaMonthsUsed ? `${t('ga')} (${fareResults.gaMonthsUsed} months)` : t('ga');
       }
     };
@@ -344,7 +347,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       options: fareResults.options.map(withName),
       bestOption: withName(fareResults.bestOption)
     });
-  }, [fareInputs, t]);
+  }, [fareInputs, t, formatCurrency]);
 
   useEffect(() => {
     calculate();
@@ -1597,6 +1600,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               {results.gaIsMonthlyPricing && results.gaMonthsUsed ? (
                                 <>
                                   <div>GA ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getMonthlyGAPrice(age, isFirstClass))} × {results.gaMonthsUsed} months</div>
+                                  {results.gaTicketCosts > 0 && <div>{t('gaRestOfYearTickets', { cost: formatCurrency(results.gaTicketCosts) })}</div>}
                                   <div className="text-green-600 font-medium">✓ Monthly pricing (valid for {results.gaMonthsUsed} months)</div>
                                   <div className="text-gray-600 text-xs">Annual price would be: {formatCurrency(getGAPrice(age, isFirstClass))}</div>
                                 </>
@@ -1837,8 +1841,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     {/* GA Break-even */}
                     <div className="space-y-2">
                       <div className="flex justify-between items-center">
-                        <span className="text-gray-600 font-medium text-xs sm:text-sm">{t('gaLabel')}</span>
-                        <span className="font-semibold text-gray-800 text-xs sm:text-sm">{formatCurrency(breakEven.gaVsTickets.cost)}</span>
+                        <span className="text-gray-600 font-medium text-xs sm:text-sm pr-2">
+                          {results.gaTicketCosts > 0 ? `${results.options.find(option => option.type === 'ga')?.name}:` : t('gaLabel')}
+                        </span>
+                        <span className="font-semibold text-gray-800 text-xs sm:text-sm whitespace-nowrap">{formatCurrency(breakEven.gaVsTickets.cost)}</span>
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-1.5 sm:h-2">
                         <div 
@@ -1968,7 +1974,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         <span className="font-medium text-gray-800 text-xs sm:text-sm">{formatCurrency(results.noAboTotal)}</span>
                       </div>
                       <div className="flex justify-between items-center mb-3">
-                        <span className="text-xs sm:text-sm text-gray-600 truncate pr-2">{t('bestOptionLabel', { option: results.bestOption.name })}</span>
+                        <span className="text-xs sm:text-sm text-gray-600 pr-2">{t('bestOptionLabel', { option: results.bestOption.name })}</span>
                         <span className="font-medium text-emerald-700 text-xs sm:text-sm whitespace-nowrap">{formatCurrency(results.bestOption.total)}</span>
                       </div>
                       

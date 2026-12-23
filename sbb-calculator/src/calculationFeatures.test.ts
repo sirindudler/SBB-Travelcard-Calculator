@@ -261,18 +261,83 @@ describe('GA prices', () => {
     expect(gaFor(12, { age, isFirstClass: true }).gaTotal).toBe(yearFirst);
   });
 
-  test('should cover the whole year when there is a yearly budget', () => {
-    const inputs = makeInputs({ routes: [{ trips: 2, durationMonths: 6 }], additionalBudget: 8000 });
-    const annual = { gaTotal: 4095, gaMonthsUsed: undefined, gaIsMonthlyPricing: false };
-    const sixMonths = { gaTotal: 2190, gaMonthsUsed: 6, gaIsMonthlyPricing: true };
-    expect(calculateFareOptions(inputs)).toMatchObject(annual);
-    expect(calculateFareOptions({ ...inputs, additionalBudget: 15000 }).bestOption).toEqual({ type: 'ga', total: 4095 });
+  describe('with a yearly budget', () => {
+    // CHF 15588 of tickets in six months, for which the GA costs CHF 2190
+    const halfYear = { trips: 10, cost: 60, durationMonths: 6 };
+    const gaWithBudget = (additionalBudget: number | '', overrides = {}) => {
+      const { gaTotal, gaMonthsUsed, gaTicketCosts } =
+        calculateFareOptions(makeInputs({ routes: [halfYear], additionalBudget, ...overrides }));
+      return { gaTotal, gaMonthsUsed, gaTicketCosts };
+    };
+    const annual = { gaTotal: 4095, gaMonthsUsed: undefined, gaTicketCosts: 0 };
 
-    // Other budgets only last as long as the longest route
-    expect(calculateFareOptions({ ...inputs, additionalBudgetFrequency: 'monthly' })).toMatchObject(sixMonths);
-    expect(calculateFareOptions({ ...inputs, additionalBudgetFrequency: 'weekly' })).toMatchObject(sixMonths);
-    expect(calculateFareOptions({ ...inputs, additionalBudget: 0 })).toMatchObject(sixMonths);
-    expect(calculateFareOptions({ ...inputs, additionalBudget: '' })).toMatchObject(sixMonths);
+    test('should add tickets for the rest of the year to the monthly GA', () => {
+      const result = calculateFareOptions(makeInputs({ routes: [halfYear], additionalBudget: 100 }));
+      expect(result).toMatchObject({ gaTotal: 2240, gaMonthsUsed: 6, gaIsMonthlyPricing: true, gaTicketCosts: 50 });
+      expect(result.bestOption).toEqual({ type: 'ga', total: 2240 });
+    });
+
+    test('should use the annual GA when it is cheaper than the monthly GA with tickets', () => {
+      // The monthly GA would cost 2190 + 4000
+      const result = calculateFareOptions(makeInputs({ routes: [halfYear], additionalBudget: 8000 }));
+      expect(result).toMatchObject({ gaTotal: 4095, gaMonthsUsed: undefined, gaIsMonthlyPricing: false });
+      expect(result.bestOption).toEqual({ type: 'ga', total: 4095 });
+    });
+
+    test('should switch to the annual GA when both cost the same', () => {
+      expect(gaWithBudget(3809)).toEqual({ gaTotal: 4094.5, gaMonthsUsed: 6, gaTicketCosts: 1904.5 });
+      expect(gaWithBudget(3810)).toEqual(annual);
+      expect(gaWithBudget(3811)).toEqual(annual);
+    });
+
+    test('should pay the full price for a budget entered at Halbtax price', () => {
+      const halbtax = { additionalBudgetIsHalbtax: true };
+      expect(gaWithBudget(100, halbtax)).toEqual({ gaTotal: 2290, gaMonthsUsed: 6, gaTicketCosts: 100 });
+      expect(gaWithBudget(1904, halbtax)).toEqual({ gaTotal: 4094, gaMonthsUsed: 6, gaTicketCosts: 1904 });
+      expect(gaWithBudget(1905, halbtax)).toEqual(annual);
+    });
+
+    test('should need tickets for the months after the billed ones', () => {
+      const gaFor1200 = (...durations: number[]) =>
+        gaWithBudget(1200, { routes: durations.map((durationMonths, id) => ({ id, durationMonths })) });
+
+      expect(gaFor1200(2)).toEqual({ gaTotal: 2790, gaMonthsUsed: 6, gaTicketCosts: 600 }); // At least six months are billed
+      expect(gaFor1200(7)).toEqual({ gaTotal: 3055, gaMonthsUsed: 7, gaTicketCosts: 500 });
+      expect(gaFor1200(2, 9, 5)).toEqual({ gaTotal: 3585, gaMonthsUsed: 9, gaTicketCosts: 300 });
+      expect(gaFor1200(11)).toEqual(annual); // 4015 + 100
+      expect(gaFor1200(3, 12)).toEqual(annual);
+    });
+
+    test.each<[AgeGroup, number, number]>([
+      ['kind', 1070, 1670],
+      ['jugend', 1640, 2540],
+      ['fuenfundzwanzig', 1940, 3020],
+      ['erwachsene', 2240, 3560],
+      ['senior', 1820, 2840],
+      ['behinderung', 1520, 2330]
+    ])('should add the same tickets for %s in both classes', (age, second, first) => {
+      expect(gaWithBudget(100, { age })).toEqual({ gaTotal: second, gaMonthsUsed: 6, gaTicketCosts: 50 });
+      expect(gaWithBudget(100, { age, isFirstClass: true })).toEqual({ gaTotal: first, gaMonthsUsed: 6, gaTicketCosts: 50 });
+    });
+
+    test('should keep dog and bike passes apart from the tickets', () => {
+      expect(gaWithBudget(100, { hasHundePass: true, hasVeloPass: true })).toMatchObject({ gaTotal: 2890, gaTicketCosts: 50 });
+    });
+
+    test('should not need tickets for a budget that ends with the longest route', () => {
+      const sixMonths = { gaTotal: 2190, gaMonthsUsed: 6 };
+      expect(gaWithBudget(8000, { additionalBudgetFrequency: 'monthly' })).toMatchObject(sixMonths);
+      expect(gaWithBudget(8000, { additionalBudgetFrequency: 'weekly' })).toMatchObject(sixMonths);
+      expect(gaWithBudget(0)).toMatchObject(sixMonths);
+      expect(gaWithBudget('')).toMatchObject(sixMonths);
+      expect(gaWithBudget(-100)).toMatchObject(sixMonths);
+    });
+
+    test('should not use a monthly GA in the other input modes', () => {
+      const twelveMonths = { gaTotal: 4095, gaMonthsUsed: undefined };
+      expect(gaWithBudget(100, { inputMode: 'direct', yearlySpendingDirect: 5000 })).toMatchObject(twelveMonths);
+      expect(gaWithBudget(100, { inputMode: 'pdf', pdfTotal: 5000 })).toMatchObject(twelveMonths);
+    });
   });
 
   test('should use the annual GA when no duration is known', () => {
@@ -495,6 +560,21 @@ describe('Break-even points', () => {
     // The point is the same for less of the same travel
     const lessTravel = breakEvenFor({ routes: [{ trips: 4, cost: 45, durationMonths: 6 }] });
     expect(lessTravel).toMatchObject({ gaBest: { cost: 5321 }, isGABest: false });
+  });
+
+  test('should count the tickets that a monthly GA needs for a yearly budget', () => {
+    // The routes make up what the yearly budget of CHF 1000 leaves
+    const withTotal = (total: number) => makeInputs({
+      routes: [{ trips: 1, cost: (total - 1000) / 6, frequencyType: 'monthly', durationMonths: 6 }],
+      additionalBudget: 1000
+    });
+
+    // From here 195 + 2100 + 70% of the Halbtax tickets above CHF 3000 exceeds 2190 + 500
+    const gaBest = 7129;
+    expect(breakEvenFor(withTotal(9000))).toMatchObject({ gaVsTickets: { cost: 2690 }, gaBest: { cost: gaBest }, isGABest: true });
+    expect(breakEvenFor(withTotal(5000))).toMatchObject({ gaVsTickets: { cost: 2690 }, gaBest: { cost: gaBest }, isGABest: false });
+    expect(calculateFareOptions(withTotal(gaBest)).bestOption.type).toBe('ga');
+    expect(calculateFareOptions(withTotal(gaBest - 1)).bestOption.type).not.toBe('ga');
   });
 
   test('should keep the share of travel that a GA Night covers', () => {

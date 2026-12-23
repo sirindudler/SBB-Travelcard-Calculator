@@ -121,10 +121,13 @@ export interface CalculationResults<R extends Route = Route> {
   noAboTotal: number;
   halbtaxTotal: number;
   halbtaxPlusOptions: HalbtaxPlusDetails[];
+  /** Includes `gaTicketCosts` */
   gaTotal: number;
   /** Billed months, set only when the monthly GA is cheaper than the annual one. */
   gaMonthsUsed?: number;
   gaIsMonthlyPricing: boolean;
+  /** Full-price tickets for the part of a yearly budget outside the billed months. 0 with the annual GA. */
+  gaTicketCosts: number;
   streckenabos: StreckenaboEstimate<R>[];
   options: SubscriptionOption[];
   bestOption: SubscriptionOption;
@@ -336,20 +339,23 @@ export function calculateHalbtaxPlusOptions(
 
 /**
  * Compare the annual GA with the monthly GA. Monthly billing only applies to
- * routes, because the other input modes have no duration. A yearly budget means
- * travel all year, so the GA then has to cover twelve months.
+ * routes, because the other input modes have no duration. A yearly budget is
+ * travel spread evenly over the year, so the monthly GA also needs full-price
+ * tickets for the months it does not cover. On a tie the annual GA wins.
  */
-function calculateGA(inputs: CalculationInputs): { price: number; monthsUsed?: number } {
+function calculateGA(inputs: CalculationInputs): { price: number; monthsUsed?: number; ticketCosts: number } {
   const annualPrice = getGAPrice(inputs.age, inputs.isFirstClass);
-  const hasYearlyBudget = inputs.additionalBudgetFrequency === 'yearly' && calculateAdditionalBudgetCost(inputs) > 0;
-  if (inputs.inputMode === 'simple' && !hasYearlyBudget) {
+  if (inputs.inputMode === 'simple') {
     const billedMonths = Math.max(longestDuration(inputs.routes), MIN_GA_MONTHS);
-    const monthlyTotal = getMonthlyGAPrice(inputs.age, inputs.isFirstClass) * billedMonths;
+    const ticketCosts = inputs.additionalBudgetFrequency === 'yearly'
+      ? fullPriceOfBudget(inputs) * (12 - billedMonths) / 12
+      : 0;
+    const monthlyTotal = getMonthlyGAPrice(inputs.age, inputs.isFirstClass) * billedMonths + ticketCosts;
     if (monthlyTotal < annualPrice) {
-      return { price: monthlyTotal, monthsUsed: billedMonths };
+      return { price: monthlyTotal, monthsUsed: billedMonths, ticketCosts };
     }
   }
-  return { price: annualPrice };
+  return { price: annualPrice, ticketCosts: 0 };
 }
 
 /**
@@ -491,6 +497,7 @@ export function calculateFareOptions<R extends Route>(
     gaTotal,
     gaMonthsUsed: ga.monthsUsed,
     gaIsMonthlyPricing: ga.monthsUsed !== undefined,
+    gaTicketCosts: ga.ticketCosts,
     streckenabos: inputs.inputMode === 'simple' ? inputs.routes.map(estimateStreckenabo) : [],
     options,
     bestOption: cheapest(options)
@@ -507,7 +514,8 @@ export function calculateSavingsPercent({ noAboTotal, bestOption }: CalculationR
 /**
  * Find the lowest annual travel cost, in whole CHF, at which a subscription is
  * the best option. Runs the main calculation for more or less of the user's own
- * travel, with the same GA and the same share of GA Night travel. The range
+ * travel, with the same GA and the same share of GA Night travel. The GA keeps its
+ * tickets for the yearly budget, so only travel on the routes changes. The range
  * includes the user's costs, so a subscription that is best for them has a point.
  *
  * The binary search assumes that the subscription stays the best option above

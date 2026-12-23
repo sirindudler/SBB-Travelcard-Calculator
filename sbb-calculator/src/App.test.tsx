@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import App from './App';
-import { translations } from './translations';
+import { Language, translations } from './translations';
 
 // The PDF library needs browser features that jsdom does not have
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {} }));
@@ -91,6 +91,31 @@ describe('Calculator results', () => {
     const { readOptions } = renderApp();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });
     expect(readOptions()).toContainEqual([`${text.ga} (7 months)`, "CHF 2'555"]);
+  });
+
+  test('should show the tickets that a monthly GA needs for a yearly budget', () => {
+    const { container, readResults, readOptions } = renderApp();
+    openAdditionalInfo();
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '6' } });
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderTrips), { target: { value: '10' } });
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '100' } });
+
+    const name = 'GA Travelcard (6 months) + tickets for the rest of the year (CHF 50)';
+    expect(readOptions()).toContainEqual([name, "CHF 2'240"]);
+    expect(readResults()).toContain(`${text.bestOption}${name}CHF 2'240`);
+    expect(readResults()).toContain(`${name}:CHF 2'240${text.yourCostsLabel}`);
+    expect(readResults()).toContain(`${text.bestOptionLabel.replace('{option}', name)}CHF 2'240`);
+
+    const card = Array.from(container.querySelectorAll('button[aria-expanded]')).find(button => button.querySelector('h3')?.textContent?.includes(name))!;
+    fireEvent.click(card);
+    expect(readResults()).toContain(`CHF 365 × 6 months${text.gaRestOfYearTickets.replace('{cost}', 'CHF 50')}`);
+  });
+
+  test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should have the texts for GA tickets in "%s"', language => {
+    expect(translations[language].gaMonthsPlusTickets).toMatch(/\{months\}.*\{cost\}/);
+    expect(translations[language].gaRestOfYearTickets).toContain('{cost}');
   });
 
   test('should not accept negative numbers', () => {

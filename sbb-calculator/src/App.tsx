@@ -353,10 +353,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     };
     const withName = (option: SubscriptionOption): NamedOption => ({ ...option, name: getOptionName(option) });
 
+    const options = fareResults.options.map(withName);
     setResults({
       ...fareResults,
-      options: fareResults.options.map(withName),
-      bestOption: withName(fareResults.bestOption)
+      options,
+      // The same object as in the list, so that options with the same total are told apart
+      bestOption: options[fareResults.options.indexOf(fareResults.bestOption)]
     });
   }, [fareInputs, t, formatCurrency]);
 
@@ -1486,7 +1488,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
             {/* Alle Optionen anzeigen */}
             <div className="space-y-3 sm:space-y-4">
               {results.options.map((option, index) => {
-                const isBest = option.total === results.bestOption.total;
+                const isBest = option === results.bestOption;
                 const cardId = `option-${index}`;
                 const isExpanded = expandedCards.has(cardId);
                 

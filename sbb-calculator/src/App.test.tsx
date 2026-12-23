@@ -87,6 +87,21 @@ describe('Calculator results', () => {
     expect(readResults()).not.toContain('Infinity');
   });
 
+  test.each<[string, string, string, string]>([
+    ['the Halbtax and all Halbtax Plus packages cost the same', '1', '10', text.halbtaxOnly],
+    ['there are no costs', '', '20', text.noSubscription],
+    ['one option is the cheapest', '2', '20', text.halbtaxPlus.replace('{credit}', '1000')]
+  ])('should mark exactly one best option when %s', (_, trips, cost, best) => {
+    const { container, readResults } = renderApp();
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderTrips), { target: { value: trips } });
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value: cost } });
+
+    const titles = Array.from(container.querySelectorAll('button[aria-expanded] h3'));
+    expect(titles.filter(title => title.textContent!.includes(text.bestOption)).map(title => title.textContent)).toEqual([best + text.bestOption]);
+    expect(Array.from(container.querySelectorAll('.border-emerald-300')).map(card => card.querySelector('h3')!.textContent)).toEqual([best + text.bestOption]);
+    expect(readResults()).toContain(`${text.bestOption}${best}CHF`);
+  });
+
   test('should name the monthly GA and show its billed months', () => {
     const { readOptions } = renderApp();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });

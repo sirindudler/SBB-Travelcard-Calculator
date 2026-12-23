@@ -4,7 +4,7 @@ import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, G
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
 import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateSavingsPercent } from './calculationUtils';
-import { PurchaseLinks, getStoredLinks, creatorLinks } from './links';
+import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { AmountInput } from './components/AmountInput';
 import { Faq } from './components/Faq';
@@ -64,7 +64,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   const [hasVeloPass, setHasVeloPass] = useState<boolean>(false);
   const [isHalbtaxSettingsExpanded, setIsHalbtaxSettingsExpanded] = useState<boolean>(false);
   const [allowHalbtaxPlusReload, setAllowHalbtaxPlusReload] = useState<boolean>(true);
-  const [purchaseLinks, setPurchaseLinks] = useState<PurchaseLinks>(() => getStoredLinks());
+  const purchaseLinks = useMemo((): PurchaseLinks => getStoredLinks(language), [language]);
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set());
   const [resultsInView, setResultsInView] = useState<boolean>(false);
   const [lookupOpenIds, setLookupOpenIds] = useState<Set<number>>(new Set());
@@ -430,12 +430,6 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     document.querySelector('[data-results-section]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
-  // Initialize purchase links on mount
-  useEffect(() => {
-    const links = getStoredLinks();
-    setPurchaseLinks(links);
-  }, []);
-
   // Strecken-Management Funktionen
   const addRoute = useCallback(() => {
     const newId = Math.max(...routes.map(r => r.id)) + 1;
@@ -488,8 +482,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     const stopsParam = encodeURIComponent(JSON.stringify(stops));
     const dateParam = encodeURIComponent(`"${dateStr}"`);
     
-    return `https://www.sbb.ch/de?stops=${stopsParam}&date=${dateParam}&time=%2212:00%22&moment=%22DEPARTURE%22`;
-  }, []);
+    return `${getSbbTimetableLink(language)}?stops=${stopsParam}&date=${dateParam}&time=%2212:00%22&moment=%22DEPARTURE%22`;
+  }, [language]);
 
   const handleCheckSBBPrices = useCallback((from: string, to: string) => {
     if (from?.trim() && to?.trim()) {

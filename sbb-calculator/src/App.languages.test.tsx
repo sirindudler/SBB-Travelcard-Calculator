@@ -199,6 +199,81 @@ describe('Texts in the other languages', () => {
     expect(container).toHaveTextContent(two);
   });
 
+  describe('Links to SBB', () => {
+    const german = [
+      'https://www.sbb.ch/de/billette-angebote/abos/halbtax.html',
+      'https://www.sbb.ch/de/angebote/halbtax-plus',
+      'https://www.sbb.ch/de/billette-angebote/abos/ga/ga-preise.html',
+      'https://www.sbb.ch/de/billette-angebote/abos/strecken-verbund-abo/streckenabonnemente.html'
+    ];
+    /** Links on the cards of the Halbtax, Halbtax Plus, the GA and the Streckenabo */
+    const purchaseLinks: [Language, string[]][] = [
+      ['en', [
+        'https://www.sbb.ch/en/offers/half-fare-travelcard',
+        'https://www.sbb.ch/en/offers/half-fare-travelcard-plus',
+        'https://www.sbb.ch/en/offers/ga-travelcard',
+        'https://www.sbb.ch/en/offers/point-to-point-travelcard'
+      ]],
+      ['de', german],
+      ['fr', [
+        'https://www.sbb.ch/fr/offres/demi-tarif',
+        'https://www.sbb.ch/fr/offres/demi-tarif-plus',
+        'https://www.sbb.ch/fr/offres/ag',
+        'https://www.sbb.ch/fr/offres/abonnement-parcours'
+      ]],
+      ['it', [
+        'https://www.sbb.ch/it/offerte/meta-prezzo',
+        'https://www.sbb.ch/it/offerte/meta-prezzo-plus',
+        'https://www.sbb.ch/it/offerte/ag',
+        'https://www.sbb.ch/it/offerte/abbonamento-percorso'
+      ]],
+      // SBB has no site in Romansh
+      ['rm', german]
+    ];
+    const readLinks = (container: HTMLElement) =>
+      Array.from(new Set(Array.from(container.querySelectorAll<HTMLAnchorElement>('[data-results-section] a[href*="sbb.ch"]')).map(link => link.href)));
+
+    test.each(purchaseLinks)('should open the purchase pages in "%s"', (language, links) => {
+      const { container, openCards } = renderIn(language);
+      openCards();
+      expect(readLinks(container)).toEqual(links);
+    });
+
+    test('should follow the language while the cards are open', () => {
+      const { container, openCards } = renderIn('de');
+      openCards();
+      expect(readLinks(container)).toEqual(german);
+      fireEvent.change(screen.getByRole('combobox', { name: translations.de.selectLanguage }), { target: { value: 'fr' } });
+      expect(readLinks(container)).toEqual(purchaseLinks[2][1]);
+    });
+
+    test('should keep stored purchase links in every language', () => {
+      const stored = { ga: 'https://www.sbb.ch/stored' };
+      vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(stored), setItem: () => undefined });
+      const { container, openCards } = renderIn('fr');
+      openCards();
+      expect(readLinks(container)).toEqual(purchaseLinks[2][1].map((link, index) => index === 2 ? stored.ga : link));
+    });
+
+    test.each<[Language, string]>([
+      ['en', 'en'], ['de', 'de'], ['fr', 'fr'], ['it', 'it'], ['rm', 'de']
+    ])('should look up the price for "%s" on the page in "%s"', (language, page) => {
+      const open = vi.fn();
+      vi.stubGlobal('open', open);
+      const { enter, click } = renderIn(language);
+      click('lookupPrice');
+      enter('placeholderFrom', 'Bern');
+      enter('placeholderTo', 'Thun');
+      click('checkPrice');
+
+      const url = new URL(open.mock.calls[0][0]);
+      expect(url.origin + url.pathname).toBe(`https://www.sbb.ch/${page}`);
+      expect(JSON.parse(url.searchParams.get('stops')!).map((stop: { label: string }) => stop.label)).toEqual(['Bern', 'Thun']);
+      expect(url.searchParams.get('time')).toBe('"12:00"');
+      expect(url.searchParams.get('moment')).toBe('"DEPARTURE"');
+    });
+  });
+
   test('should name new routes in the current language and keep names from the user', () => {
     const { container } = renderIn('de');
     const setLanguage = (value: Language) => fireEvent.change(screen.getByRole('combobox', { name: /Sprache|langue/ }), { target: { value } });

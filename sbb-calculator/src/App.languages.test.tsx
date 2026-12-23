@@ -379,9 +379,9 @@ describe('Texts in the other languages', () => {
   test.each<Language>(['en', ...translated])('should explain where the estimate comes from in both classes in "%s"', language => {
     const { t, readResults, openCards } = renderIn(language);
     openCards();
-    expect(readResults()).toContain(t('streckenabosExplanation'));
+    expect(readResults()).toContain(t('streckenabosExplanation') + t('streckenabosRange', { min: '6.60', max: '152.00' }));
     fireEvent.change(screen.getByDisplayValue(t('secondClass')), { target: { value: 'first' } });
-    expect(readResults()).toContain(t('streckenabosExplanation'));
+    expect(readResults()).toContain(t('streckenabosExplanation') + t('streckenabosRange', { min: '11.20', max: '260.00' }));
     expect(readResults()).toMatch(/T601.*T650/);
     if (language !== 'en') {
       expect(readResults()).not.toMatch(ENGLISH);

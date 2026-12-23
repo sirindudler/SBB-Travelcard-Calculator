@@ -23,10 +23,6 @@ const WEEKS_PER_MONTH = 4.33;
 /** The monthly GA has a minimum contract of six months. */
 const MIN_GA_MONTHS = 6;
 
-/** Full price of a round trip for which the Streckenabo is estimated, in CHF. */
-const STRECKENABO_MIN_COST = 4;
-const STRECKENABO_MAX_COST = 50;
-
 export type InputMode = 'simple' | 'direct' | 'pdf';
 export type BudgetFrequency = 'weekly' | 'monthly' | 'yearly';
 
@@ -128,6 +124,8 @@ export interface StreckenaboEstimate<R extends Route = Route> {
   price: number;
   isAnnualPass: boolean;
   isWorthwhile: boolean;
+  /** Full price of a round trip over the shortest and the longest distance that the tariff has a pass for */
+  validRange: { min: number; max: number };
   isInValidRange: boolean;
 }
 
@@ -502,7 +500,10 @@ function estimateStreckenabo<R extends Route>(
   const monthlyPrice = annualPrice / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
   const price = isAnnualPass ? annualPrice : monthlyPrice * durationMonths;
   const ticketCosts = toTicketCosts(calculateRouteCost(route), route.isHalbtaxPrice, age);
-  const isInValidRange = fullCost >= STRECKENABO_MIN_COST && fullCost <= STRECKENABO_MAX_COST;
+  // A cheaper ticket is not from this tariff, but for example from a regional fare network, which has passes of its own
+  // (T650, sections 1.2 and 2.2.1). A more expensive one is for more than 250 km, where the tariff ends.
+  const validRange = { min: prices[0].roundTrip, max: prices[prices.length - 1].roundTrip };
+  const isInValidRange = fullCost >= validRange.min && fullCost <= validRange.max;
   return {
     route,
     annualPrice,
@@ -511,6 +512,7 @@ function estimateStreckenabo<R extends Route>(
     isAnnualPass,
     // Both for the duration of the route
     isWorthwhile: isInValidRange && price < ticketCosts,
+    validRange,
     isInValidRange
   };
 }

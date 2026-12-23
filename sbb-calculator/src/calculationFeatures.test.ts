@@ -773,9 +773,8 @@ describe('Streckenabo', () => {
     // Distance, round trip in 1st class (T601, section 11), annual pass in 1st class (T650, section 4.2.1), 13.12.2026
     const tariff: [string, number, number][] = [
       ['1-4 km', 11.2, 1062], ['9-10 km', 16.4, 1701], ['11-12 km', 20, 1908], ['13-14 km', 22.8, 2115],
-      ['15-16 km', 25.2, 2322], ['17-18 km', 28, 2511], ['19-20 km', 30.8, 2709], ['21-22 km', 33.6, 2826],
-      ['23-24 km', 36.4, 2943], ['25-26 km', 39.6, 3060], ['27-28 km', 42.4, 3186], ['29-30 km', 45.2, 3303],
-      ['31-33 km', 49.2, 3483]
+      ['19-20 km', 30.8, 2709], ['31-33 km', 49.2, 3483], ['34-36 km', 53.2, 3654], ['61-64 km', 85.2, 4635],
+      ['97-100 km', 124, 5688], ['146-150 km', 170, 7164], ['241-250 km', 260, 10089]
     ];
 
     test.each(tariff)('should charge the price of the tariff for %s', (_, cost, annualPrice) => {
@@ -793,16 +792,14 @@ describe('Streckenabo', () => {
     });
 
     test('should rise with the price of the ticket and never fall below the lowest price', () => {
-      expect(estimateFirstClass({ cost: 4 }).annualPrice).toBe(1062);
+      expect(estimateFirstClass({ cost: 11 }).annualPrice).toBe(1062);
       expect(estimateFirstClass({ cost: 35 }).annualPrice).toBeCloseTo(2884.5, 6); // Halfway between CHF 33.60 and 36.40
       let previous = 1062;
-      for (let cost = 12; cost <= 50; cost++) {
+      for (let cost = 12; cost <= 260; cost++) {
         const { annualPrice } = estimateFirstClass({ cost });
         expect(annualPrice).toBeGreaterThan(previous);
         previous = annualPrice;
       }
-      expect(estimateFirstClass({ cost: 50.5 }).isInValidRange).toBe(false);
-      expect(estimateFirstClass({ cost: 200 })).toMatchObject({ isInValidRange: false, isWorthwhile: false });
     });
 
     test('should compare the pass with the 1st class tickets', () => {
@@ -819,12 +816,31 @@ describe('Streckenabo', () => {
     expect(result.isWorthwhile).toBe(true);
   });
 
-  test('should only be valid from CHF 4 to CHF 50', () => {
-    expect(estimate({ cost: 3.9 }).isInValidRange).toBe(false);
-    expect(estimate({ cost: 4 }).isInValidRange).toBe(true);
-    expect(estimate({ cost: 50 }).isInValidRange).toBe(true);
-    expect(estimate({ trips: 10, cost: 50.1 })).toMatchObject({ isInValidRange: false, isWorthwhile: false });
-    expect(estimate({ cost: 26, isHalbtaxPrice: true }).isInValidRange).toBe(false);
+  // Lowest and highest price of a round trip for 1 to 250 km, T601 (edition 13.12.2026), section 11
+  test.each<[string, AgeGroup, boolean, number, number]>([
+    ['2nd class', 'erwachsene', false, 6.6, 152],
+    ['young people in 2nd class', 'jugend', false, 6.6, 152],
+    ['1st class', 'erwachsene', true, 11.2, 260]
+  ])('should be valid for all distances of the tariff: %s', (_, age, isFirstClass, min, max) => {
+    const at = (overrides: Parameters<typeof makeRoute>[0]) =>
+      calculateFareOptions(makeInputs({ age, isFirstClass, routes: [{ trips: 10, ...overrides }] })).streckenabos[0];
+    expect(at({ cost: min - 0.1 })).toMatchObject({ validRange: { min, max }, isInValidRange: false, isWorthwhile: false });
+    expect(at({ cost: min }).isInValidRange).toBe(true);
+    expect(at({ cost: max })).toMatchObject({ isInValidRange: true, isWorthwhile: true });
+    expect(at({ cost: max + 0.1 })).toMatchObject({ isInValidRange: false, isWorthwhile: false });
+    // The limits are full prices
+    expect(at({ cost: max / 2, isHalbtaxPrice: true }).isInValidRange).toBe(true);
+    expect(at({ cost: max / 2 + 1, isHalbtaxPrice: true }).isInValidRange).toBe(false);
+  });
+
+  test('should estimate the pass for long distances', () => {
+    const [adult, young, firstClass] = [{}, { age: 'jugend' as const }, { isFirstClass: true }].map(settings =>
+      calculateFareOptions(makeInputs({ ...settings, routes: [{ cost: 100 }] })).streckenabos[0].annualPrice
+    );
+    // 146-150 km in 2nd class and 73-76 km in 1st class
+    expect([adult, young, firstClass]).toEqual([4338, 3150, 4995]);
+    // Halfway between 151-160 km and 161-170 km
+    expect(estimate({ cost: 109 }).annualPrice).toBeCloseTo((4518 + 4689) / 2, 6);
   });
 
   test('should keep the whole route, and only exist for routes', () => {

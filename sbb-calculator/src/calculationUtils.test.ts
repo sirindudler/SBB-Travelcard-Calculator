@@ -189,7 +189,7 @@ describe('Calculation Utils Tests', () => {
       expect(result.noAboTotal).toBeCloseTo(4676.4, 6);
       expect(result.halbtaxTotal).toBeCloseTo(2533.2, 6); // 2338.2 + 195
       expect(result.gaTotal).toBe(4095);
-      expect(result.options).toHaveLength(6); // none, halbtax, 3 halbtax plus, ga
+      expect(result.options).toHaveLength(7); // none, halbtax, 3 halbtax plus, ga, streckenabo
       expect(result.bestOption.type).toBe('halbtaxplus');
     });
 

@@ -109,14 +109,16 @@ export type GANightDetails =
       remainingCosts: number;
     };
 
-export type SubscriptionOption =
+/** All options but the one with Streckenabos */
+export type BasicOption =
   | { type: 'none'; total: number }
   | { type: 'halbtax'; total: number }
   | { type: 'halbtaxplus'; total: number; credit: number; details: HalbtaxPlusDetails }
   | { type: 'ganight'; total: number; gaNightDetails: GANightDetails }
   | { type: 'ga'; total: number };
 
-export interface StreckenaboEstimate<R extends Route = Route> {
+/** A Streckenabo for a route, and what it costs */
+export interface StreckenaboPass<R extends Route = Route> {
   route: R;
   annualPrice: number;
   /**
@@ -131,16 +133,37 @@ export interface StreckenaboEstimate<R extends Route = Route> {
   /** The same for 5-6 km, when the ticket price is the one for 5-8 km. `price` is the one for 7-8 km then. */
   shorterDistancePrice?: number;
   isAnnualPass: boolean;
-  /** It costs less than every option in `alternatives` */
-  isWorthwhile: boolean;
-  /** The other ways to pay for this route on its own, over its duration. Without dog and bike passes, which all of them need. */
-  alternatives: ComparedOptions;
   /** Full price of a round trip over the shortest and the longest distance that the tariff has a pass for */
   validRange: { min: number; max: number };
   isInValidRange: boolean;
 }
 
-/** All options for some travel, and the best of them */
+export interface StreckenaboEstimate<R extends Route = Route> extends StreckenaboPass<R> {
+  /** The pass is part of the best option for all travel */
+  isWorthwhile: boolean;
+  /** The pass costs less than all `alternatives`. It can still not be worthwhile, for example next to a GA for other travel. */
+  isBestForRoute: boolean;
+  /** The other ways to pay for this route on its own, over its duration. Without dog and bike passes, which all of them need. */
+  alternatives: ComparedOptions;
+}
+
+/** Streckenabos for some routes, and the cheapest way to pay for all other travel */
+export interface StreckenaboOption<R extends Route = Route> {
+  type: 'streckenabo';
+  total: number;
+  /** In the order of the routes */
+  passes: StreckenaboPass<R>[];
+  /** Its total includes the dog and bike passes, like every total. Never a GA, because it covers the routes of the passes too. */
+  rest: Exclude<BasicOption, { type: 'ga' }>;
+  /** What the other travel costs: the total of `rest` without the dog and bike passes. 0 when there is no other travel. */
+  restCosts: number;
+  /** The price of a pass is not in the tariff, so the total is only a rough estimate */
+  isEstimate: boolean;
+}
+
+export type SubscriptionOption<R extends Route = Route> = BasicOption | StreckenaboOption<R>;
+
+/** All options but the Streckenabo for some travel, and the best of them */
 export interface ComparedOptions {
   /** Tickets without a subscription: at full price, for children at the reduced price */
   yearlySpendingFull: number;
@@ -159,11 +182,14 @@ export interface ComparedOptions {
   gaTicketCosts: number;
   /** Set only when a Halbtax makes these tickets cheaper. 0 when the Halbtax is free. */
   gaHalbtaxPrice?: number;
-  options: SubscriptionOption[];
-  bestOption: SubscriptionOption;
+  options: BasicOption[];
+  bestOption: BasicOption;
 }
 
-export interface CalculationResults<R extends Route = Route> extends ComparedOptions {
+export interface CalculationResults<R extends Route = Route> extends Omit<ComparedOptions, 'options' | 'bestOption'> {
+  /** The one with Streckenabos comes last. It is only there when the tariff has a pass for a route. */
+  options: SubscriptionOption<R>[];
+  bestOption: SubscriptionOption<R>;
   streckenabos: StreckenaboEstimate<R>[];
 }
 
@@ -289,14 +315,16 @@ interface TravelCosts {
   outsideGANight: TicketCosts | null;
 }
 
-function getTravelCosts(inputs: TicketInputs): TravelCosts {
-  const { age, inputMode, routes, additionalBudgetIsGANight } = inputs;
+/** The routes in `coveredRoutes` need no tickets. They still count for how long a weekly or monthly budget runs. */
+function getTravelCosts(inputs: TicketInputs, coveredRoutes: Route[] = []): TravelCosts {
+  const { age, inputMode, additionalBudgetIsGANight } = inputs;
   switch (inputMode) {
     case 'direct':
       return { total: ticketCostsOfSum(toAmount(inputs.yearlySpendingDirect), inputs.directIsHalbtaxPrice, age), outsideGANight: null };
     case 'pdf':
       return { total: ticketCostsOfSum(toAmount(inputs.pdfTotal), inputs.pdfIsHalbtaxPrice, age), outsideGANight: null };
     case 'simple': {
+      const routes = inputs.routes.filter(route => !coveredRoutes.includes(route));
       const costsOf = (someRoutes: Route[]) => someRoutes.map(route => ticketCostsOfRoute(route, age));
       const budgetCosts = ticketCostsOfBudget(inputs);
       const isGANightUsed = routes.some(route => route.isGANightEligible) || (budgetCosts.regular > 0 && additionalBudgetIsGANight);
@@ -507,8 +535,9 @@ function calculateGANight(
   return cheapest([withTickets, ...(isHalbtaxAvailable(age) ? [withHalbtax] : []), ...withHalbtaxPlus]);
 }
 
-/** Prices in the tariff are multiples of CHF 0.10. The rest is the error of the binary fractions. */
+/** Less than half a Rappen is no difference, but the error of the binary fractions */
 const isSamePrice = (a: number, b: number): boolean => Math.abs(a - b) < 0.005;
+const isCheaper = (a: number, b: number): boolean => a < b && !isSamePrice(a, b);
 
 /** An annual Streckenabo for a ticket price */
 type StreckenaboMatch = Pick<StreckenaboPrice, 'annualPass' | 'shorterDistancePass'> & { isTariffPrice: boolean };
@@ -550,8 +579,7 @@ export function calculateStreckenabo(roundTripPrice: number, prices: Streckenabo
 const compareOptionsForRoute = (route: Route, inputs: CalculationInputs): ComparedOptions =>
   compareOptions({ ...inputs, inputMode: 'simple', routes: [route], additionalBudget: 0, hasHundePass: false, hasVeloPass: false });
 
-function estimateStreckenabo<R extends Route>(route: R, inputs: CalculationInputs): StreckenaboEstimate<R> {
-  const { age, isUnder25, isFirstClass } = inputs;
+function getStreckenabo<R extends Route>(route: R, { age, isUnder25, isFirstClass }: SubscriptionSettings): StreckenaboPass<R> {
   const fullCost = getRoundTripPrices(route).full;
   // T650 (edition 13.12.2026, section 2.1.2) has the groups from 6 to 24.99 and from 25 years, and none for disabilities
   const prices = getStreckenaboPrices(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass);
@@ -562,7 +590,6 @@ function estimateStreckenabo<R extends Route>(route: R, inputs: CalculationInput
   const toMonthlyPrice = (annualPass: number): number => annualPass / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
   const toPrice = (annualPass: number): number => isAnnualPass ? annualPass : toMonthlyPrice(annualPass) * durationMonths;
   const price = toPrice(annualPrice);
-  const alternatives = compareOptionsForRoute(route, inputs);
   // A cheaper ticket is not from this tariff, but for example from a regional fare network, which has passes of its own
   // (T650, sections 1.2 and 2.2.1). A more expensive one is for more than 250 km, where the tariff ends.
   const validRange = { min: prices[0].roundTrip, max: prices[prices.length - 1].roundTrip };
@@ -575,9 +602,6 @@ function estimateStreckenabo<R extends Route>(route: R, inputs: CalculationInput
     price,
     shorterDistancePrice: shorterDistancePass === undefined ? undefined : toPrice(shorterDistancePass),
     isAnnualPass,
-    // Tickets are not the only alternative: for long distances even a GA can cost less (T650, section 4.2.2)
-    isWorthwhile: isInValidRange && price < alternatives.bestOption.total,
-    alternatives,
     validRange,
     isInValidRange
   };
@@ -597,8 +621,8 @@ const getAdditionalPassCosts = ({ hasHundePass, hasVeloPass }: CalculationInputs
   (hasHundePass ? dogPrices.annualPass : 0) + (hasVeloPass ? bikePrices.annualPass : 0);
 
 /**
- * Compare all options but the Streckenabo. Other `travelCosts` than those of the inputs
- * answer what would be best for more or less of the same travel.
+ * Compare all options but the Streckenabo. Other `travelCosts` than those of the inputs answer what would be best for
+ * more or less of the same travel, or for the travel that no Streckenabo covers.
  */
 function compareOptions(inputs: CalculationInputs, travelCosts: TravelCosts = getTravelCosts(inputs)): ComparedOptions {
   const { age, allowHalbtaxPlusReload } = inputs;
@@ -621,10 +645,10 @@ function compareOptions(inputs: CalculationInputs, travelCosts: TravelCosts = ge
   const gaTotal = ga.total + additionalPassCosts;
 
   // On a tie the first option wins, so simpler options come first
-  const options: SubscriptionOption[] = [
+  const options: BasicOption[] = [
     { type: 'none', total: noAboTotal },
     ...(halbtaxTotal !== null ? [{ type: 'halbtax' as const, total: halbtaxTotal }] : []),
-    ...halbtaxPlusOptions.map((details): SubscriptionOption => ({
+    ...halbtaxPlusOptions.map((details): BasicOption => ({
       type: 'halbtaxplus',
       total: details.total,
       credit: details.credit,
@@ -650,20 +674,107 @@ function compareOptions(inputs: CalculationInputs, travelCosts: TravelCosts = ge
   };
 }
 
+/** Some routes with a Streckenabo, and the travel that is left for tickets */
+interface StreckenaboCombination<R extends Route> {
+  passes: StreckenaboPass<R>[];
+  price: number;
+  otherTravel: TravelCosts;
+}
+
+/** Every further route doubles the number of combinations, so ten of them have 1023 */
+const MAX_COMBINED_ROUTES = 10;
+
+/**
+ * All combinations of Streckenabos for the routes that the tariff has a pass for, starting with single passes. With more
+ * than ten such routes, only those count where a pass saves the most compared to tickets without a subscription.
+ */
+function getStreckenaboCombinations<R extends Route>(inputs: CalculationInputs<R>, passes: StreckenaboPass<R>[]): StreckenaboCombination<R>[] {
+  const getSavings = ({ route, price }: StreckenaboPass<R>): number => calculateRouteTicketCosts(route, inputs.age) - price;
+  const available = passes.filter(pass => pass.isInValidRange);
+  const mostUseful = available.length > MAX_COMBINED_ROUTES
+    ? new Set([...available].sort((a, b) => getSavings(b) - getSavings(a)).slice(0, MAX_COMBINED_ROUTES))
+    : new Set(available);
+  return available
+    .filter(pass => mostUseful.has(pass))
+    .reduce<StreckenaboPass<R>[][]>((subsets, pass) => [...subsets, ...subsets.map(subset => [...subset, pass])], [[]])
+    .slice(1) // The empty one
+    .sort((a, b) => a.length - b.length)
+    .map(subset => ({
+      passes: subset,
+      price: subset.reduce((sum, pass) => sum + pass.price, 0),
+      otherTravel: getTravelCosts(inputs, subset.map(pass => pass.route))
+    }));
+}
+
+/**
+ * The cheapest combination with a total below `limit`. The credit of Halbtax Plus does not pay for a Streckenabo (T658,
+ * section 2.6.10), and the tariff has no lower price for it with a Halbtax (T650, section 2.1.2, both editions
+ * 13.12.2026), so the passes and the other travel do not change the price of each other.
+ */
+function findCheapestCombination<R extends Route>(
+  inputs: CalculationInputs<R>,
+  combinations: StreckenaboCombination<R>[],
+  limit: number = Infinity,
+  toOtherTravel: (travelCosts: TravelCosts) => TravelCosts = travelCosts => travelCosts
+): StreckenaboOption<R> | null {
+  let best: StreckenaboOption<R> | null = null;
+  for (const { passes, price, otherTravel } of combinations) {
+    // On a tie the first combination wins, and those with fewer passes come first
+    const lowestTotal: number = best?.total ?? limit;
+    if (!isCheaper(price, lowestTotal)) {
+      continue; // The other travel cannot make it cheaper
+    }
+    const rest = cheapest(
+      compareOptions(inputs, toOtherTravel(otherTravel)).options.filter((option): option is StreckenaboOption['rest'] => option.type !== 'ga')
+    );
+    const total = price + rest.total;
+    if (isCheaper(total, lowestTotal)) {
+      best = {
+        type: 'streckenabo',
+        total,
+        passes,
+        rest,
+        restCosts: rest.total - getAdditionalPassCosts(inputs),
+        isEstimate: passes.some(pass => !pass.isTariffPrice)
+      };
+    }
+  }
+  return best;
+}
+
+/** The Streckenabos that the routes could have. The other input modes have no routes. */
+const getStreckenabos = <R extends Route>(inputs: CalculationInputs<R>): StreckenaboPass<R>[] =>
+  inputs.inputMode === 'simple' ? inputs.routes.map(route => getStreckenabo(route, inputs)) : [];
+
 /**
  * Main calculation function
  */
 export function calculateFareOptions<R extends Route>(inputs: CalculationInputs<R>): CalculationResults<R> {
+  const compared = compareOptions(inputs);
+  const passes = getStreckenabos(inputs);
+  const withPasses = findCheapestCombination(inputs, getStreckenaboCombinations(inputs, passes));
+  // On a tie the simpler option wins, which is the one without a pass
+  const isPassBest = withPasses !== null && isCheaper(withPasses.total, compared.bestOption.total);
   return {
-    ...compareOptions(inputs),
-    streckenabos: inputs.inputMode === 'simple' ? inputs.routes.map(route => estimateStreckenabo(route, inputs)) : []
+    ...compared,
+    options: withPasses ? [...compared.options, withPasses] : compared.options,
+    bestOption: isPassBest ? withPasses : compared.bestOption,
+    streckenabos: passes.map(pass => {
+      const alternatives = compareOptionsForRoute(pass.route, inputs);
+      return {
+        ...pass,
+        isWorthwhile: isPassBest && withPasses.passes.includes(pass),
+        isBestForRoute: pass.isInValidRange && isCheaper(pass.price, alternatives.bestOption.total),
+        alternatives
+      };
+    })
   };
 }
 
 /**
  * Savings of the best option over no subscription, in percent. Without any costs there is nothing to save.
  */
-export function calculateSavingsPercent({ noAboTotal, bestOption }: ComparedOptions): number {
+export function calculateSavingsPercent({ noAboTotal, bestOption }: { noAboTotal: number; bestOption: { total: number } }): number {
   return noAboTotal > 0 ? (1 - bestOption.total / noAboTotal) * 100 : 0;
 }
 
@@ -671,7 +782,8 @@ export function calculateSavingsPercent({ noAboTotal, bestOption }: ComparedOpti
  * Find the lowest annual travel cost, in whole CHF, at which a subscription is
  * the best option. Runs the main calculation for more or less of the user's own
  * travel, with the same GA and the same shares of GA Night travel and of the reduced price. The GA keeps its
- * tickets for the yearly budget, so only travel on the routes changes. The range
+ * tickets for the yearly budget, so only travel on the routes changes. A Streckenabo keeps its price, because these
+ * are more or fewer trips on the same routes. The range
  * includes the user's costs, so a subscription that is best for them has a point.
  *
  * The binary search assumes that the subscription stays the best option above
@@ -684,15 +796,20 @@ export function findBreakEvenPoint(
   maxCost: number = Math.max(20000, Math.ceil(calculateYearlySpending(inputs))),
   precision: number = 10
 ): number | null {
-  const { total, outsideGANight } = getTravelCosts(inputs);
+  const currentCosts = getTravelCosts(inputs);
+  const currentTotal = currentCosts.total.regular;
+  // Without any travel there are no shares to keep, and no route that needs a pass
+  const combinations = currentTotal > 0 ? getStreckenaboCombinations(inputs, getStreckenabos(inputs)) : [];
   const isBestAt = (annualTravelCost: number): boolean => {
     const toScale = ({ regular, reduced }: TicketCosts): TicketCosts =>
-      ({ regular: annualTravelCost * (regular / total.regular), reduced: annualTravelCost * (reduced / total.regular) });
-    // Without any travel there are no shares to keep
-    const travelCosts = total.regular > 0
-      ? { total: toScale(total), outsideGANight: outsideGANight && toScale(outsideGANight) }
+      ({ regular: annualTravelCost * (regular / currentTotal), reduced: annualTravelCost * (reduced / currentTotal) });
+    const toScaledTravel = ({ total, outsideGANight }: TravelCosts): TravelCosts =>
+      ({ total: toScale(total), outsideGANight: outsideGANight && toScale(outsideGANight) });
+    const travelCosts = currentTotal > 0
+      ? toScaledTravel(currentCosts)
       : { total: ticketCostsOfSum(annualTravelCost, paysReducedPrice(inputs.age), inputs.age), outsideGANight: null };
-    return compareOptions(inputs, travelCosts).bestOption.type === targetType;
+    const { bestOption } = compareOptions(inputs, travelCosts);
+    return bestOption.type === targetType && findCheapestCombination(inputs, combinations, bestOption.total, toScaledTravel) === null;
   };
 
   if (targetType === 'halbtax') {

@@ -4,7 +4,7 @@ import { makeInputs, makeRoute } from './calculationTestHelpers';
 describe('Real-World Scenario Tests', () => {
   describe('Commuter Scenarios', () => {
     test('Daily commuter - Zurich to Bern', () => {
-      // Typical daily commuter: 5 trips per week, 89 CHF per trip
+      // Typical daily commuter: 5 trips per week, 112 CHF per trip
       const inputs: CalculationInputs = makeInputs({
         age: 'erwachsene',
         isFirstClass: false,
@@ -12,21 +12,27 @@ describe('Real-World Scenario Tests', () => {
         allowHalbtaxPlusReload: true,
         inputMode: 'simple',
         routes: [
-          makeRoute({ id: 1, trips: 5, cost: 89, isHalbtaxPrice: false })
+          makeRoute({ id: 1, trips: 5, cost: 112, isHalbtaxPrice: false })
         ],
         yearlySpendingDirect: 0
       });
 
       const result = calculateFareOptions(inputs);
       
-      expect(result.yearlySpendingFull).toBeCloseTo(23122.2, 6); // 5 * 89 * 51.96
-      expect(result.halbtaxTicketCosts).toBeCloseTo(11561.1, 6); // 50% discount
-      expect(result.bestOption.type).toBe('ga'); // GA should be best for high usage
+      expect(result.yearlySpendingFull).toBeCloseTo(29097.6, 6); // 5 * 112 * 51.96
+      expect(result.halbtaxTicketCosts).toBeCloseTo(14548.8, 6); // 50% discount
+      expect(result.bestOption.type).toBe('ga'); // GA should be best for high usage, the Streckenabo costs CHF 4689
       expect(result.bestOption.total).toBe(4095); // GA adult second class
       
       // GA should save significant money
       const savings = result.noAboTotal - result.bestOption.total;
-      expect(savings).toBeCloseTo(19027.2, 6);
+      expect(savings).toBeCloseTo(25002.6, 6);
+    });
+
+    test('Daily commuter - Basel to Bern', () => {
+      const result = calculateFareOptions(makeInputs({ routes: [{ trips: 5, cost: 88 }] }));
+      // Up to about 130 km the Streckenabo costs less than the GA for CHF 4095
+      expect(result.bestOption).toMatchObject({ type: 'streckenabo', total: 3987, isEstimate: false, restCosts: 0 });
     });
 
     test('Part-time commuter - Zurich to Winterthur', () => {

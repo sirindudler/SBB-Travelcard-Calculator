@@ -46,14 +46,15 @@ const enterDirectAmount = (value: string) => {
 describe('Calculator results', () => {
   test('should show the calculated options for the default route', () => {
     const { readOptions } = renderApp();
-    // Two round trips a week for CHF 20
+    // Two round trips a week for CHF 20. No ticket of the tariff has this price, so the one of the pass is an estimate
     expect(readOptions()).toEqual([
       [text.noSubscription, "CHF 2'078"],
       [text.halbtaxOnly, "CHF 1'234"],
       [text.halbtaxPlus.replace('{credit}', '1000'), "CHF 1'026"],
       [text.halbtaxPlus.replace('{credit}', '2000'), "CHF 1'234"],
       [text.halbtaxPlus.replace('{credit}', '3000'), "CHF 1'234"],
-      [text.ga, "CHF 4'095"]
+      [text.ga, "CHF 4'095"],
+      [`${text.streckenabo} (Route 1)`, "≈ CHF 1'728"]
     ]);
   });
 
@@ -278,8 +279,9 @@ describe('Calculator results', () => {
     const { container, readResults, readOptions } = renderApp();
     openAdditionalInfo();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '6' } });
-    fireEvent.change(screen.getByPlaceholderText(text.placeholderTrips), { target: { value: '10' } });
-    fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value: '60' } });
+    // Too far for a Streckenabo
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderTrips), { target: { value: '3' } });
+    fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
     fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '100' } });
 
@@ -581,8 +583,8 @@ describe('Calculator results', () => {
     ])('should show a short name for a GA with tickets in "%s"', (language, withTickets, withHalbtax) => {
       const { container, readOptions } = renderApp();
       change(screen.getByRole('slider'), '6');
-      change(screen.getByPlaceholderText(text.placeholderTrips), '10');
-      change(screen.getByPlaceholderText(text.placeholderCost), '60');
+      change(screen.getByPlaceholderText(text.placeholderTrips), '3');
+      change(screen.getByPlaceholderText(text.placeholderCost), '200');
       fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
       change(screen.getByPlaceholderText('0'), '100');
       change(screen.getByDisplayValue('English'), language);
@@ -621,6 +623,11 @@ describe('Calculator results', () => {
     const { readResults } = renderApp();
     openAdditionalInfo();
     expect(readResults()).toContain(`${text.actualHalbtaxBreakEven}CHF 391`);
+    // For more trips on this route, a Streckenabo always costs less than a GA
+    expect(readResults()).not.toContain(text.actualGABreakEven);
+    enterDirectAmount('2078');
+    expect(readResults()).toContain(`${text.actualHalbtaxBreakEven}CHF 391`);
+    expect(readResults()).toContain(text.actualGABreakEven);
     expect(readResults()).toContain("CHF 11'143");
   });
 

@@ -572,6 +572,110 @@ describe('Texts in the other languages', () => {
     expect(readResults()).not.toContain('CHF 144');
   });
 
+  describe('Streckenabo together with another option', () => {
+    /** With a second route that is too far for a Streckenabo */
+    const renderTwoRoutes = (language: Language, cost: string) => {
+      const app = renderIn(language);
+      const { container, t } = app;
+      app.enter('placeholderCost', cost);
+      app.enter('placeholderTrips', '5');
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(t('addRoute')) }));
+      const change = (key: string, value: string) => fireEvent.change(screen.getAllByPlaceholderText(t(key))[1], { target: { value } });
+      change('placeholderCost', '200');
+      const setTrips = (value: string) => change('placeholderTrips', value);
+      setTrips('0.1');
+      return { ...app, setTrips, readBar: () => container.querySelector('.fixed button')!.textContent!.replace(/’/g, "'") };
+    };
+
+    test.each<[Language, string, string]>([
+      ['en', 'Point-to-Point Travelcard (Route 1) + Half Fare Travelcard + tickets', 'For all other travel: Half Fare Travelcard + tickets, CHF 715'],
+      ['de', 'Streckenabo (Strecke 1) + Halbtax + Tickets', 'Für alle anderen Fahrten: Halbtax + Tickets, CHF 715'],
+      ['fr', 'Abonnement de parcours (Trajet 1) + Demi-tarif + billets', 'Pour tous les autres trajets: Demi-tarif + billets, CHF 715'],
+      ['it', 'Abbonamento di tratta (Tratta 1) + Metà-prezzo + biglietti', 'Per tutti gli altri viaggi: Metà-prezzo + biglietti, CHF 715'],
+      ['rm', 'Abonnament da percurs (Rutta 1) + mesa taxa + biglietrs', 'Per tut ils auters viadis: mesa taxa + biglietrs, CHF 715']
+    ])('should say what the option contains in "%s"', (language, name, rest) => {
+      const { t, readResults, openCards, setTrips, click, readBar } = renderTwoRoutes(language, '23.20');
+      openCards();
+      // CHF 1854 for the pass, and CHF 519.60 of Halbtax tickets for CHF 1039.20
+      expect(readResults()).toContain(`${t('bestOption')}${name}CHF 2'569−CHF 4'498 · −64%`);
+      expect(readResults()).toContain(`${name}${t('bestOption')}CHF 2'569${t('purchaseRoutePass')}${t('route')} 1${t('annualSubscription')}: CHF 1'854${rest}`);
+      expect(readBar()).toBe(`${t('bestOption')}${name.replace(/ \(.*?\)/, '')}CHF 2'569`);
+      expect(readResults()).not.toContain(t('streckenaboTotalEstimate'));
+      expect(readResults()).not.toContain('≈');
+
+      // Full price tickets, and Halbtax Plus with the Halbtax that it needs
+      setTrips('0.02');
+      expect(readResults()).toContain(`${t('streckenabo')} (${t('route')} 1) + ${t('tickets')}CHF 2'062`);
+      setTrips('0.25');
+      const plus = `${t('halbtax')} + ${t('halbtaxPlus', { credit: 1000 })}`;
+      expect(readResults()).toContain(`${t('streckenabo')} (${t('route')} 1) + ${plus}`);
+      expect(readResults()).toContain(t('streckenaboOtherTravel', { option: plus, cost: "CHF 1'234" }));
+      expect(readBar()).toContain(`${t('streckenabo')} + ${t('halbtaxPlus', { credit: 1000 })}CHF`);
+      click('additionalInfo');
+      if (language !== 'en') {
+        expect(readResults()).not.toMatch(ENGLISH);
+      }
+    });
+
+    test.each<Language>(['en', ...translated])('should never show an estimated price as a certain one in "%s"', language => {
+      const { t, readResults, openCards, setTrips, click, readBar } = renderTwoRoutes(language, '20');
+      setTrips('');
+      openCards();
+      click('additionalInfo');
+      const name = `${t('streckenabo')} (${t('route')} 1)`;
+      const label = `${t('bestOption')} (${t('estimate')})`;
+      // CHF 5196 of tickets
+      expect(readResults()).toContain(`${label}${name}≈ CHF 1'728≈ −CHF 3'468 · −67%${t('streckenaboTotalEstimate')}`);
+      expect(readResults()).toContain(`${name}${t('bestOption')}${t('estimate')}≈ CHF 1'728`);
+      expect(readResults()).toContain(`${t('annualSubscription')}: ≈ CHF 1'728${t('streckenaboTotalEstimate')}`);
+      expect(readResults()).toContain(`${t('bestOptionLabel', { option: name })}≈ CHF 1'728`);
+      expect(readResults()).toContain(`≈ ${t('percentageSaved', { percent: 67 })}`);
+      expect(readResults()).toContain(t('savedAmount', { amount: "≈ CHF 3'468" }));
+      expect(readResults()).toContain(t('saveAnnually', { amount: "≈ CHF 3'468" }));
+      expect(readResults()).toContain(t('savedMonthly', { amount: '≈ CHF 289' }));
+      expect(readResults()).toContain(t('supportBody', { amount: "≈ CHF 3'468" }));
+      expect(readBar()).toBe(`${label}${t('streckenabo')}≈ CHF 1'728`);
+      // The difference to the price without a subscription is as uncertain
+      expect(readResults()).toContain(`≈ ${t('moreExpensive', { cost: "CHF 3'468" })}`);
+      if (language !== 'en') {
+        expect(readResults()).not.toMatch(ENGLISH);
+      }
+    });
+
+    test.each<Language>(['en', ...translated])('should name every route with a pass in "%s"', language => {
+      const { t, readResults, openCards, click } = renderIn(language);
+      const change = (key: string, index: number, value: string) =>
+        fireEvent.change(screen.getAllByPlaceholderText(t(key))[index], { target: { value } });
+      click('lookupPrice');
+      change('placeholderFrom', 0, 'Sion');
+      change('placeholderTo', 0, 'Sierre');
+      click('addRoute');
+      ['14.80', '8'].forEach((cost, index) => {
+        change('placeholderCost', index, cost);
+        change('placeholderTrips', index, '14');
+        fireEvent.change(screen.getAllByRole('slider')[index], { target: { value: index === 0 ? '1' : '3' } });
+      });
+      openCards();
+      const name = `${t('streckenabos')} (${t('routeFromTo', { from: 'Sion', to: 'Sierre' })}, ${t('route')} 2)`;
+      expect(readResults()).toContain(`${t('bestOption')}${name}CHF 456`);
+      expect(readResults()).toContain(
+        `${t('routeFromTo', { from: 'Sion', to: 'Sierre' })}${t('monthlyPass', { cost: 'CHF 156' })}`
+        + `${t('route')} 2${t('monthlyPass', { cost: 'CHF 100' })} × 3 ${t('months')} = CHF 300${t('streckenaboTwoPrices', { lower: 'CHF 255', higher: 'CHF 300' })}`
+      );
+    });
+
+    test.each<Language>(['en', ...translated])('should say that a pass only pays off for the route alone in "%s"', language => {
+      const { t, readResults, openCards, setTrips } = renderTwoRoutes(language, '23.20');
+      openCards();
+      setTrips('3'); // The GA covers both routes
+      expect(readResults()).toContain(
+        `${t('annualPrice', { cost: "CHF 1'854" })}${t('streckenaboBestForRouteOnly', { option: t('ga'), cost: "CHF 4'095" })}${t('streckenabosInfo')}`
+      );
+      expect(readResults()).toContain(t('notWorthwhile'));
+      expect(readResults()).not.toContain(t('worthwhile'));
+    });
+  });
+
   describe('Links to SBB', () => {
     const german = [
       'https://www.sbb.ch/de/billette-angebote/abos/halbtax.html',
@@ -635,8 +739,8 @@ describe('Texts in the other languages', () => {
         .map(link => link.href)
         .filter(href => /\b(sbb|cff|ffs)\.ch/.test(href));
 
-      // The cards and the disclaimer
-      expect(readAllLinks()).toHaveLength(7);
+      // The cards, two of them for the Streckenabo, and the disclaimer
+      expect(readAllLinks()).toHaveLength(8);
       expect(readAllLinks().filter(href => !href.startsWith('https://www.sbb.ch/de'))).toEqual([]);
 
       // The two links in the instructions, and the disclaimer

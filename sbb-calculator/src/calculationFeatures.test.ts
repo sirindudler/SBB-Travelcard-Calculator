@@ -9,6 +9,7 @@ import {
   findBreakEvenPoint,
   GANightDetails,
   getRoundTripPrices,
+  StreckenaboOption,
   SubscriptionSettings
 } from './calculationUtils';
 import { makeInputs, makeRoute } from './calculationTestHelpers';
@@ -156,7 +157,7 @@ describe('Halbtax and passes', () => {
     const without = totals(calculateFareOptions(inputs));
     const plus = (amount: number) => without.map(([type, total]) => [type, expect.closeTo((total as number) + amount, 1)]);
 
-    expect(without).toHaveLength(7);
+    expect(without.map(([type]) => type)).toEqual(['none', 'halbtax', 'halbtaxplus', 'halbtaxplus', 'halbtaxplus', 'ganight', 'ga', 'streckenabo']);
     expect(totals(calculateFareOptions({ ...inputs, hasHundePass: true }))).toEqual(plus(370));
     expect(totals(calculateFareOptions({ ...inputs, hasVeloPass: true }))).toEqual(plus(280));
     expect(totals(calculateFareOptions({ ...inputs, hasHundePass: true, hasVeloPass: true }))).toEqual(plus(650));
@@ -399,9 +400,9 @@ describe('Lowest price of reduced tickets', () => {
     expect(bestAt(403)).toBe('halbtax');
     expect(bestAt(402)).toBe('none');
 
-    const gaBest = points.gaBest!.cost;
-    expect(bestAt(gaBest)).toBe('ga');
-    expect(bestAt(gaBest - 1)).not.toBe('ga');
+    // For more trips the Streckenabo for CHF 639 stays cheaper than a GA
+    expect(points.gaBest).toBeNull();
+    expect(bestAt(20000)).toBe('streckenabo');
   });
 
   test('should have no break-even point for a Halbtax that saves nothing', () => {
@@ -557,7 +558,7 @@ describe('GA prices', () => {
 
   describe('with a yearly budget', () => {
     // CHF 15588 of tickets in six months, for which the GA costs CHF 2190
-    const halfYear = { trips: 10, cost: 60, durationMonths: 6 };
+    const halfYear = { trips: 3, cost: 200, durationMonths: 6 };
     const gaWithBudget = (additionalBudget: number | '', overrides = {}) => {
       const { gaTotal, gaMonthsUsed, gaTicketCosts, gaHalbtaxPrice } =
         calculateFareOptions(makeInputs({ routes: [halfYear], additionalBudget, ...overrides }));
@@ -923,11 +924,13 @@ describe('Streckenabo', () => {
     test('should only count what the route itself costs', () => {
       const route = makeRoute({ trips: 4 });
       const alone = calculateFareOptions(makeInputs({ routes: [route] })).streckenabos[0];
+      expect(alone).toMatchObject({ isBestForRoute: true, isWorthwhile: true });
       const others = makeInputs({
         routes: [{ id: 2, trips: 10, cost: 90 }, route], additionalBudget: 5000, hasHundePass: true, hasVeloPass: true
       });
       expect(calculateFareOptions(others).bestOption.type).toBe('ga');
-      expect(calculateFareOptions(others).streckenabos[1]).toEqual(alone);
+      // Next to the GA for the other travel nobody needs the pass
+      expect(calculateFareOptions(others).streckenabos[1]).toEqual({ ...alone, isWorthwhile: false });
     });
 
     test('should cost nothing without any trips', () => {
@@ -1100,6 +1103,168 @@ describe('Streckenabo', () => {
   });
 });
 
+describe('Streckenabo for some routes and another option for the rest', () => {
+  const calculate = (overrides: Parameters<typeof makeInputs>[0]) => {
+    const results = calculateFareOptions(makeInputs(overrides));
+    const option = results.options.find(o => o.type === 'streckenabo');
+    return { ...results, option: option?.type === 'streckenabo' ? option : undefined };
+  };
+  const routeIds = (option: StreckenaboOption | undefined) => option?.passes.map(pass => pass.route.id);
+  /** Martigny - Sion: tickets for CHF 6027.36 a year, a pass for CHF 1854 or CHF 206 a month */
+  const commute = { trips: 5, cost: 23.2 };
+  /** Longer than the tariff has passes for: CHF 4800 a year */
+  const far = { id: 9, trips: 2, cost: 200, frequencyType: 'monthly' as const };
+
+  test('should need nothing else without other travel', () => {
+    const { option, bestOption } = calculate({ routes: [commute] });
+    expect(option).toMatchObject({ total: 1854, rest: { type: 'none', total: 0 }, restCosts: 0, isEstimate: false });
+    expect(option?.passes).toMatchObject([{ route: { id: 1 }, price: 1854, isAnnualPass: true, isTariffPrice: true }]);
+    expect(bestOption).toBe(option);
+  });
+
+  test.each<[number, string, number]>([
+    [100, 'none', 100],
+    [1000, 'halbtax', 195 + 500],
+    [3000, 'halbtaxplus', 195 + 800 + 500 * 0.8]
+  ])('should pay for a budget of CHF %d in the cheapest way', (additionalBudget, type, restCosts) => {
+    const { option, bestOption, options } = calculate({ routes: [commute], additionalBudget });
+    expect(option).toMatchObject({ rest: { type }, restCosts: expect.closeTo(restCosts, 6), total: expect.closeTo(1854 + restCosts, 6) });
+    expect(bestOption).toBe(option);
+    options.filter(other => other !== option).forEach(other => expect(other.total).toBeGreaterThan(option!.total));
+  });
+
+  test('should use a GA Night for travel that it covers', () => {
+    const { option } = calculate({ age: 'jugend', routes: [commute, { ...far, isGANightEligible: true }], additionalBudget: 100 });
+    // CHF 100 of tickets next to it
+    expect(option).toMatchObject({ rest: { type: 'ganight', gaNightDetails: { complementary: null, nonCoveredCosts: 100 } }, restCosts: 199 });
+    // The GA Night for the route with the pass is no use for the other travel
+    const other = calculate({ age: 'jugend', routes: [{ ...commute, isGANightEligible: true }, far] });
+    expect(other.option?.rest.type).toBe('halbtaxplus');
+    expect(other.bestOption.type).toBe('ganight');
+  });
+
+  test('should only have passes for the routes where they save money', () => {
+    const seldom = { id: 2, trips: 1, cost: 56, frequencyType: 'monthly' as const };
+    const { option, bestOption } = calculate({ routes: [commute, seldom, far] });
+    expect(routeIds(option)).toEqual([1]);
+    // Half of CHF 672 and CHF 4800 is CHF 2736: a package for CHF 1500, and three quarters of what exceeds CHF 2000
+    expect(option).toMatchObject({ rest: { type: 'halbtaxplus', credit: 2000 }, restCosts: expect.closeTo(195 + 1500 + 736 * 0.75, 6) });
+    expect(bestOption.type).toBe('ga'); // CHF 4095 instead of CHF 4101
+
+    const both = calculate({ routes: [commute, { id: 2, trips: 5, cost: 14.8 }] });
+    expect(routeIds(both.option)).toEqual([1, 2]);
+    expect(both.option).toMatchObject({ total: 1854 + 1404, restCosts: 0 });
+    expect(both.bestOption).toBe(both.option);
+  });
+
+  test('should never include a GA', () => {
+    const { option, bestOption } = calculate({ routes: [commute], additionalBudget: 50000 });
+    expect(option?.rest.type).toBe('halbtaxplus');
+    expect(bestOption).toEqual({ type: 'ga', total: 4095 });
+  });
+
+  test('should offer the cheapest combination even when it is not the best option', () => {
+    const { option, options, bestOption } = calculate({ routes: [{ trips: 1, cost: 14.8 }] });
+    expect(option).toMatchObject({ total: 1404 });
+    expect(options[options.length - 1]).toBe(option);
+    expect(bestOption.type).toBe('halbtax');
+  });
+
+  test('should not exist without a route that the tariff has a pass for', () => {
+    expect(calculate({ routes: [{ trips: 5, cost: 4 }, far] }).option).toBeUndefined();
+    expect(calculate({ additionalBudget: 5000 }).option).toBeUndefined();
+    // The other input modes ignore the routes
+    expect(calculate({ routes: [commute], inputMode: 'direct', yearlySpendingDirect: 6000 }).option).toBeUndefined();
+    expect(calculate({ routes: [commute], inputMode: 'pdf', pdfTotal: 6000 }).option).toBeUndefined();
+  });
+
+  test('should prefer the simpler option on a tie', () => {
+    // A month of tickets for exactly as much as the pass, and a bit more
+    const month = { cost: 23.2, durationMonths: 1, frequencyType: 'monthly' as const };
+    const tie = { ...month, trips: 206 / 23.2 };
+    const { option, bestOption, streckenabos } = calculate({ routes: [tie] });
+    expect(option?.total).toBe(206);
+    expect(bestOption).toMatchObject({ type: 'none', total: expect.closeTo(206, 6) });
+    expect(streckenabos[0]).toMatchObject({ isWorthwhile: false, isBestForRoute: false });
+    expect(calculate({ routes: [{ ...tie, trips: 9 }] }).bestOption.type).toBe('streckenabo');
+    // Fifteen trips cost CHF 142 more than the pass. For the other route it makes no difference
+    expect(routeIds(calculate({ routes: [tie, { ...month, id: 2, trips: 15 }] }).option)).toEqual([2]);
+  });
+
+  test('should be an estimate when the tariff has no price for one of its passes', () => {
+    const estimated = { id: 2, trips: 5, cost: 20 };
+    expect(calculate({ routes: [commute] }).option?.isEstimate).toBe(false);
+    expect(calculate({ routes: [estimated] }).option?.isEstimate).toBe(true);
+    expect(calculate({ routes: [commute, estimated] }).option).toMatchObject({ passes: [{ isTariffPrice: true }, { isTariffPrice: false }], isEstimate: true });
+    // Without the pass its price does not count
+    expect(calculate({ routes: [commute, { ...estimated, trips: 0.5 }] }).option).toMatchObject({ passes: [{ route: { id: 1 } }], isEstimate: false });
+  });
+
+  test('should keep the duration of a weekly budget', () => {
+    const { option } = calculate({ routes: [{ ...commute, durationMonths: 6 }], additionalBudget: 10, additionalBudgetFrequency: 'weekly' });
+    // CHF 10 for 25.98 weeks, although no other route lasts that long
+    expect(option).toMatchObject({ rest: { type: 'none' }, restCosts: expect.closeTo(259.8, 6), total: expect.closeTo(206 * 6 + 259.8, 6) });
+  });
+
+  test('should take the full price of a route from its price with a Halbtax', () => {
+    const full = calculate({ routes: [commute], additionalBudget: 1000 });
+    const reduced = calculate({ routes: [{ ...commute, cost: 11.6, isHalbtaxPrice: true }], additionalBudget: 1000 });
+    expect(reduced.option?.total).toBe(full.option?.total);
+    expect(reduced.option?.isEstimate).toBe(false);
+  });
+
+  test('should follow the age and the class', () => {
+    const [youthPass] = getStreckenaboPrices('jugend', false).filter(price => price.roundTrip === 23.2);
+    expect(youthPass.annualPass).toBeLessThan(1854);
+    // Children pay half for the other travel without a Halbtax
+    const child = calculate({ age: 'kind', routes: [commute], additionalBudget: 1000 });
+    expect(child.option).toMatchObject({ rest: { type: 'none' }, total: youthPass.annualPass + 500 });
+    // Young people with a disability buy the same pass, and the Halbtax for young people
+    const disability = calculate({ age: 'behinderung', isUnder25: true, routes: [commute], additionalBudget: 1000 });
+    expect(disability.option).toMatchObject({ rest: { type: 'halbtax' }, total: youthPass.annualPass + 120 + 500 });
+    // In 1st class, CHF 23.20 is no price of the tariff
+    expect(calculate({ age: 'jugend', isFirstClass: true, routes: [commute] }).option?.isEstimate).toBe(true);
+  });
+
+  test('should count dog and bike passes once', () => {
+    const { option } = calculate({ routes: [commute], additionalBudget: 1000, hasHundePass: true, hasVeloPass: true });
+    expect(option).toMatchObject({ restCosts: expect.closeTo(695, 6), total: expect.closeTo(1854 + 695 + 370 + 280, 6) });
+  });
+
+  test('should only try the ten routes where a pass saves the most', () => {
+    // Every pass for CHF 156 costs much less than the tickets
+    const routes = Array.from({ length: 12 }, (_, index) => ({ id: index + 1, trips: 100 - index, cost: 14.8, durationMonths: 1, frequencyType: 'monthly' as const }));
+    const { option } = calculate({ routes });
+    expect(routeIds(option)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(option?.total).toBeCloseTo(1560 + 195 + 800 + ((90 + 89) * 7.4 - 1000) * 0.8, 6);
+  });
+
+  describe('in the break-even points', () => {
+    test('should have none for a GA that never costs less', () => {
+      expect(breakEvenFor({ routes: [commute] })).toMatchObject({ gaBest: null, isGABest: false });
+      // From 136 km on, the pass costs more than the GA
+      expect(breakEvenFor({ routes: [{ trips: 5, cost: 94 }] }).gaBest).not.toBeNull();
+    });
+
+    test('should have none for a Halbtax that never costs less', () => {
+      // CHF 206 for a month, not much more than the Halbtax alone
+      expect(breakEvenFor({ routes: [{ ...commute, durationMonths: 1 }] })).toMatchObject({ halbtaxBest: null, gaBest: null });
+      expect(breakEvenFor({ routes: [commute] }).halbtaxBest?.cost).toBe(391);
+    });
+
+    test('should count the pass next to other travel', () => {
+      const routes = [commute, far];
+      const { currentCosts, gaBest, isGABest } = breakEvenFor({ routes });
+      expect(currentCosts).toBeCloseTo(6027.36 + 4800, 6);
+      expect(isGABest).toBe(false);
+      const bestAt = (cost: number) =>
+        calculate({ routes: routes.map(route => ({ ...route, trips: route.trips * cost / currentCosts })) }).bestOption.type;
+      expect(bestAt(gaBest!.cost)).toBe('ga');
+      expect(bestAt(gaBest!.cost - 1)).toBe('streckenabo');
+    });
+  });
+});
+
 describe('Break-even points', () => {
   const settings: SubscriptionSettings = {
     age: 'erwachsene',
@@ -1150,7 +1315,7 @@ describe('Break-even points', () => {
 
   test('should use the monthly GA for travel that does not last all year', () => {
     // CHF 5845.50 of tickets in six months, for which the GA costs CHF 2190
-    const inputs = makeInputs({ routes: [{ trips: 5, cost: 45, durationMonths: 6 }] });
+    const inputs = makeInputs({ routes: [{ trips: 1, cost: 225, durationMonths: 6 }] });
     expect(calculateFareOptions(inputs).bestOption).toEqual({ type: 'ga', total: 2190 });
     expect(breakEvenFor(inputs)).toMatchObject({
       currentCosts: expect.closeTo(5845.5, 6),
@@ -1159,7 +1324,7 @@ describe('Break-even points', () => {
     });
 
     // The point is the same for less of the same travel
-    const lessTravel = breakEvenFor({ routes: [{ trips: 4, cost: 45, durationMonths: 6 }] });
+    const lessTravel = breakEvenFor({ routes: [{ trips: 0.8, cost: 225, durationMonths: 6 }] });
     expect(lessTravel).toMatchObject({ gaBest: { cost: 5321 }, isGABest: false });
   });
 
@@ -1179,8 +1344,8 @@ describe('Break-even points', () => {
   });
 
   test('should keep the share of travel that a GA Night covers', () => {
-    const nightRoute = { trips: 5, cost: 60, isGANightEligible: true };
-    const dayRoute = { id: 2, trips: 5, cost: 60 };
+    const nightRoute = { trips: 1, cost: 300, isGANightEligible: true };
+    const dayRoute = { id: 2, trips: 1, cost: 300 };
 
     // The GA Night covers everything, so more travel never makes the GA worth it
     expect(breakEvenFor({ age: 'jugend', routes: [nightRoute] })).toMatchObject({ gaBest: null, isGABest: false });

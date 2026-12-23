@@ -129,11 +129,16 @@ export const getHalbtaxPrice = (ageGroup: HalbtaxAgeGroup, isNewCustomer: boolea
     : sbbPricing.halbtax[ageGroup].loyaltyPrice;
 };
 
-// Share of the full price that a ticket costs without a subscription. Children from 6 to 15.99 years pay half of it,
-// as much as others pay with a Halbtax, and they do not need a Halbtax for that.
+// Children from 6 to 15.99 years pay the reduced price without a subscription, as much as others pay with a Halbtax.
 // Sources: Alliance SwissPass T600 (edition 13.12.2026, section 2.3.1),
 // https://www.allianceswisspass.ch/de/asp/Downloads?download=2666, and T601 (same edition, section 2.4.1)
-export const getTicketShare = (ageGroup: AgeGroup): number => (ageGroup === 'kind' ? 0.5 : 1);
+export const paysReducedPrice = (ageGroup: AgeGroup): boolean => ageGroup === 'kind';
+
+// The reduced price is half of the full one, but a return ticket costs at least CHF 3.40, so for the shortest distance it
+// is more than half of CHF 6.60. These are the prices for 2nd class. 1st class needs no limit of its own: its lowest
+// prices are CHF 11.20 and exactly half of it, and where a route has no 1st class the price for 2nd class counts.
+// Source: T601 (edition 13.12.2026), sections 2.4.2, 2.6.1 and 10.2.1
+export const lowestRoundTripPrices = { full: 6.6, reduced: 3.4 };
 
 export const getGAPrice = (ageGroup: AgeGroup, firstClass: boolean = false): number => {
   return firstClass 

@@ -8,6 +8,7 @@ import {
   calculateStreckenabo,
   findBreakEvenPoint,
   GANightDetails,
+  getRoundTripPrices,
   SubscriptionSettings
 } from './calculationUtils';
 import { makeInputs, makeRoute } from './calculationTestHelpers';
@@ -248,7 +249,7 @@ describe('Children', () => {
 
   test('should pay other travel next to a GA Night at half price', () => {
     const night = { trips: 2, cost: 30, isGANightEligible: true };
-    const day = { id: 2, trips: 10, cost: 5, frequencyType: 'monthly' as const };
+    const day = { id: 2, trips: 5, cost: 10, frequencyType: 'monthly' as const };
     expect(gaNightOf(calculateFareOptions(makeInputs({ age: 'kind', routes: [night, day] }))))
       .toEqual({ total: 399, complementary: null, nonCoveredCosts: 300 }); // 99 + 600 / 2
   });
@@ -275,6 +276,123 @@ describe('Children', () => {
     // The point counts what a child pays
     expect(directFor(3391 * 2).bestOption.type).toBe('ga');
     expect(directFor(3390 * 2).bestOption.type).toBe('halbtaxplus');
+  });
+});
+
+// T601 (edition 13.12.2026), section 10.2.1: a return ticket costs at least CHF 6.60, and at the reduced price CHF 3.40
+describe('Lowest price of reduced tickets', () => {
+  // CHF 792 of return tickets for 1-4 km in a year, which cost CHF 408 at the reduced price and not CHF 396
+  const shortRoute = { trips: 10, cost: 6.6, frequencyType: 'monthly' as const };
+  const resultsFor = (overrides = {}) => calculateFareOptions(makeInputs({ routes: [shortRoute], ...overrides }));
+
+  test.each<[number | '', number, string]>([
+    [6.6, 3.4, 'the lowest full price'],
+    [6.8, 3.4, 'twice the lowest reduced price'],
+    [8, 4, 'the next distance'],
+    [20, 10, 'longer distances'],
+    [11.2, 5.6, 'the lowest full price in 1st class'],
+    [5, 3.4, 'less than the lowest full price'],
+    [3, 3, 'less than the lowest reduced price'],
+    [0, 0, 'nothing'],
+    ['', 0, 'a cleared field']
+  ])('should reduce a round trip for CHF %s to CHF %d: %s', (cost, reduced) => {
+    expect(getRoundTripPrices({ cost, isHalbtaxPrice: false })).toEqual({ full: cost || 0, reduced });
+  });
+
+  test.each<[number, number, string]>([
+    [3.4, 6.6, 'the lowest reduced price'],
+    [4, 8, 'the next distance'],
+    [10, 20, 'longer distances'],
+    [2.4, 4.8, 'less than the lowest reduced price']
+  ])('should keep a reduced price of CHF %d, for a full price of CHF %d: %s', (cost, full) => {
+    expect(getRoundTripPrices({ cost, isHalbtaxPrice: true })).toEqual({ full, reduced: cost });
+  });
+
+  test('should count for the Halbtax and Halbtax Plus', () => {
+    const result = resultsFor();
+    expect(result.yearlySpendingFull).toBeCloseTo(792, 6);
+    expect(result.halbtaxTicketCosts).toBeCloseTo(408, 6);
+    expect(result.halbtaxTotal).toBeCloseTo(603, 6); // 195 + 408
+    expect(result.halbtaxPlusOptions[0].coveredByCredit).toBeCloseTo(408, 6);
+    expect(totals(result).slice(0, 3)).toEqual([['none', 792], ['halbtax', 603], ['halbtaxplus', 603]]);
+  });
+
+  test('should give the same results for the full and the reduced price of a ticket', () => {
+    (['kind', 'jugend', 'erwachsene'] as AgeGroup[]).forEach(age => {
+      const fromReduced = resultsFor({ age, routes: [{ ...shortRoute, cost: 3.4, isHalbtaxPrice: true }] });
+      expect(totals(fromReduced)).toEqual(totals(resultsFor({ age })));
+      expect(fromReduced.streckenabos[0].annualPrice).toBe(resultsFor({ age }).streckenabos[0].annualPrice);
+      expect(fromReduced.streckenabos[0].isInValidRange).toBe(true);
+    });
+  });
+
+  test('should count for children in every option', () => {
+    const night = { id: 2, trips: 2, cost: 30, isGANightEligible: true };
+    const result = resultsFor({ age: 'kind', routes: [shortRoute, night] });
+    const alone = resultsFor({ age: 'kind' });
+    expect(alone.noAboTotal).toBeCloseTo(408, 6);
+    expect(alone.halbtaxPlusOptions[0]).toMatchObject({ coveredByCredit: expect.closeTo(408, 6), total: expect.closeTo(408, 6) });
+    expect(gaNightOf(result)).toMatchObject({ complementary: null, nonCoveredCosts: expect.closeTo(408, 6), total: expect.closeTo(507, 6) });
+  });
+
+  test('should count next to a GA Night with a Halbtax and with Halbtax Plus', () => {
+    const night = { id: 2, trips: 2, cost: 30, isGANightEligible: true };
+    expect(gaNightOf(resultsFor({ age: 'jugend', routes: [shortRoute, night] })))
+      .toEqual({ complementary: 'halbtax', halbtaxPrice: 120, nonCoveredCosts: expect.closeTo(408, 6), total: expect.closeTo(627, 6) });
+    // CHF 1224 of reduced tickets, of which the credit covers CHF 1000
+    expect(gaNightOf(resultsFor({ age: 'jugend', routes: [{ ...shortRoute, trips: 30 }, night] }))).toMatchObject({
+      complementary: 'halbtaxplus', credit: 1000, reloadCost: expect.closeTo(600 * 0.224, 6), total: expect.closeTo(99 + 120 + 600 * 1.224, 6)
+    });
+  });
+
+  test('should not count for sums of many tickets', () => {
+    // The price of each ticket is unknown
+    expect(resultsFor({ inputMode: 'direct', yearlySpendingDirect: 6.6 }).halbtaxTicketCosts).toBe(3.3);
+    expect(resultsFor({ inputMode: 'direct', yearlySpendingDirect: 3.4, directIsHalbtaxPrice: true }).yearlySpendingFull).toBe(6.8);
+    expect(resultsFor({ inputMode: 'pdf', pdfTotal: 6.6 }).halbtaxTicketCosts).toBe(3.3);
+    expect(resultsFor({ age: 'kind', inputMode: 'pdf', pdfTotal: 6.6 }).noAboTotal).toBe(3.3);
+    (['weekly', 'monthly', 'yearly'] as const).forEach(additionalBudgetFrequency => {
+      const budget = resultsFor({ routes: [], additionalBudget: 6.6, additionalBudgetFrequency });
+      expect(budget.halbtaxTicketCosts).toBe(budget.yearlySpendingFull / 2);
+    });
+  });
+
+  test('should only leave the yearly budget for the tickets next to a monthly GA with a Halbtax', () => {
+    const routes = [{ trips: 10, cost: 60, durationMonths: 6 }];
+    const withShortRoute = [...routes, { ...shortRoute, id: 2, durationMonths: 6 }];
+    const budget = { additionalBudget: 1000 };
+    expect(resultsFor({ ...budget, routes })).toMatchObject({ gaTicketCosts: 250, gaHalbtaxPrice: 195, gaTotal: 2635 });
+    expect(resultsFor({ ...budget, routes: withShortRoute })).toMatchObject({ gaTicketCosts: 250, gaHalbtaxPrice: 195, gaTotal: 2635 });
+  });
+
+  test('should compare the Streckenabo with what children pay', () => {
+    const estimateFor = (trips: number) => resultsFor({ age: 'kind', routes: [{ ...shortRoute, trips }] }).streckenabos[0];
+    // The pass costs CHF 468, and twelve months of tickets CHF 448.80 and CHF 489.60
+    expect(estimateFor(11)).toMatchObject({ annualPrice: 468, isWorthwhile: false });
+    expect(estimateFor(12)).toMatchObject({ annualPrice: 468, isWorthwhile: true });
+    // Half of the full price would be CHF 465.30 for 11.75 trips
+    expect(estimateFor(11.75).isWorthwhile).toBe(true);
+  });
+
+  test('should move the break-even points of the Halbtax', () => {
+    const points = breakEvenFor({ routes: [shortRoute] });
+    // It saves CHF 3.20 of CHF 6.60
+    expect(points.halbtaxVsTickets?.cost).toBeCloseTo(195 * 6.6 / 3.2, 6);
+    expect(points.halbtaxBest?.cost).toBe(403);
+    const bestAt = (cost: number) => resultsFor({ routes: [{ ...shortRoute, trips: cost / (12 * 6.6) }] }).bestOption.type;
+    expect(bestAt(403)).toBe('halbtax');
+    expect(bestAt(402)).toBe('none');
+
+    const gaBest = points.gaBest!.cost;
+    expect(bestAt(gaBest)).toBe('ga');
+    expect(bestAt(gaBest - 1)).not.toBe('ga');
+  });
+
+  test('should have no break-even point for a Halbtax that saves nothing', () => {
+    const cheapRoute = { ...shortRoute, cost: 3 };
+    expect(breakEvenFor({ routes: [cheapRoute] })).toMatchObject({ halbtaxVsTickets: null, halbtaxBest: null });
+    expect(breakEvenFor({ routes: [cheapRoute], getFreeHalbtax: true }).halbtaxVsTickets).toBeNull();
+    expect(resultsFor({ routes: [cheapRoute] }).bestOption.type).toBe('none');
   });
 });
 
@@ -568,7 +686,7 @@ describe('GA Night', () => {
   });
 
   test('should add a Halbtax for more other travel', () => {
-    const inputs = makeInputs({ age: 'jugend', routes: [nightRoute, dayRoute(5)] });
+    const inputs = makeInputs({ age: 'jugend', routes: [nightRoute, { ...dayRoute(10), trips: 5 }] });
     expect(gaNightOf(calculateFareOptions(inputs))).toEqual({
       total: 519, // 99 + 120 + 600 / 2
       complementary: 'halbtax',

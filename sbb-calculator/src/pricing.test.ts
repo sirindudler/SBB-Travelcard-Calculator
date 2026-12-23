@@ -15,8 +15,9 @@ import {
   bikePrices,
   getStreckenaboPrices,
   STRECKENABO_MONTHS_PER_ANNUAL_PRICE,
-  getTicketShare,
-  isHalbtaxAvailable
+  isHalbtaxAvailable,
+  lowestRoundTripPrices,
+  paysReducedPrice
 } from './pricing';
 
 describe('SBB Pricing Tests', () => {
@@ -82,12 +83,20 @@ describe('SBB Pricing Tests', () => {
     });
   });
 
-  describe('getTicketShare', () => {
-    test('should be half the price for children only', () => {
+  describe('Reduced prices', () => {
+    test('should be for children only without a subscription', () => {
       // T600 (edition 13.12.2026), section 2.3.1
-      expect(getTicketShare('kind')).toBe(0.5);
+      expect(paysReducedPrice('kind')).toBe(true);
       (['jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[])
-        .forEach(age => expect(getTicketShare(age)).toBe(1));
+        .forEach(age => expect(paysReducedPrice(age)).toBe(false));
+    });
+
+    test('should have the lowest prices of the tariff', () => {
+      // T601 (edition 13.12.2026), section 10.2.1
+      expect(lowestRoundTripPrices).toEqual({ full: 6.6, reduced: 3.4 });
+      expect(getStreckenaboPrices('erwachsene', false)[0].roundTrip).toBe(lowestRoundTripPrices.full);
+      // In 1st class the lowest reduced price is CHF 5.60, half of the lowest full price
+      expect(getStreckenaboPrices('erwachsene', true)[0].roundTrip / 2).toBe(5.6);
     });
   });
 

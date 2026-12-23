@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
-import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices } from './pricing';
+import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE } from './pricing';
 import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
@@ -834,9 +834,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
           </div>
 
           {isChild && (
-            <p className="mb-4 sm:mb-6 p-3 text-xs sm:text-sm text-sky-900 bg-sky-50 border border-sky-200 rounded-xl">
-              {t('childPriceHint', { option: t(priceAlreadyReduced) })}
-            </p>
+            <div className="mb-4 sm:mb-6 p-3 space-y-2 text-xs sm:text-sm text-sky-900 bg-sky-50 border border-sky-200 rounded-xl">
+              <p>{t('childPriceHint', { option: t(priceAlreadyReduced) })}</p>
+              {/* Not an option to compare: whether a parent travels along is not known */}
+              <p>{t('juniorCardHint', { cost: formatCurrency(JUNIOR_CARD_PRICE) })}</p>
+            </div>
           )}
 
           {inputMode === 'simple' ? (

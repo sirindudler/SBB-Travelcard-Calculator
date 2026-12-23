@@ -228,6 +228,28 @@ describe('Texts in the other languages', () => {
       });
     });
 
+    test.each<[Language, RegExp]>([
+      ['en', /^With the Junior Travelcard \(CHF 30 per child and year\), children travel free when a parent with a valid ticket or travelcard/],
+      ['de', /^Mit der Junior-Karte \(CHF 30 pro Kind und Jahr\) fahren Kinder gratis, wenn ein Elternteil mit gültigem Ticket oder Abo/],
+      ['fr', /^Avec la carte Junior \(CHF 30 par enfant et par an\), les enfants voyagent gratuitement .* parent muni d'un billet ou d'un abonnement valable/],
+      ['it', /^Con la carta Junior \(CHF 30 all'anno per bambino\), i bambini viaggiano gratis .* genitore con un biglietto o un abbonamento valido/],
+      ['rm', /^Cun la carta Junior \(«Junior-Karte», CHF 30 per uffant ed onn\) viagian uffants gratuitamain, sch'in genitur cun in bigliet u in abonnament valaivel/]
+    ])('should mention the Junior-Karte to children only and not compare it in "%s"', (language, hint) => {
+      const { container, t, readResults } = renderIn(language);
+      const select = container.querySelector('select option[value="kind"]')!.parentElement as HTMLSelectElement;
+      Array.from(select.options, option => option.value).forEach(value => {
+        fireEvent.change(select, { target: { value } });
+        expect(screen.queryAllByText(hint)).toHaveLength(value === 'kind' ? 1 : 0);
+      });
+
+      chooseChild(container);
+      ['simpleInput', 'directInput', 'pdfInput'].forEach(mode => {
+        fireEvent.click(screen.getByRole('tab', { name: t(mode) }));
+        expect(screen.getByText(hint)).toBeInTheDocument();
+        expect(readResults()).not.toContain('Junior');
+      });
+    });
+
     test.each<Language>(['en', ...translated])('should not mention a Halbtax anywhere in the results in "%s"', language => {
       const { container, t, readResults, openCards, click } = renderIn(language);
       chooseChild(container);

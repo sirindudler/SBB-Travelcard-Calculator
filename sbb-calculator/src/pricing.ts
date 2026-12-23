@@ -181,6 +181,10 @@ export const getAgeGroupFromAge = (age: number): AgeGroup => {
 export const dogPrices = { dayPass: 27, monthlyPass: 65, annualPass: 370 };
 export const bikePrices = { dayPass: 16, annualPass: 280 };
 
+// Junior-Karte per child and year. With it, children from 6 to 15.99 years travel free with a parent who has a valid ticket.
+// Source: Alliance SwissPass T600.3 (edition 13.12.2026, sections 2.1.11, 2.1.12 and 4.1)
+export const JUNIOR_CARD_PRICE = 30;
+
 // An annual Streckenabo costs as much as nine monthly ones. The tariff has no other durations.
 // Source: Alliance SwissPass T650 (edition 13.12.2026, section 4.1.7),
 // https://www.allianceswisspass.ch/de/index.php?section=downloads&download=2671

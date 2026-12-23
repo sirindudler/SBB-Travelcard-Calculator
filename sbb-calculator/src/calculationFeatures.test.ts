@@ -343,12 +343,17 @@ describe('Streckenabo', () => {
     expect(estimate({ cost: 20 }).monthlyCost).toBeCloseTo(2494 / 12, 6);
   });
 
-  // Known oddity: this describes the app today, it does not say it is right
-  test('should compare the annual Streckenabo with the tickets of a shorter route', () => {
+  test('should compare the pass and the tickets for the duration of the route', () => {
     // Three months cost about CHF 624 with the pass and CHF 1299 with tickets
-    const [estimate] = calculateFareOptions(makeInputs({ routes: [{ trips: 5, cost: 20, durationMonths: 3 }] })).streckenabos;
-    expect(estimate.monthlyCost * 3).toBeCloseTo(623.5, 6);
-    expect(estimate.isWorthwhile).toBe(false);
+    const threeMonths = estimate({ trips: 5, cost: 20, durationMonths: 3 });
+    expect(threeMonths.monthlyCost * 3).toBeCloseTo(623.5, 6);
+    expect(threeMonths.isWorthwhile).toBe(true);
+
+    // The duration does not matter, because both grow with it
+    [1, 3, 6, 12].forEach(durationMonths => {
+      expect(estimate({ trips: 3, cost: 20, durationMonths }).isWorthwhile).toBe(true);
+      expect(estimate({ trips: 2, cost: 20, durationMonths }).isWorthwhile).toBe(false);
+    });
   });
 
   test('should use the full price for routes entered at Halbtax price', () => {

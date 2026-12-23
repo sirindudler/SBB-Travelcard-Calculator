@@ -413,12 +413,15 @@ export function calculateStreckenabo(roundTripPrice: number): number {
 function estimateStreckenabo<R extends Route>(route: R): StreckenaboEstimate<R> {
   const fullCost = toFullPrice(typeof route.cost === 'number' ? route.cost : 0, route.isHalbtaxPrice);
   const annualPrice = calculateStreckenabo(fullCost);
+  const monthlyCost = annualPrice / 12;
+  const monthlyTicketCosts = toFullPrice(calculateRouteCost({ ...route, durationMonths: 1 }), route.isHalbtaxPrice);
   const isInValidRange = fullCost >= STRECKENABO_MIN_COST && fullCost <= STRECKENABO_MAX_COST;
   return {
     route,
     annualPrice,
-    monthlyCost: annualPrice / 12,
-    isWorthwhile: isInValidRange && annualPrice < toFullPrice(calculateRouteCost(route), route.isHalbtaxPrice),
+    monthlyCost,
+    // Both per month, so that they cover the same period
+    isWorthwhile: isInValidRange && monthlyCost < monthlyTicketCosts,
     isInValidRange
   };
 }

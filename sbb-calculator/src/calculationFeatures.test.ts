@@ -279,7 +279,7 @@ describe('Children', () => {
   });
 });
 
-// Alliance SwissPass T654 (edition 13.12.2026)
+// Alliance SwissPass T654 and T658 (editions 13.12.2026)
 describe('Travellers with disabilities under 25', () => {
   const directFor = (yearlySpendingDirect: number, overrides = {}) =>
     calculateFareOptions(makeInputs({ age: 'behinderung', isUnder25: true, inputMode: 'direct', yearlySpendingDirect, ...overrides }));
@@ -298,6 +298,28 @@ describe('Travellers with disabilities under 25', () => {
     const result = calculateFareOptions(makeInputs({ ...inputs, routes: [{ trips: 10, cost: 60, durationMonths: 6 }], additionalBudget: 1000 }));
     expect(result).toMatchObject({ gaTotal: 1840, gaTicketCosts: 250, gaHalbtaxPrice: 120 }); // 1470 + 120 + 250
     expect(breakEvenFor({ ...inputs, inputMode: 'direct', yearlySpendingDirect: 100 }).halbtaxVsTickets?.cost).toBe(240);
+  });
+
+  test('should buy the Halbtax Plus packages for young people', () => {
+    // T658, sections 2.1.7 and 3.3. CHF 2000 of tickets
+    expect(totals(directFor(4000)).filter(([type]) => type === 'halbtaxplus'))
+      .toEqual([['halbtaxplus', 1320], ['halbtaxplus', 1245], ['halbtaxplus', 1695]]);
+    expect(totals(directFor(4000, { isUnder25: false })).filter(([type]) => type === 'halbtaxplus'))
+      .toEqual([['halbtaxplus', 1795], ['halbtaxplus', 1695], ['halbtaxplus', 2195]]);
+    // The same as for young people without a disability, apart from the GA
+    [500, 1300, 4000, 9000].forEach(amount =>
+      [true, false].forEach(allowHalbtaxPlusReload =>
+        expect(directFor(amount, { allowHalbtaxPlusReload }).options.slice(0, -1))
+          .toEqual(directFor(amount, { allowHalbtaxPlusReload, age: 'jugend' }).options.slice(0, -1))
+      )
+    );
+  });
+
+  test('should lose the Halbtax as the best option where the smallest package for young people takes over', () => {
+    const inputs = makeInputs({ age: 'behinderung', isUnder25: true, inputMode: 'direct' });
+    expect(findBreakEvenPoint('halbtax', inputs)).toBe(241);
+    expect(directFor(1200).bestOption.type).toBe('halbtax');
+    expect(directFor(1201).bestOption.type).toBe('halbtaxplus');
   });
 
   test('should pay the same for the GA at every age', () => {

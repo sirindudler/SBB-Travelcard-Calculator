@@ -296,6 +296,7 @@ export function getHalbtaxPlusCategory(ageGroup: AgeGroup): 'jugend' | 'erwachse
     case 'fuenfundzwanzig': // 25 years -> erwachsene category
     case 'erwachsene':      // 26-64/65 years -> erwachsene category
     case 'senior':          // 64+/65+ years -> erwachsene category
+    // T658 (edition 13.12.2026, section 2.1.7) goes by age alone: under 25, travellers with disabilities count as jugend
     case 'behinderung':     // disability -> erwachsene category
       return 'erwachsene';
     default:
@@ -413,7 +414,7 @@ function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
  * Null when the user cannot buy it or marked no travel as covered by it.
  */
 function calculateGANight(
-  { age, isFirstClass, allowHalbtaxPlusReload }: SubscriptionSettings,
+  { age, isUnder25, isFirstClass, allowHalbtaxPlusReload }: SubscriptionSettings,
   ticketCosts: number | null,
   halbtaxPrice: number,
   additionalPassCosts: number
@@ -441,7 +442,7 @@ function calculateGANight(
     nonCoveredCosts: halbtaxCosts
   };
 
-  const withHalbtaxPlus = getHalbtaxPlusPackages(age).map((option): GANightDetails => {
+  const withHalbtaxPlus = getHalbtaxPlusPackages(getAgeGroupWithoutDisability(age, isUnder25)).map((option): GANightDetails => {
     const coveredByCredit = Math.min(halbtaxCosts, option.credit);
     const remainingCosts = halbtaxCosts - coveredByCredit;
     const reloads = remainingCosts > 0 && allowHalbtaxPlusReload
@@ -553,7 +554,7 @@ export function calculateFareOptions<R extends Route>(
   const noAboTotal = yearlySpendingFull + additionalPassCosts;
   const halbtaxTotal = isHalbtaxAvailable(age) ? halbtaxTicketCosts + halbtaxPrice + additionalPassCosts : null;
   const halbtaxPlusOptions = calculateHalbtaxPlusOptions(
-    age,
+    getAgeGroupWithoutDisability(age, inputs.isUnder25),
     halbtaxTicketCosts,
     halbtaxPrice,
     allowHalbtaxPlusReload,
@@ -628,7 +629,9 @@ export function findBreakEvenPoint(
 
   if (targetType === 'halbtax') {
     // Once its tickets cost more than the smallest Halbtax Plus package, that package stays cheaper
-    const smallestPackage = Math.min(...getHalbtaxPlusPackages(inputs.age).map(option => option.cost));
+    const smallestPackage = Math.min(
+      ...getHalbtaxPlusPackages(getAgeGroupWithoutDisability(inputs.age, inputs.isUnder25)).map(option => option.cost)
+    );
     for (let cost = 0; cost <= Math.min(maxCost, smallestPackage * 2); cost++) {
       if (isBestAt(cost)) {
         return cost;

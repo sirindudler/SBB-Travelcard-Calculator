@@ -132,6 +132,15 @@ describe('Calculator results', () => {
       expect(readResults()).not.toContain(`${text.halbtaxLabel} CHF 195`);
       expect(readOptions()).toContainEqual([text.ga, "CHF 2'725"]);
     });
+
+    test('should show the Halbtax Plus packages for young people', () => {
+      const { readOptions, readResults, chooseUnder25 } = renderForDisability();
+      const package1000 = text.halbtaxPlus.replace('{credit}', '1000');
+      expect(readResults()).toContain(`${package1000}: CHF 800`);
+      chooseUnder25();
+      expect(readResults()).toContain(`${package1000}: CHF 600`);
+      expect(readOptions()).toContainEqual([package1000, 'CHF 744']); // 120 + 600 + 3.92% of 600
+    });
   });
 
   test('should name the monthly GA and show its billed months', () => {

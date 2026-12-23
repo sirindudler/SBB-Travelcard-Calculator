@@ -542,11 +542,14 @@ describe('Texts in the other languages', () => {
     ['it', 'abbonamento modulare'],
     ['rm', 'abonnament modular']
   ])('should mention the Modul-Abo next to every Streckenabo in "%s"', (language, name) => {
-    const { t, readResults, click, openCards } = renderIn(language);
+    const { t, container, readResults, click, openCards } = renderIn(language);
     click('addRoute');
     openCards();
     expect(t('streckenaboModularPass')).toContain(name);
-    expect(readResults().split(t('streckenaboModularPass'))).toHaveLength(3);
+    // One card for each of the two routes, and the option with passes for them
+    expect(readResults().split(t('streckenaboModularPass'))).toHaveLength(4);
+    const cards = Array.from(container.querySelectorAll('button[aria-expanded="true"]'), card => card.parentElement!.textContent!);
+    expect(cards.filter(card => card.includes(t('streckenaboModularPass')))).toEqual([expect.stringContaining(`${t('streckenabo')} (`)]);
   });
 
   test.each<Language>(['en', ...translated])('should use the price to Geneva airport for its station in "%s"', language => {

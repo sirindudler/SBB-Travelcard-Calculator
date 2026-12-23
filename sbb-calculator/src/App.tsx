@@ -1863,6 +1863,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
                               {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(bikePrices.annualPass)}</div>}
                               {isEstimate && <div className="text-gray-600 text-xs">{t('streckenaboTotalEstimate')}</div>}
+                              <div className="text-gray-600 text-xs">{t('streckenaboModularPass')}</div>
                             </>
                           )}
 

@@ -320,6 +320,36 @@ describe('Texts in the other languages', () => {
     expect(await screen.findByText(new RegExp(t('pdfExtractedTotal')))).toHaveTextContent('CHF 51');
   });
 
+  describe('just after midnight in Switzerland', () => {
+    beforeEach(() => {
+      vi.stubEnv('TZ', 'Europe/Zurich');
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T00:30:00+01:00') });
+      mocks.save.mockReset();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    });
+
+    test('should look up the price for the next day', () => {
+      const open = vi.fn();
+      vi.stubGlobal('open', open);
+      const { enter, click } = renderIn('de');
+      click('lookupPrice');
+      enter('placeholderFrom', 'Bern');
+      enter('placeholderTo', 'Thun');
+      click('checkPrice');
+      expect(new URL(open.mock.calls[0][0]).searchParams.get('date')).toBe('"2026-12-24"');
+    });
+
+    test('should name the exported file after the current day', async () => {
+      const { click } = renderIn('de');
+      click('exportPdf');
+      await vi.waitFor(() => expect(mocks.save).toHaveBeenCalledWith('SBB_Abo-Vergleich_2026-12-23.pdf'), { timeout: 3000 });
+    });
+  });
+
   test('should name the exported file in the current language', async () => {
     const { click } = renderIn('de');
     click('exportPdf');

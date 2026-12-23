@@ -11,6 +11,7 @@ import { Faq } from './components/Faq';
 // Import new utilities (keeping existing functionality)
 import { RouteColorScheme, routeColorSchemes, getColorScheme } from './utils/colorSchemes';
 import { formatCurrency } from './utils/formatters';
+import { getLocalDate, getTomorrowInSwitzerland } from './utils/dates';
 import { parseSbbPdfText } from './utils/parseSbbPdf';
 
 // Types for better TypeScript
@@ -255,7 +256,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       }
 
       // Save the PDF
-      const fileName = `${t('exportPdfFileName')}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const fileName = `${t('exportPdfFileName')}_${getLocalDate()}.pdf`;
       pdf.save(fileName);
 
     } catch (error) {
@@ -478,10 +479,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   }, []);
 
   const generateSBBUrl = useCallback((from: string, to: string): string => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const dateStr = tomorrow.toISOString().split('T')[0]; // YYYY-MM-DD format
-    
+    const dateStr = getTomorrowInSwitzerland();
+
     const stops = [
       {
         value: "",

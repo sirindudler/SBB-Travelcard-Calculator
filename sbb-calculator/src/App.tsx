@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
-import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getHalbtaxPlusOptions, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
+import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
+import { BudgetFrequency, CalculationResults as FareResults, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateFareOptions, calculateRouteCost, findBreakEvenPoint } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { Faq } from './components/Faq';
@@ -13,36 +14,21 @@ import { parseSbbPdfText } from './utils/parseSbbPdf';
 
 // Types for better TypeScript
 type AgeGroup = PricingAgeGroup; // Use the same type from pricing
-type InputMode = 'simple' | 'direct' | 'pdf';
 
 // RouteColorScheme now imported from utils
 
-interface Route {
-  id: number;
+interface Route extends FareRoute {
   name: string;
   from: string;
   to: string;
-  trips: number | '';
-  cost: number | '';
-  isHalbtaxPrice: boolean;
   colorScheme: RouteColorScheme;
-  durationMonths: number;
-  frequencyType: 'weekly' | 'monthly';
-  isGANightEligible: boolean;
 }
 
-interface CalculationResults {
-  yearlySpendingFull: number;
-  halbtaxTicketCosts: number;
-  noAboTotal: number;
-  halbtaxTotal: number;
-  halbtaxPlusOptions: any[];
-  gaTotal: number;
-  gaMonthsUsed?: number;
-  gaIsMonthlyPricing?: boolean;
-  streckenabos: { route: Route, annualPrice: number, monthlyCost: number, isWorthwhile: boolean, isInValidRange: boolean }[];
-  options: any[];
-  bestOption: any;
+type NamedOption = SubscriptionOption & { name: string };
+
+interface CalculationResults extends FareResults<Route> {
+  options: NamedOption[];
+  bestOption: NamedOption;
 }
 
 // Remove duplicate interfaces - now imported from pricing.ts
@@ -106,7 +92,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   
   // Additional travel budget (for route-based input)
   const [additionalBudget, setAdditionalBudget] = useState<number | ''>(0);
-  const [additionalBudgetFrequency, setAdditionalBudgetFrequency] = useState<'weekly' | 'monthly' | 'yearly'>('yearly');
+  const [additionalBudgetFrequency, setAdditionalBudgetFrequency] = useState<BudgetFrequency>('yearly');
   const [additionalBudgetExpanded, setAdditionalBudgetExpanded] = useState<boolean>(false);
   const [additionalBudgetIsHalbtax, setAdditionalBudgetIsHalbtax] = useState<boolean>(false);
   const [additionalBudgetIsGANight, setAdditionalBudgetIsGANight] = useState<boolean>(false);
@@ -308,437 +294,53 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     }
   }, []);
 
-  // Calculate Streckenabo using linear regression formula
-  const calculateStreckenabo = (roundTripPrice: number): number => {
-    // Formula: AnnualPass(p) ≈ 173.5 * p - 2.44 * p²
-    // Valid for 4 ≤ p ≤ 50 CHF with ±5-10% accuracy
-    return Math.max(0, 173.5 * roundTripPrice - 2.44 * Math.pow(roundTripPrice, 2));
-  };
-
   // useCallback for functions passed to child components or used in effects
   const calculate = useCallback(() => {
-    // Calculate costs for the actual duration, not extrapolated to full year
-    let yearlySpendingFull: number;
-    if (inputMode === 'simple') {
-      yearlySpendingFull = routes.reduce((total, route) => {
-        const trips = typeof route.trips === 'number' ? route.trips : 0;
-        const cost = typeof route.cost === 'number' ? route.cost : 0;
-        // Calculate for actual duration based on frequency type
-        let actualRouteCost: number;
-        if (route.frequencyType === 'weekly') {
-          actualRouteCost = trips * cost * (route.durationMonths * 4.33); // 4.33 weeks per month average
-        } else {
-          actualRouteCost = trips * cost * route.durationMonths; // monthly frequency
+    const fareResults = calculateFareOptions({
+      age,
+      isFirstClass,
+      isNewCustomer: !hasExistingHalbtax,
+      getFreeHalbtax,
+      hasHundePass,
+      hasVeloPass,
+      allowHalbtaxPlusReload,
+      inputMode,
+      routes,
+      additionalBudget,
+      additionalBudgetFrequency,
+      additionalBudgetIsHalbtax,
+      additionalBudgetIsGANight,
+      yearlySpendingDirect,
+      directIsHalbtaxPrice,
+      pdfTotal,
+      pdfIsHalbtaxPrice
+    });
+
+    const getOptionName = (option: SubscriptionOption): string => {
+      switch (option.type) {
+        case 'none':
+          return t('noSubscription');
+        case 'halbtax':
+          return t('halbtaxOnly');
+        case 'halbtaxplus':
+          return t('halbtaxPlus', { credit: option.credit });
+        case 'ganight': {
+          const details = option.gaNightDetails;
+          if (details.complementary === 'halbtaxplus') {
+            return `${t('ganight')} + ${t('halbtaxOnly')} + ${t('halbtaxPlus', { credit: details.credit })}`;
+          }
+          return details.complementary === 'halbtax' ? `${t('ganight')} + ${t('halbtaxOnly')}` : t('ganight');
         }
-        return total + (route.isHalbtaxPrice ? actualRouteCost * 2 : actualRouteCost);
-      }, 0);
-      
-      // Add additional budget if present
-      if (additionalBudget && typeof additionalBudget === 'number' && additionalBudget > 0) {
-        let additionalCost: number;
-        const longestDuration = Math.max(...routes.map(route => route.durationMonths));
-        
-        switch (additionalBudgetFrequency) {
-          case 'weekly':
-            additionalCost = additionalBudget * (longestDuration * 4.33);
-            break;
-          case 'monthly':
-            additionalCost = additionalBudget * longestDuration;
-            break;
-          case 'yearly':
-            additionalCost = additionalBudget;
-            break;
-          default:
-            additionalCost = 0;
-        }
-        
-        yearlySpendingFull += additionalBudgetIsHalbtax ? additionalCost * 2 : additionalCost;
-      }
-    } else if (inputMode === 'direct') {
-      const directAmount = typeof yearlySpendingDirect === 'number' ? yearlySpendingDirect : 0;
-      yearlySpendingFull = directIsHalbtaxPrice ? directAmount * 2 : directAmount;
-    } else if (inputMode === 'pdf') {
-      const pdfAmount = pdfTotal || 0;
-      yearlySpendingFull = pdfIsHalbtaxPrice ? pdfAmount * 2 : pdfAmount;
-    } else {
-      yearlySpendingFull = 0;
-    }
-    
-    const halbtaxPrice = getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax);
-    const gaPrice = getGAPrice(age, isFirstClass);
-    
-    // Additional pass costs
-    const additionalPassCosts = (hasHundePass ? dogPrices.annualPass : 0) + (hasVeloPass ? bikePrices.annualPass : 0);
-    
-    // Option 1: Kein Abo
-    const noAboTotal = yearlySpendingFull + additionalPassCosts;
-    
-    // Option 2: Nur Halbtax
-    let halbtaxTicketCosts: number;
-    if (inputMode === 'simple') {
-      halbtaxTicketCosts = routes.reduce((total, route) => {
-        const trips = typeof route.trips === 'number' ? route.trips : 0;
-        const cost = typeof route.cost === 'number' ? route.cost : 0;
-        // Calculate for actual duration based on frequency type
-        let actualRouteCost: number;
-        if (route.frequencyType === 'weekly') {
-          actualRouteCost = trips * cost * (route.durationMonths * 4.33); // 4.33 weeks per month average
-        } else {
-          actualRouteCost = trips * cost * route.durationMonths; // monthly frequency
-        }
-        return total + (route.isHalbtaxPrice ? actualRouteCost : actualRouteCost / 2);
-      }, 0);
-      
-      // Add additional budget halbtax costs if present
-      if (additionalBudget && typeof additionalBudget === 'number' && additionalBudget > 0) {
-        let additionalCost: number;
-        const longestDuration = Math.max(...routes.map(route => route.durationMonths));
-        
-        switch (additionalBudgetFrequency) {
-          case 'weekly':
-            additionalCost = additionalBudget * (longestDuration * 4.33);
-            break;
-          case 'monthly':
-            additionalCost = additionalBudget * longestDuration;
-            break;
-          case 'yearly':
-            additionalCost = additionalBudget;
-            break;
-          default:
-            additionalCost = 0;
-        }
-        
-        halbtaxTicketCosts += additionalBudgetIsHalbtax ? additionalCost : additionalCost / 2;
-      }
-    } else if (inputMode === 'direct') {
-      const directAmount = typeof yearlySpendingDirect === 'number' ? yearlySpendingDirect : 0;
-      halbtaxTicketCosts = directIsHalbtaxPrice ? directAmount : directAmount / 2;
-    } else if (inputMode === 'pdf') {
-      const pdfAmount = pdfTotal || 0;
-      halbtaxTicketCosts = pdfIsHalbtaxPrice ? pdfAmount : pdfAmount / 2;
-    } else {
-      halbtaxTicketCosts = 0;
-    }
-    const halbtaxTotal = halbtaxTicketCosts + halbtaxPrice + additionalPassCosts;
-    
-    // Option 3: Halbtax Plus (alle Varianten) - mit Nachladung
-    // Map all age groups to Halbtax PLUS categories: 'jugend' (6-24.99 years) or 'erwachsene' (25+ years)
-    const getHalbtaxPlusCategory = (ageGroup: AgeGroup): 'jugend' | 'erwachsene' | null => {
-      switch (ageGroup) {
-        case 'kind':           // 6-16 years -> jugend category
-        case 'jugend':         // 16-25 years -> jugend category
-          return 'jugend';
-        case 'fuenfundzwanzig': // 25 years -> erwachsene category
-        case 'erwachsene':      // 26-64/65 years -> erwachsene category
-        case 'senior':          // 64+/65+ years -> erwachsene category
-        case 'behinderung':     // disability -> erwachsene category
-          return 'erwachsene';
-        default:
-          return null;
+        case 'ga':
+          return fareResults.gaMonthsUsed ? `${t('ga')} (${fareResults.gaMonthsUsed} months)` : t('ga');
       }
     };
-    
-    const halbtaxPlusCategory = getHalbtaxPlusCategory(age);
-    const halbtaxPlusAvailable = halbtaxPlusCategory !== null;
-    const halbtaxPlusOptions = halbtaxPlusAvailable 
-      ? Object.entries(getHalbtaxPlusOptions(halbtaxPlusCategory!)).map(([credit, data]) => {
-      const creditAmount = data.credit;
-      const packageCost = data.cost;
-      
-      if (halbtaxTicketCosts <= creditAmount) {
-        // All costs covered by initial credit
-        // Account for SBB's reimbursement policy: unused customer deposit gets refunded
-        const customerDeposit = packageCost;
-        const usedFromDeposit = Math.min(halbtaxTicketCosts, customerDeposit);
-        const refundAmount = customerDeposit - usedFromDeposit;
-        const effectivePackageCost = customerDeposit - refundAmount; // This equals usedFromDeposit
-        const total = effectivePackageCost + halbtaxPrice + additionalPassCosts;
-        return {
-          credit: parseInt(credit),
-          cost: packageCost,
-          total: total,
-          coveredByCredit: halbtaxTicketCosts,
-          remainingCosts: 0,
-          reloadCount: 0,
-          reloadCost: 0,
-          halbtaxTicketsAfterCredit: 0,
-          effectiveCost: effectivePackageCost,
-          refundAmount: refundAmount
-        };
-      } else {
-        // More costs than initial credit
-        const remainingAfterFirst = halbtaxTicketCosts - creditAmount;
-        
-        if (allowHalbtaxPlusReload) {
-          // Original logic: reload Halbtax PLUS packages
-          const reloadCount = Math.ceil(remainingAfterFirst / creditAmount);
-          const lastReloadUsage = remainingAfterFirst % creditAmount || creditAmount;
-          
-          let totalReloadCost = 0;
-          for (let i = 0; i < reloadCount; i++) {
-            if (i === reloadCount - 1) {
-              const usageRatio = lastReloadUsage / creditAmount;
-              totalReloadCost += packageCost * usageRatio;
-            } else {
-              totalReloadCost += packageCost;
-            }
-          }
-          
-          const total = packageCost + halbtaxPrice + totalReloadCost + additionalPassCosts;
-          
-          return {
-            credit: parseInt(credit),
-            cost: packageCost,
-            total: total,
-            coveredByCredit: creditAmount,
-            remainingCosts: remainingAfterFirst,
-            reloadCount: reloadCount,
-            reloadCost: totalReloadCost,
-            lastReloadUsage: lastReloadUsage,
-            lastReloadRatio: lastReloadUsage / creditAmount,
-            halbtaxTicketsAfterCredit: 0,
-            effectiveCost: packageCost,
-            refundAmount: 0
-          };
-        } else {
-          // New logic: use initial credit + regular Halbtax tickets for remaining
-          const total = packageCost + halbtaxPrice + remainingAfterFirst + additionalPassCosts;
-          
-          return {
-            credit: parseInt(credit),
-            cost: packageCost,
-            total: total,
-            coveredByCredit: creditAmount,
-            remainingCosts: remainingAfterFirst,
-            reloadCount: 0,
-            reloadCost: 0,
-            halbtaxTicketsAfterCredit: remainingAfterFirst,
-            effectiveCost: packageCost,
-            refundAmount: 0
-          };
-        }
-      }
-    })
-      : [];
-    
-    // Option 4: GA - Compare annual vs monthly pricing based on longest route duration
-    let gaTotal = gaPrice + additionalPassCosts;
-    let gaMonthsUsed: number | undefined;
-    let gaIsMonthlyPricing = false;
-    
-    if (inputMode === 'simple' && routes.length > 0) {
-      // Find the longest duration route
-      const longestDuration = Math.max(...routes.map(route => route.durationMonths));
-      // Monthly GA has a 6-month minimum contract
-      const billedMonths = Math.max(longestDuration, 6);
-      const monthlyGAPrice = getMonthlyGAPrice(age, isFirstClass);
-      const monthlyTotal = monthlyGAPrice * billedMonths;
+    const withName = (option: SubscriptionOption): NamedOption => ({ ...option, name: getOptionName(option) });
 
-      // Use monthly pricing if it's cheaper than annual
-      if (monthlyTotal < gaPrice) {
-        gaTotal = monthlyTotal + additionalPassCosts;
-        gaMonthsUsed = billedMonths;
-        gaIsMonthlyPricing = true;
-      }
-    }
-    
-    // Option 5: GA Night calculation with best complementary option
-    let gaNightBestOption = null;
-    
-    if (inputMode === 'simple' && isGANightEligible(age, isFirstClass)) {
-      // Check if any routes or additional budget are GA Night eligible
-      const hasGANightRoutes = routes.some(route => route.isGANightEligible);
-      const hasGANightBudget = additionalBudget && typeof additionalBudget === 'number' && additionalBudget > 0 && additionalBudgetIsGANight;
-      
-      if (hasGANightRoutes || hasGANightBudget) {
-        // Calculate costs not covered by GA Night (full price)
-        const nonCoveredFullCosts = routes.reduce((total, route) => {
-          if (route.isGANightEligible) {
-            return total; // Covered by GA Night, costs 0
-          } else {
-            const trips = typeof route.trips === 'number' ? route.trips : 0;
-            const cost = typeof route.cost === 'number' ? route.cost : 0;
-            let actualRouteCost: number;
-            if (route.frequencyType === 'weekly') {
-              actualRouteCost = trips * cost * (route.durationMonths * 4.33);
-            } else {
-              actualRouteCost = trips * cost * route.durationMonths;
-            }
-            return total + (route.isHalbtaxPrice ? actualRouteCost * 2 : actualRouteCost);
-          }
-        }, 0);
-        
-        // Add non-covered additional budget costs
-        let nonCoveredAdditionalCosts = 0;
-        if (additionalBudget && typeof additionalBudget === 'number' && additionalBudget > 0 && !additionalBudgetIsGANight) {
-          const longestDuration = Math.max(...routes.map(route => route.durationMonths));
-          switch (additionalBudgetFrequency) {
-            case 'weekly':
-              nonCoveredAdditionalCosts = additionalBudget * (longestDuration * 4.33);
-              break;
-            case 'monthly':
-              nonCoveredAdditionalCosts = additionalBudget * longestDuration;
-              break;
-            case 'yearly':
-              nonCoveredAdditionalCosts = additionalBudget;
-              break;
-          }
-          nonCoveredAdditionalCosts = additionalBudgetIsHalbtax ? nonCoveredAdditionalCosts * 2 : nonCoveredAdditionalCosts;
-        }
-        
-        const totalNonCoveredCosts = nonCoveredFullCosts + nonCoveredAdditionalCosts;
-        const gaNightPrice = getGANightPrice();
-        
-        if (totalNonCoveredCosts > 0) {
-          // Test different options for non-covered costs
-          const gaNightOptions = [];
-          
-          // Option A: GA Night + Full price for non-covered
-          gaNightOptions.push({
-            total: gaNightPrice + totalNonCoveredCosts + additionalPassCosts,
-            name: `${t('ganight')}`,
-            complementary: null,
-            nonCoveredCosts: totalNonCoveredCosts
-          });
-          
-          // Option B: GA Night + Halbtax
-          const halbtaxPrice = getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax);
-          gaNightOptions.push({
-            total: gaNightPrice + halbtaxPrice + (totalNonCoveredCosts / 2) + additionalPassCosts,
-            name: `${t('ganight')} + ${t('halbtaxOnly')}`,
-            complementary: 'halbtax',
-            halbtaxPrice: halbtaxPrice,
-            nonCoveredCosts: totalNonCoveredCosts / 2
-          });
-          
-          // Option C: GA Night + Halbtax + Halbtax Plus variants (most optimal)
-          if (age === 'jugend' || age === 'erwachsene') {
-            const halbtaxPlusOptions = getHalbtaxPlusOptions(age);
-            Object.entries(halbtaxPlusOptions).forEach(([credit, option]) => {
-              const creditAmount = parseInt(credit);
-              // Include base Halbtax for 50% discount on all non-covered costs
-              let totalCost = gaNightPrice + halbtaxPrice + option.cost + additionalPassCosts;
-              let coveredByCredit = Math.min(totalNonCoveredCosts / 2, creditAmount);
-              let remainingCosts = (totalNonCoveredCosts / 2) - coveredByCredit;
-              
-              let reloadCost = 0;
-              let reloadCount = 0;
-              let lastReloadRatio = 0;
-              
-              if (remainingCosts > 0 && allowHalbtaxPlusReload) {
-                reloadCount = Math.floor(remainingCosts / creditAmount);
-                const finalRemainder = remainingCosts % creditAmount;
-                if (finalRemainder > 0) {
-                  reloadCount += 1;
-                  lastReloadRatio = finalRemainder / creditAmount;
-                }
-                reloadCost = (reloadCount - (finalRemainder > 0 ? 1 : 0)) * option.cost + 
-                           (finalRemainder > 0 ? option.cost * lastReloadRatio : 0);
-                totalCost += reloadCost;
-              } else if (remainingCosts > 0) {
-                totalCost += remainingCosts;
-              }
-              
-              gaNightOptions.push({
-                total: totalCost,
-                name: `${t('ganight')} + ${t('halbtaxOnly')} + ${t('halbtaxPlus', { credit })}`,
-                complementary: 'halbtaxplus',
-                credit: creditAmount,
-                halbtaxPrice: halbtaxPrice,
-                halbtaxPlusCost: option.cost,
-                coveredByCredit,
-                reloadCost,
-                reloadCount,
-                lastReloadRatio,
-                remainingCosts: allowHalbtaxPlusReload ? 0 : remainingCosts
-              });
-            });
-          }
-          
-          // Find the best option
-          gaNightBestOption = gaNightOptions.reduce((best, current) => 
-            current.total < best.total ? current : best
-          );
-        } else {
-          // No non-covered costs, just GA Night
-          gaNightBestOption = {
-            total: gaNightPrice + additionalPassCosts,
-            name: t('ganight'),
-            complementary: null,
-            nonCoveredCosts: 0
-          };
-        }
-      }
-    }
-    
-    // Option 6: Streckenabo calculations (only for simple input mode with individual routes)
-    const streckenabos = inputMode === 'simple' ? routes.map(route => {
-      const cost = typeof route.cost === 'number' ? route.cost : 0;
-      const trips = typeof route.trips === 'number' ? route.trips : 0;
-      const actualCost = route.isHalbtaxPrice ? cost * 2 : cost;
-      const annualPrice = calculateStreckenabo(actualCost);
-      const monthlyCost = annualPrice / 12;
-      const actualRouteSpending = route.frequencyType === 'weekly' 
-        ? trips * actualCost * (route.durationMonths * 4.33) 
-        : trips * actualCost * route.durationMonths;
-      const isWorthwhile = annualPrice < actualRouteSpending && actualCost >= 4 && actualCost <= 50;
-      const isInValidRange = actualCost >= 4 && actualCost <= 50;
-      
-      return {
-        route,
-        annualPrice,
-        monthlyCost,
-        isWorthwhile,
-        isInValidRange
-      };
-    }) : [];
-    
-    // Calculate duration information for point-to-point tickets
-    const longestDuration = inputMode === 'simple' && routes.length > 0 
-      ? Math.max(...routes.map(route => route.durationMonths))
-      : undefined;
-    
-    // Beste Option finden
-    const options = [
-      { name: t('noSubscription'), total: noAboTotal, type: 'none' },
-      { name: t('halbtaxOnly'), total: halbtaxTotal, type: 'halbtax' },
-      ...halbtaxPlusOptions.map(opt => ({ 
-        name: t('halbtaxPlus', { credit: opt.credit }), 
-        total: opt.total, 
-        type: 'halbtaxplus',
-        credit: opt.credit,
-        details: opt
-      })),
-      ...(gaNightBestOption !== null ? [{ 
-        name: gaNightBestOption.name, 
-        total: gaNightBestOption.total, 
-        type: 'ganight',
-        gaNightDetails: gaNightBestOption
-      }] : []),
-      { 
-        name: gaIsMonthlyPricing && gaMonthsUsed ? `${t('ga')} (${gaMonthsUsed} months)` : t('ga'), 
-        total: gaTotal, 
-        type: 'ga' 
-      }
-    ];
-    
-    const bestOption = options.reduce((best, current) => 
-      current.total < best.total ? current : best
-    );
-    
-    
     setResults({
-      yearlySpendingFull,
-      halbtaxTicketCosts,
-      noAboTotal,
-      halbtaxTotal,
-      halbtaxPlusOptions,
-      gaTotal,
-      gaMonthsUsed,
-      gaIsMonthlyPricing,
-      streckenabos,
-      options,
-      bestOption
+      ...fareResults,
+      options: fareResults.options.map(withName),
+      bestOption: withName(fareResults.bestOption)
     });
   }, [age, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, t, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
 
@@ -1415,11 +1017,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       {t('routeNamedCost', {
                         name: (route.from && route.to) ? t('routeFromTo', { from: route.from, to: route.to }) : (route.name?.trim() || `${t('route')} ${index + 1}`),
                         months: route.durationMonths.toString(),
-                        cost: formatCurrency(
-                          route.frequencyType === 'weekly' 
-                            ? (typeof route.trips === 'number' ? route.trips : 0) * (typeof route.cost === 'number' ? route.cost : 0) * (route.durationMonths * 4.33)
-                            : (typeof route.trips === 'number' ? route.trips : 0) * (typeof route.cost === 'number' ? route.cost : 0) * route.durationMonths
-                        )
+                        cost: formatCurrency(calculateRouteCost(route))
                       })}
                       {route.isHalbtaxPrice && <span className="text-orange-700 ml-2 block sm:inline mt-1 sm:mt-0">✨ {t('alreadyHalbtaxPrice')}</span>}
                     </div>
@@ -1579,34 +1177,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <Calculator className="w-3 h-3 sm:w-4 sm:h-4" />
                   </div>
                   <span className="font-bold text-white text-base sm:text-lg tabular">
-                    {t('totalTravelCosts', { cost: formatCurrency((() => {
-                      const routesCost = routes.reduce((total, route) => {
-                        const trips = typeof route.trips === 'number' ? route.trips : 0;
-                        const cost = typeof route.cost === 'number' ? route.cost : 0;
-                        return total + (route.frequencyType === 'weekly' 
-                          ? trips * cost * (route.durationMonths * 4.33)
-                          : trips * cost * route.durationMonths);
-                      }, 0);
-                      
-                      // Add additional budget if present
-                      let additionalCost = 0;
-                      if (additionalBudget && typeof additionalBudget === 'number' && additionalBudget > 0) {
-                        const longestDuration = Math.max(...routes.map(route => route.durationMonths));
-                        switch (additionalBudgetFrequency) {
-                          case 'weekly':
-                            additionalCost = additionalBudget * (longestDuration * 4.33);
-                            break;
-                          case 'monthly':
-                            additionalCost = additionalBudget * longestDuration;
-                            break;
-                          case 'yearly':
-                            additionalCost = additionalBudget;
-                            break;
-                        }
-                      }
-                      
-                      return routesCost + additionalCost;
-                    })()) })}
+                    {t('totalTravelCosts', {
+                      cost: formatCurrency(
+                        routes.reduce((total, route) => total + calculateRouteCost(route), 0)
+                        + calculateAdditionalBudgetCost({ routes, additionalBudget, additionalBudgetFrequency })
+                      )
+                    })}
                   </span>
                 </div>
                 <div className="text-xs sm:text-sm text-amber-700">
@@ -2282,127 +1858,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                   </div>
                   <div className="space-y-3 sm:space-y-4 text-xs sm:text-sm">
                     {(() => {
-                      // Calculate actual breakeven by testing different annual travel costs
-                      // to find when each option becomes the best
-                      
-                      const calculateTotalForTravelCost = (annualTravelCost: number) => {
-                        const halbtaxPrice = getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax);
-                        const gaPrice = getGAPrice(age, isFirstClass);
-                        
-                        // No subscription
-                        const noAboTotal = annualTravelCost;
-                        
-                        // Halbtax
-                        const halbtaxTicketCosts = annualTravelCost * 0.5;
-                        const halbtaxTotal = halbtaxPrice + halbtaxTicketCosts;
-                        
-                        // Halbtax Plus options - use same mapping as main app
-                        const getHalbtaxPlusCategory = (ageGroup: AgeGroup): 'jugend' | 'erwachsene' | null => {
-                          switch (ageGroup) {
-                            case 'kind':           // 6-16 years -> jugend category
-                            case 'jugend':         // 16-25 years -> jugend category
-                              return 'jugend';
-                            case 'fuenfundzwanzig': // 25 years -> erwachsene category
-                            case 'erwachsene':      // 26-64/65 years -> erwachsene category
-                            case 'senior':          // 64+/65+ years -> erwachsene category
-                            case 'behinderung':     // disability -> erwachsene category
-                              return 'erwachsene';
-                            default:
-                              return null;
-                          }
-                        };
-                        const halbtaxPlusCategory = getHalbtaxPlusCategory(age);
-                        const halbtaxPlusOptions = halbtaxPlusCategory 
-                          ? Object.entries(getHalbtaxPlusOptions(halbtaxPlusCategory)).map(([credit, data]) => ({
-                              credit: parseInt(credit),
-                              cost: data.cost
-                            }))
-                          : [];
-                        const halbtaxPlusResults = halbtaxPlusOptions.map((option: {credit: number, cost: number}) => {
-                          if (halbtaxTicketCosts <= option.credit) {
-                            // All costs covered by initial credit
-                            // Account for SBB's reimbursement policy: unused customer deposit gets refunded
-                            const customerDeposit = option.cost;
-                            const usedFromDeposit = Math.min(halbtaxTicketCosts, customerDeposit);
-                            const refundAmount = customerDeposit - usedFromDeposit;
-                            const effectivePackageCost = customerDeposit - refundAmount; // This equals usedFromDeposit
-                            const totalCost = effectivePackageCost + halbtaxPrice;
-                            return { ...option, totalCost };
-                          } else {
-                            // More costs than initial credit
-                            const remainingAfterFirst = halbtaxTicketCosts - option.credit;
-                            
-                            if (allowHalbtaxPlusReload) {
-                              // Use same logic as main app
-                              const reloadCount = Math.ceil(remainingAfterFirst / option.credit);
-                              const lastReloadUsage = remainingAfterFirst % option.credit || option.credit;
-                              
-                              let totalReloadCost = 0;
-                              for (let i = 0; i < reloadCount; i++) {
-                                if (i === reloadCount - 1) {
-                                  const usageRatio = lastReloadUsage / option.credit;
-                                  totalReloadCost += option.cost * usageRatio;
-                                } else {
-                                  totalReloadCost += option.cost;
-                                }
-                              }
-                              
-                              const totalCost = option.cost + halbtaxPrice + totalReloadCost;
-                              return { ...option, totalCost };
-                            } else {
-                              // Use initial credit + regular Halbtax tickets for remaining
-                              const totalCost = option.cost + halbtaxPrice + remainingAfterFirst;
-                              return { ...option, totalCost };
-                            }
-                          }
-                        });
-                        
-                        // GA
-                        const gaTotal = gaPrice;
-                        
-                        // Find best option
-                        const allOptions = [
-                          { name: 'No Subscription', total: noAboTotal, type: 'none' },
-                          { name: 'Halbtax', total: halbtaxTotal, type: 'halbtax' },
-                          ...halbtaxPlusResults.map((hp: {credit: number, totalCost: number}) => ({ name: `Halbtax Plus ${hp.credit}`, total: hp.totalCost, type: 'halbtaxplus' })),
-                          { name: 'GA', total: gaTotal, type: 'ga' }
-                        ];
-                        
-                        return allOptions.reduce((best, current) => 
-                          current.total < best.total ? current : best
-                        );
-                      };
-                      
-                      // Binary search to find breakeven points
-                      const findBreakevenPoint = (targetType: string, maxCost = 20000, precision = 10) => {
-                        let low = 0, high = maxCost;
-                        let bestPoint = null;
-                        
-                        while (high - low > precision) {
-                          const mid = Math.floor((low + high) / 2);
-                          const bestOption = calculateTotalForTravelCost(mid);
-                          
-                          if (bestOption.type === targetType) {
-                            bestPoint = mid;
-                            high = mid;
-                          } else {
-                            low = mid;
-                          }
-                        }
-                        
-                        // Fine-tune to find exact point
-                        for (let cost = Math.max(0, (bestPoint || low) - precision); cost <= Math.min(maxCost, (bestPoint || high) + precision); cost += 1) {
-                          const bestOption = calculateTotalForTravelCost(cost);
-                          if (bestOption.type === targetType) {
-                            return cost;
-                          }
-                        }
-                        
-                        return bestPoint;
-                      };
-                      
-                      const actualHalbtaxBreakeven = findBreakevenPoint('halbtax');
-                      const actualGABreakeven = findBreakevenPoint('ga');
+                      // Find the travel cost at which each option becomes the best
+                      const breakEvenSettings = { age, isFirstClass, isNewCustomer: !hasExistingHalbtax, getFreeHalbtax, allowHalbtaxPlusReload };
+                      const actualHalbtaxBreakeven = findBreakEvenPoint('halbtax', breakEvenSettings);
+                      const actualGABreakeven = findBreakEvenPoint('ga', breakEvenSettings);
                       
                       return (
                         <div className="space-y-4">

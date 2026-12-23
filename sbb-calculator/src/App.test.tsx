@@ -1,0 +1,72 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
+import App from './App';
+import { translations } from './translations';
+
+// The PDF library needs browser features that jsdom does not have
+vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {} }));
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const text = translations.en;
+
+const renderApp = () => {
+  const { container } = render(<MemoryRouter><App /></MemoryRouter>);
+  const section = container.querySelector<HTMLElement>('[data-results-section]')!;
+  // The thousands separator depends on the ICU version
+  const read = (element: Element | null) => element?.textContent?.replace('’', "'");
+  return {
+    readResults: () => read(section),
+    readOptions: () => Array.from(section.querySelectorAll('button[aria-expanded] .tabular')).map(price => [
+      read(price.closest('button')!.querySelector('h3 span')),
+      read(price)
+    ])
+  };
+};
+
+describe('Calculator results', () => {
+  test('should show the calculated options for the default route', () => {
+    const { readOptions } = renderApp();
+    // Two round trips a week for CHF 20
+    expect(readOptions()).toEqual([
+      [text.noSubscription, "CHF 2'078"],
+      [text.halbtaxOnly, "CHF 1'234"],
+      [text.halbtaxPlus.replace('{credit}', '1000'), "CHF 1'026"],
+      [text.halbtaxPlus.replace('{credit}', '2000'), "CHF 1'234"],
+      [text.halbtaxPlus.replace('{credit}', '3000'), "CHF 1'234"],
+      [text.ga, "CHF 4'095"]
+    ]);
+  });
+
+  test('should recalculate when the age group, the travel and the input mode change', () => {
+    const { readOptions } = renderApp();
+    fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'jugend' } });
+    fireEvent.click(screen.getByLabelText(text.ganightCheckbox));
+    expect(readOptions()).toContainEqual([text.ganight, 'CHF 99']);
+
+    fireEvent.click(screen.getByRole('tab', { name: text.directInput }));
+    expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 2'500"]);
+    expect(readOptions()).toHaveLength(6);
+  });
+
+  test('should name the monthly GA and show its billed months', () => {
+    const { readOptions } = renderApp();
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });
+    expect(readOptions()).toContainEqual([`${text.ga} (7 months)`, "CHF 2'555"]);
+  });
+
+  test('should show the GA break-even point', () => {
+    const { readResults } = renderApp();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalInfo) }));
+    expect(readResults()).toContain("CHF 11'143");
+  });
+});

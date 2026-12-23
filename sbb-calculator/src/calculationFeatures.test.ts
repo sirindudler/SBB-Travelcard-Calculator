@@ -1,0 +1,374 @@
+import {
+  CalculationResults,
+  calculateAdditionalBudgetCost,
+  calculateFareOptions,
+  calculateRouteCost,
+  calculateStreckenabo,
+  findBreakEvenPoint,
+  GANightDetails,
+  SubscriptionSettings
+} from './calculationUtils';
+import { makeInputs, makeRoute } from './calculationTestHelpers';
+import { AgeGroup } from './pricing';
+
+const totals = (results: CalculationResults) =>
+  results.options.map(option => [option.type, Math.round(option.total * 100) / 100]);
+
+const gaNightOf = (results: CalculationResults): GANightDetails | undefined => {
+  const option = results.options.find(o => o.type === 'ganight');
+  return option?.type === 'ganight' ? option.gaNightDetails : undefined;
+};
+
+describe('Route costs', () => {
+  test('should count 4.33 weeks per month for weekly trips', () => {
+    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20 }))).toBeCloseTo(2078.4, 6);
+    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20, durationMonths: 3 }))).toBeCloseTo(519.6, 6);
+  });
+
+  test('should count monthly trips once per month', () => {
+    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20, frequencyType: 'monthly' }))).toBe(480);
+    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20, frequencyType: 'monthly', durationMonths: 5 }))).toBe(200);
+  });
+
+  test('should return the price as entered, also for Halbtax prices', () => {
+    expect(calculateRouteCost(makeRoute({ trips: 2, cost: 20, frequencyType: 'monthly', isHalbtaxPrice: true }))).toBe(480);
+  });
+
+  test('should treat cleared fields as zero', () => {
+    expect(calculateRouteCost(makeRoute({ trips: '' }))).toBe(0);
+    expect(calculateRouteCost(makeRoute({ cost: '' }))).toBe(0);
+  });
+});
+
+describe('Additional budget', () => {
+  const routes = [makeRoute({ durationMonths: 3 }), makeRoute({ id: 2, durationMonths: 8 })];
+  const budget = (additionalBudget: number | '', additionalBudgetFrequency: 'weekly' | 'monthly' | 'yearly') =>
+    calculateAdditionalBudgetCost({ routes, additionalBudget, additionalBudgetFrequency });
+
+  test('should run as long as the longest route, unless it is yearly', () => {
+    expect(budget(100, 'weekly')).toBeCloseTo(3464, 6); // 100 * 8 * 4.33
+    expect(budget(100, 'monthly')).toBe(800);
+    expect(budget(100, 'yearly')).toBe(100);
+  });
+
+  test('should ignore empty, zero and negative budgets', () => {
+    expect(budget('', 'monthly')).toBe(0);
+    expect(budget(0, 'monthly')).toBe(0);
+    expect(budget(-50, 'monthly')).toBe(0);
+  });
+
+  test('should add to the travel costs and respect Halbtax prices', () => {
+    const inputs = makeInputs({ routes: [{ trips: 10, cost: 10, frequencyType: 'monthly' }], additionalBudget: 300 });
+    const fullPrice = calculateFareOptions(inputs);
+    expect(fullPrice.yearlySpendingFull).toBe(1500); // 1200 + 300
+    expect(fullPrice.halbtaxTicketCosts).toBe(750);
+
+    const halbtaxPrice = calculateFareOptions({ ...inputs, additionalBudgetIsHalbtax: true });
+    expect(halbtaxPrice.yearlySpendingFull).toBe(1800); // 1200 + 2 * 300
+    expect(halbtaxPrice.halbtaxTicketCosts).toBe(900);
+  });
+
+  test('should only count for routes, not for other input modes', () => {
+    const result = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 1000, additionalBudget: 300 }));
+    expect(result.yearlySpendingFull).toBe(1000);
+  });
+});
+
+describe('Direct and PDF amounts', () => {
+  test('should double a direct amount entered at Halbtax price', () => {
+    const result = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 1500, directIsHalbtaxPrice: true }));
+    expect(result.yearlySpendingFull).toBe(3000);
+    expect(result.halbtaxTicketCosts).toBe(1500);
+  });
+
+  test('should treat a cleared direct amount as zero', () => {
+    expect(calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: '' })).yearlySpendingFull).toBe(0);
+  });
+
+  test('should use the PDF total in PDF mode', () => {
+    const inputs = makeInputs({ inputMode: 'pdf', pdfTotal: 1200.5, yearlySpendingDirect: 9999 });
+    expect(calculateFareOptions(inputs).yearlySpendingFull).toBe(1200.5);
+    expect(calculateFareOptions({ ...inputs, pdfIsHalbtaxPrice: true }).yearlySpendingFull).toBe(2401);
+    expect(calculateFareOptions({ ...inputs, pdfTotal: null }).yearlySpendingFull).toBe(0);
+  });
+});
+
+describe('Halbtax and passes', () => {
+  test('should charge nothing for a free Halbtax', () => {
+    const result = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 3000, getFreeHalbtax: true }));
+    expect(result.halbtaxTotal).toBe(1500);
+    expect(result.halbtaxPlusOptions[0].total).toBe(1200); // 800 + half a reload
+  });
+
+  test('should add dog and bike passes to every option', () => {
+    const inputs = makeInputs({
+      age: 'jugend',
+      routes: [{ trips: 2, cost: 30, isGANightEligible: true }, { id: 2, trips: 1, cost: 60 }]
+    });
+    const without = totals(calculateFareOptions(inputs));
+    const plus = (amount: number) => without.map(([type, total]) => [type, expect.closeTo((total as number) + amount, 1)]);
+
+    expect(without).toHaveLength(7);
+    expect(totals(calculateFareOptions({ ...inputs, hasHundePass: true }))).toEqual(plus(370));
+    expect(totals(calculateFareOptions({ ...inputs, hasVeloPass: true }))).toEqual(plus(280));
+    expect(totals(calculateFareOptions({ ...inputs, hasHundePass: true, hasVeloPass: true }))).toEqual(plus(650));
+  });
+
+  test('should leave the passes out of the travel costs', () => {
+    const result = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 1000, hasHundePass: true }));
+    expect(result.yearlySpendingFull).toBe(1000);
+    expect(result.noAboTotal).toBe(1370);
+  });
+});
+
+describe('Halbtax Plus refund', () => {
+  test('should refund the unused deposit, but not the bonus', () => {
+    // CHF 500 of tickets: the adult package for CHF 800 gives back CHF 300
+    const [small] = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 1000 })).halbtaxPlusOptions;
+    expect(small).toMatchObject({ credit: 1000, cost: 800, effectiveCost: 500, refundAmount: 300, coveredByCredit: 500, total: 695 });
+
+    // CHF 900 of tickets: the deposit is used up, only bonus credit is left
+    const [large] = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 1800 })).halbtaxPlusOptions;
+    expect(large).toMatchObject({ effectiveCost: 800, refundAmount: 0, coveredByCredit: 900, total: 995 });
+  });
+
+  test('should prefer the plain Halbtax when a package only costs as much as the tickets', () => {
+    const result = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 1000 }));
+    expect(result.bestOption.type).toBe('halbtax');
+    expect(result.bestOption.total).toBe(695);
+  });
+});
+
+describe('GA prices', () => {
+  const gaFor = (durationMonths: number, overrides = {}) => {
+    const { gaTotal, gaMonthsUsed, gaIsMonthlyPricing } = calculateFareOptions(makeInputs({ routes: [{ durationMonths }], ...overrides }));
+    return { gaTotal, gaMonthsUsed, gaIsMonthlyPricing };
+  };
+
+  test('should bill at least six months of the monthly GA', () => {
+    expect(gaFor(1)).toEqual({ gaTotal: 2190, gaMonthsUsed: 6, gaIsMonthlyPricing: true });
+    expect(gaFor(6)).toEqual({ gaTotal: 2190, gaMonthsUsed: 6, gaIsMonthlyPricing: true });
+  });
+
+  test('should use the monthly GA while it is cheaper than the annual one', () => {
+    expect(gaFor(11)).toEqual({ gaTotal: 4015, gaMonthsUsed: 11, gaIsMonthlyPricing: true });
+    expect(gaFor(12)).toEqual({ gaTotal: 4095, gaMonthsUsed: undefined, gaIsMonthlyPricing: false });
+  });
+
+  test('should go by the longest route', () => {
+    const result = calculateFareOptions(makeInputs({ routes: [{ durationMonths: 2 }, { id: 2, durationMonths: 9 }] }));
+    expect(result.gaMonthsUsed).toBe(9);
+  });
+
+  test.each<[AgeGroup, number, number, number, number]>([
+    ['kind', 1020, 1620, 1780, 2955],
+    ['jugend', 1590, 2490, 2875, 4610],
+    ['fuenfundzwanzig', 1890, 2970, 3535, 5730],
+    ['erwachsene', 2190, 3510, 4095, 6770],
+    ['senior', 1770, 2790, 3260, 5260],
+    ['behinderung', 1470, 2280, 2725, 4320]
+  ])('should price six months and a year for %s in both classes', (age, halfSecond, halfFirst, yearSecond, yearFirst) => {
+    expect(gaFor(6, { age }).gaTotal).toBe(halfSecond);
+    expect(gaFor(6, { age, isFirstClass: true }).gaTotal).toBe(halfFirst);
+    expect(gaFor(12, { age }).gaTotal).toBe(yearSecond);
+    expect(gaFor(12, { age, isFirstClass: true }).gaTotal).toBe(yearFirst);
+  });
+
+  test('should use the annual GA when no duration is known', () => {
+    const result = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 5000, routes: [{ durationMonths: 6 }] }));
+    expect(result.gaTotal).toBe(4095);
+    expect(result.gaIsMonthlyPricing).toBe(false);
+  });
+});
+
+describe('GA Night', () => {
+  const nightRoute = { trips: 2, cost: 30, isGANightEligible: true };
+  const dayRoute = (cost: number) => ({ id: 2, trips: 10, cost, frequencyType: 'monthly' as const });
+
+  test('should only be offered under 25, in 2nd class and for marked travel', () => {
+    const offered = (overrides: Parameters<typeof makeInputs>[0]) =>
+      gaNightOf(calculateFareOptions(makeInputs({ age: 'jugend', routes: [nightRoute], ...overrides }))) !== undefined;
+
+    expect(offered({})).toBe(true);
+    expect(offered({ age: 'kind' })).toBe(true);
+    expect(offered({ age: 'fuenfundzwanzig' })).toBe(false);
+    expect(offered({ age: 'erwachsene' })).toBe(false);
+    expect(offered({ isFirstClass: true })).toBe(false);
+    expect(offered({ routes: [{}] })).toBe(false);
+    expect(offered({ inputMode: 'direct', yearlySpendingDirect: 1000 })).toBe(false);
+    expect(offered({ routes: [{}], additionalBudget: 500, additionalBudgetIsGANight: true })).toBe(true);
+    expect(offered({ routes: [{}], additionalBudget: 0, additionalBudgetIsGANight: true })).toBe(false);
+  });
+
+  test('should be enough when it covers all travel', () => {
+    const result = calculateFareOptions(makeInputs({ age: 'jugend', routes: [nightRoute] }));
+    expect(gaNightOf(result)).toEqual({ total: 99, complementary: null, nonCoveredCosts: 0 });
+    expect(result.bestOption.type).toBe('ganight');
+  });
+
+  test('should pay little other travel at full price', () => {
+    const result = calculateFareOptions(makeInputs({ age: 'jugend', routes: [nightRoute, dayRoute(1)] }));
+    expect(gaNightOf(result)).toEqual({ total: 219, complementary: null, nonCoveredCosts: 120 });
+  });
+
+  test('should add a Halbtax for more other travel', () => {
+    const inputs = makeInputs({ age: 'jugend', routes: [nightRoute, dayRoute(5)] });
+    expect(gaNightOf(calculateFareOptions(inputs))).toEqual({
+      total: 519, // 99 + 120 + 600 / 2
+      complementary: 'halbtax',
+      halbtaxPrice: 120,
+      nonCoveredCosts: 300
+    });
+    expect(gaNightOf(calculateFareOptions({ ...inputs, isNewCustomer: false }))?.total).toBe(499);
+    expect(gaNightOf(calculateFareOptions({ ...inputs, getFreeHalbtax: true }))?.total).toBe(399);
+  });
+
+  test('should add Halbtax Plus within the initial credit', () => {
+    const result = calculateFareOptions(makeInputs({ age: 'jugend', routes: [nightRoute, dayRoute(15)] }));
+    expect(gaNightOf(result)).toEqual({
+      total: 819, // 99 + 120 + 600
+      complementary: 'halbtaxplus',
+      credit: 1000,
+      halbtaxPrice: 120,
+      halbtaxPlusCost: 600,
+      coveredByCredit: 900,
+      reloadCost: 0,
+      reloadCount: 0,
+      lastReloadRatio: 0,
+      remainingCosts: 0
+    });
+  });
+
+  test('should reload Halbtax Plus or buy Halbtax tickets for the rest', () => {
+    // CHF 1200 of Halbtax tickets, CHF 200 more than the smallest credit
+    const inputs = makeInputs({ age: 'jugend', routes: [nightRoute, dayRoute(20)] });
+    expect(gaNightOf(calculateFareOptions(inputs))).toMatchObject({
+      total: 939, // 99 + 120 + 600 + 20% of 600
+      credit: 1000,
+      reloadCount: 1,
+      reloadCost: 120,
+      lastReloadRatio: 0.2,
+      remainingCosts: 0
+    });
+    expect(gaNightOf(calculateFareOptions({ ...inputs, allowHalbtaxPlusReload: false }))).toMatchObject({
+      total: 1019, // 99 + 120 + 600 + 200
+      credit: 1000,
+      reloadCount: 0,
+      reloadCost: 0,
+      remainingCosts: 200
+    });
+  });
+
+  test('should cover the additional budget only when it is marked', () => {
+    const inputs = makeInputs({ age: 'jugend', routes: [nightRoute], additionalBudget: 100 });
+    expect(gaNightOf(calculateFareOptions(inputs))?.total).toBe(199);
+    expect(gaNightOf(calculateFareOptions({ ...inputs, additionalBudgetIsHalbtax: true }))?.total).toBe(299);
+    expect(gaNightOf(calculateFareOptions({ ...inputs, additionalBudgetIsGANight: true }))?.total).toBe(99);
+  });
+});
+
+describe('Streckenabo', () => {
+  const estimate = (overrides: Parameters<typeof makeRoute>[0]) =>
+    calculateFareOptions(makeInputs({ routes: [overrides ?? {}] })).streckenabos[0];
+
+  test('should estimate the annual price with the regression formula', () => {
+    expect(calculateStreckenabo(20)).toBeCloseTo(2494, 6); // 173.5 * 20 - 2.44 * 400
+    expect(calculateStreckenabo(0)).toBe(0);
+    expect(calculateStreckenabo(100)).toBe(0); // the formula turns negative far outside its range
+  });
+
+  test('should be worthwhile when it costs less than the tickets', () => {
+    expect(estimate({ trips: 2, cost: 20 })).toMatchObject({ isInValidRange: true, isWorthwhile: false }); // tickets: 2078.40
+    expect(estimate({ trips: 3, cost: 20 })).toMatchObject({ isInValidRange: true, isWorthwhile: true }); // tickets: 3117.60
+    expect(estimate({ cost: 20 }).monthlyCost).toBeCloseTo(2494 / 12, 6);
+  });
+
+  test('should use the full price for routes entered at Halbtax price', () => {
+    const result = estimate({ trips: 3, cost: 10, isHalbtaxPrice: true });
+    expect(result.annualPrice).toBeCloseTo(2494, 6);
+    expect(result.isWorthwhile).toBe(true);
+  });
+
+  test('should only be valid from CHF 4 to CHF 50', () => {
+    expect(estimate({ cost: 3.9 }).isInValidRange).toBe(false);
+    expect(estimate({ cost: 4 }).isInValidRange).toBe(true);
+    expect(estimate({ cost: 50 }).isInValidRange).toBe(true);
+    expect(estimate({ trips: 10, cost: 50.1 })).toMatchObject({ isInValidRange: false, isWorthwhile: false });
+    expect(estimate({ cost: 26, isHalbtaxPrice: true }).isInValidRange).toBe(false);
+  });
+
+  test('should keep the whole route, and only exist for routes', () => {
+    const route = { ...makeRoute(), name: 'Commute' };
+    expect(calculateFareOptions({ ...makeInputs(), routes: [route] }).streckenabos[0].route).toBe(route);
+    expect(calculateFareOptions(makeInputs({ inputMode: 'direct', routes: [{}] })).streckenabos).toEqual([]);
+  });
+});
+
+describe('Break-even points', () => {
+  const settings: SubscriptionSettings = {
+    age: 'erwachsene',
+    isFirstClass: false,
+    isNewCustomer: true,
+    getFreeHalbtax: false,
+    allowHalbtaxPlusReload: true
+  };
+
+  test.each<[string, Partial<SubscriptionSettings>, number]>([
+    ['adult', {}, 11143],
+    ['adult without reloads', { allowHalbtaxPlusReload: false }, 9601],
+    ['adult with loyalty price', { isNewCustomer: false }, 11201],
+    ['adult with a free Halbtax', { getFreeHalbtax: true }, 11701],
+    ['adult in 1st class', { isFirstClass: true }, 18786],
+    ['youth', { age: 'jugend' }, 10496],
+    ['child', { age: 'kind' }, 6324],
+    ['senior', { age: 'senior' }, 8758]
+  ])('should find the lowest travel cost at which the GA wins: %s', (_, overrides, expected) => {
+    const current = { ...settings, ...overrides };
+    const bestAt = (yearlySpendingDirect: number) =>
+      calculateFareOptions(makeInputs({ ...current, inputMode: 'direct', yearlySpendingDirect })).bestOption.type;
+
+    expect(findBreakEvenPoint('ga', current)).toBe(expected);
+    expect(bestAt(expected)).toBe('ga');
+    expect(bestAt(expected - 1)).not.toBe('ga');
+  });
+
+  test('should return null when the GA never wins in the range', () => {
+    expect(findBreakEvenPoint('ga', settings, 5000)).toBeNull();
+  });
+});
+
+// The app behaves this way today. These tests make a change visible, they do not say it is right.
+describe('Known oddities', () => {
+  test('should not find a Halbtax break-even, although the Halbtax wins from CHF 391', () => {
+    const settings = makeInputs({ inputMode: 'direct', yearlySpendingDirect: 391 });
+    expect(calculateFareOptions(settings).bestOption.type).toBe('halbtax');
+    expect(findBreakEvenPoint('halbtax', settings)).toBeNull();
+  });
+
+  test('should not offer children GA Night with Halbtax Plus', () => {
+    const routes = [{ trips: 2, cost: 30, isGANightEligible: true }, { id: 2, trips: 1, cost: 60 }];
+    const child = gaNightOf(calculateFareOptions(makeInputs({ age: 'kind', routes })));
+    const youth = gaNightOf(calculateFareOptions(makeInputs({ age: 'jugend', routes })));
+    expect(child).toMatchObject({ complementary: 'halbtax', total: expect.closeTo(1777.8, 6) });
+    expect(youth).toMatchObject({ complementary: 'halbtaxplus', total: expect.closeTo(1154.28, 6) });
+  });
+
+  test('should compare the annual Streckenabo with the tickets of a shorter route', () => {
+    // Three months cost about CHF 624 with the pass and CHF 1299 with tickets
+    const [estimate] = calculateFareOptions(makeInputs({ routes: [{ trips: 5, cost: 20, durationMonths: 3 }] })).streckenabos;
+    expect(estimate.monthlyCost * 3).toBeCloseTo(623.5, 6);
+    expect(estimate.isWorthwhile).toBe(false);
+  });
+
+  test('should name Halbtax Plus as the best option when rounding breaks a tie', () => {
+    const result = calculateFareOptions(makeInputs({ routes: [{ trips: 1, cost: 10 }] }));
+    expect(result.bestOption.type).toBe('halbtaxplus');
+    expect(result.bestOption.total).toBeCloseTo(result.halbtaxTotal, 6);
+  });
+
+  test('should bill six months of GA although a yearly budget covers the whole year', () => {
+    const result = calculateFareOptions(makeInputs({ routes: [{ trips: 2, durationMonths: 6 }], additionalBudget: 8000 }));
+    expect(result.bestOption.type).toBe('ga');
+    expect(result.gaTotal).toBe(2190);
+  });
+});

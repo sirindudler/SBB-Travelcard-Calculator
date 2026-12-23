@@ -110,7 +110,8 @@ describe('Calculator results', () => {
     fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'jugend' } });
     expect(readResults()).toContain(`${title}CHF 1'808`);
     fireEvent.change(screen.getByDisplayValue(text.secondClass), { target: { value: 'first' } });
-    expect(readResults()).toContain(`${title}CHF 2'494`);
+    // The 1st class pass for adults, for the 11-12 km of a 1st class ticket for CHF 20
+    expect(readResults()).toContain(`${title}CHF 1'908`);
   });
 
   test('should name the monthly GA and show its billed months', () => {

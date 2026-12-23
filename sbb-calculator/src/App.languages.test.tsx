@@ -253,6 +253,21 @@ describe('Texts in the other languages', () => {
     expect(readResults()).not.toContain(charged);
   });
 
+  test.each<Language>(['en', ...translated])('should explain where the estimate comes from in both classes in "%s"', language => {
+    const { t, readResults, openCards } = renderIn(language);
+    openCards();
+    expect(readResults()).toContain(t('streckenabosExplanation') + t('streckenabosFormula'));
+    fireEvent.change(screen.getByDisplayValue(t('secondClass')), { target: { value: 'first' } });
+    // There is no formula for 1st class
+    expect(readResults()).toContain(t('streckenabosExplanationFirstClass'));
+    expect(readResults()).not.toContain(t('streckenabosExplanation'));
+    expect(readResults()).not.toContain(t('streckenabosFormula'));
+    expect(readResults()).toMatch(/T601.*T650/);
+    if (language !== 'en') {
+      expect(readResults()).not.toMatch(ENGLISH);
+    }
+  });
+
   test.each<Language>(['en', ...translated])('should only say what the annual GA would cost when it is not charged in "%s"', language => {
     const { t, readResults, setMonths, openCards } = renderIn(language);
     openCards();

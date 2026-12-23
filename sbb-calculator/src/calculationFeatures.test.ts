@@ -534,9 +534,10 @@ describe('Streckenabo', () => {
       ['erwachsene', false, 2494],
       ['senior', false, 2494],
       ['behinderung', false, 2494],
-      ['kind', true, 2494],
-      ['jugend', true, 2494],
-      ['erwachsene', true, 2494]
+      // 1st class ticket for CHF 20: 11-12 km, which is CHF 1908 for the pass
+      ['kind', true, 1908],
+      ['jugend', true, 1908],
+      ['erwachsene', true, 1908]
     ])('should charge "%s" (1st class: %s) CHF %d for a year', (age, isFirstClass, annualPrice) => {
       expect(estimateFor({ age, isFirstClass }).annualPrice).toBeCloseTo(annualPrice, 6);
       expect(estimateFor({ age, isFirstClass }).price).toBeCloseTo(annualPrice, 6);
@@ -549,8 +550,62 @@ describe('Streckenabo', () => {
     test('should compare the tickets with the price for young people', () => {
       // Tickets for CHF 2078.40
       expect(estimateFor({ age: 'jugend' }).isWorthwhile).toBe(true);
-      expect(estimateFor({ age: 'jugend', isFirstClass: true }).isWorthwhile).toBe(false);
+      // Tickets for CHF 1558.80. The pass costs CHF 1908 in 1st class, and would cost CHF 1383.30 at the price for young people
+      expect(estimateFor({ age: 'jugend', isFirstClass: true }, { trips: 1.5 }).isWorthwhile).toBe(false);
       expect(estimateFor({ age: 'fuenfundzwanzig' }).isWorthwhile).toBe(false);
+    });
+  });
+
+  describe('in 1st class', () => {
+    const estimateFirstClass = (overrides: Parameters<typeof makeRoute>[0]) =>
+      calculateFareOptions(makeInputs({ isFirstClass: true, routes: [overrides ?? {}] })).streckenabos[0];
+
+    // Distance, round trip in 1st class (T601, section 11), annual pass in 1st class (T650, section 4.2.1), 13.12.2026
+    const tariff: [string, number, number][] = [
+      ['1-4 km', 11.2, 1062], ['9-10 km', 16.4, 1701], ['11-12 km', 20, 1908], ['13-14 km', 22.8, 2115],
+      ['15-16 km', 25.2, 2322], ['17-18 km', 28, 2511], ['19-20 km', 30.8, 2709], ['21-22 km', 33.6, 2826],
+      ['23-24 km', 36.4, 2943], ['25-26 km', 39.6, 3060], ['27-28 km', 42.4, 3186], ['29-30 km', 45.2, 3303],
+      ['31-33 km', 49.2, 3483]
+    ];
+
+    test.each(tariff)('should charge the price of the tariff for %s', (_, cost, annualPrice) => {
+      expect(estimateFirstClass({ cost })).toMatchObject({ annualPrice, price: annualPrice, isInValidRange: true });
+      // A monthly pass costs a ninth (T650, section 4.1.7)
+      expect(estimateFirstClass({ cost, durationMonths: 1 }).price).toBeCloseTo(annualPrice / 9, 6);
+      expect(estimateFirstClass({ cost: cost / 2, isHalbtaxPrice: true }).annualPrice).toBeCloseTo(annualPrice, 6);
+    });
+
+    test('should stay between the two passes that have the same ticket price', () => {
+      // The ticket has one zone for 5-8 km. The pass has two, for CHF 1269 and 1485
+      const { annualPrice } = estimateFirstClass({ cost: 13.6 });
+      expect(annualPrice).toBeGreaterThan(1269);
+      expect(annualPrice).toBeLessThan(1485);
+    });
+
+    test('should rise with the price of the ticket and never fall below the lowest price', () => {
+      expect(estimateFirstClass({ cost: 4 }).annualPrice).toBe(1062);
+      expect(estimateFirstClass({ cost: 35 }).annualPrice).toBeCloseTo(2884.5, 6); // Halfway between CHF 33.60 and 36.40
+      let previous = 1062;
+      for (let cost = 12; cost <= 50; cost++) {
+        const { annualPrice } = estimateFirstClass({ cost });
+        expect(annualPrice).toBeGreaterThan(previous);
+        previous = annualPrice;
+      }
+      expect(estimateFirstClass({ cost: 50.5 }).isInValidRange).toBe(false);
+      expect(estimateFirstClass({ cost: 200 })).toMatchObject({ isInValidRange: false, isWorthwhile: false });
+    });
+
+    test('should compare the pass with the 1st class tickets', () => {
+      // Tickets for CHF 2556.43 and a pass for CHF 3483. The formula for 2nd class would say CHF 2630
+      expect(estimateFirstClass({ trips: 1, cost: 49.2 }).isWorthwhile).toBe(false);
+      // Tickets for CHF 2078.40 and a pass for CHF 1908. The formula would say CHF 2494
+      expect(estimateFirstClass({ trips: 2, cost: 20 }).isWorthwhile).toBe(true);
+    });
+
+    test('should keep the formula for 2nd class', () => {
+      [4, 11.2, 20, 35, 49.2].forEach(cost =>
+        expect(estimate({ cost }).annualPrice).toBeCloseTo(173.5 * cost - 2.44 * cost * cost, 6)
+      );
     });
   });
 

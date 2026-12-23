@@ -181,6 +181,28 @@ const STRECKENABO_YOUTH_SHARE = 0.725;
 export const getStreckenaboShare = (ageGroup: AgeGroup, isFirstClass: boolean): number =>
   (ageGroup === 'kind' || ageGroup === 'jugend') && !isFirstClass ? STRECKENABO_YOUTH_SHARE : 1;
 
+// 1st class prices in CHF of a round trip and of an annual Streckenabo over the same distance, from 1-4 km to
+// 34-36 km. The first zone has the lowest price of all (T650, section 4.1.6).
+// Sources: Alliance SwissPass T601 (edition 13.12.2026, section 11),
+// https://www.allianceswisspass.ch/de/asp/Downloads?download=16350, and T650 (same edition as above, section 4.2.1)
+export const firstClassStreckenaboPrices: { roundTrip: number; annualPass: number }[] = [
+  { roundTrip: 11.2, annualPass: 1062 },
+  { roundTrip: 13.6, annualPass: 1377 }, // Average: the pass costs 1269 for 5-6 km and 1485 for 7-8 km
+  { roundTrip: 16.4, annualPass: 1701 },
+  { roundTrip: 20, annualPass: 1908 },
+  { roundTrip: 22.8, annualPass: 2115 },
+  { roundTrip: 25.2, annualPass: 2322 },
+  { roundTrip: 28, annualPass: 2511 },
+  { roundTrip: 30.8, annualPass: 2709 },
+  { roundTrip: 33.6, annualPass: 2826 },
+  { roundTrip: 36.4, annualPass: 2943 },
+  { roundTrip: 39.6, annualPass: 3060 },
+  { roundTrip: 42.4, annualPass: 3186 },
+  { roundTrip: 45.2, annualPass: 3303 },
+  { roundTrip: 49.2, annualPass: 3483 },
+  { roundTrip: 53.2, annualPass: 3654 }
+];
+
 // Special pricing variants (for future extension)
 export interface FamiliaGAPrices {
   kind: { secondClass: number; firstClass: number; };

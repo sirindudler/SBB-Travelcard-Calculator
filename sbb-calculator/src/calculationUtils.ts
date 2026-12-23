@@ -4,6 +4,7 @@ import {
   STRECKENABO_MONTHS_PER_ANNUAL_PRICE,
   bikePrices,
   dogPrices,
+  firstClassStreckenaboPrices,
   getGANightPrice,
   getGAPrice,
   getHalbtaxPlusOptions,
@@ -19,7 +20,7 @@ const WEEKS_PER_MONTH = 4.33;
 /** The monthly GA has a minimum contract of six months. */
 const MIN_GA_MONTHS = 6;
 
-/** Full price of a round trip for which the Streckenabo formula holds, in CHF. */
+/** Full price of a round trip for which the Streckenabo is estimated, in CHF. */
 const STRECKENABO_MIN_COST = 4;
 const STRECKENABO_MAX_COST = 50;
 
@@ -438,11 +439,34 @@ function calculateGANight(
 }
 
 /**
- * Estimate the annual Streckenabo price for adults from the full price of a round trip.
+ * Estimate the annual Streckenabo price for adults in 2nd class from the full price of a round trip.
  * Linear regression, valid for CHF 4 to 50 with an accuracy of about 5-10%.
+ *
+ * Known problem: against the price tables of T601 (section 11) and T650 (section 4.2.1), both of 13.12.2026, that
+ * accuracy only holds for the price of a single trip. For the round trip the result is about 35% too high on average.
  */
 export function calculateStreckenabo(roundTripPrice: number): number {
   return Math.max(0, 173.5 * roundTripPrice - 2.44 * Math.pow(roundTripPrice, 2));
+}
+
+/**
+ * Estimate the annual Streckenabo price for adults in 1st class from the full 1st class price of a round trip.
+ * Reads it from the price tables of the tariff, and interpolates for prices between two distance zones. The formula
+ * for 2nd class cannot be used: a 1st class ticket costs 1.70 times as much as one in 2nd class (T601, section 10.1.2),
+ * but a 1st class pass only 1.65 times as much (T650, section 4.1.2).
+ */
+export function calculateFirstClassStreckenabo(roundTripPrice: number): number {
+  const zones = firstClassStreckenaboPrices;
+  const next = zones.findIndex(zone => zone.roundTrip >= roundTripPrice);
+  if (next === 0) {
+    return zones[0].annualPass;
+  }
+  if (next === -1) {
+    return zones[zones.length - 1].annualPass; // Above the range for which there is an estimate
+  }
+  const [from, to] = [zones[next - 1], zones[next]];
+  const share = (roundTripPrice - from.roundTrip) / (to.roundTrip - from.roundTrip);
+  return from.annualPass + share * (to.annualPass - from.annualPass);
 }
 
 function estimateStreckenabo<R extends Route>(
@@ -450,7 +474,8 @@ function estimateStreckenabo<R extends Route>(
   { age, isFirstClass }: SubscriptionSettings
 ): StreckenaboEstimate<R> {
   const fullCost = toFullPrice(toAmount(route.cost), route.isHalbtaxPrice);
-  const annualPrice = calculateStreckenabo(fullCost) * getStreckenaboShare(age, isFirstClass);
+  const adultPrice = isFirstClass ? calculateFirstClassStreckenabo(fullCost) : calculateStreckenabo(fullCost);
+  const annualPrice = adultPrice * getStreckenaboShare(age, isFirstClass);
   const durationMonths = toAmount(route.durationMonths);
   const isAnnualPass = durationMonths >= STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
   const monthlyPrice = annualPrice / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;

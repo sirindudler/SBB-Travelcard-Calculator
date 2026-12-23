@@ -318,7 +318,9 @@ describe('Texts in the other languages', () => {
 
       // The two links in the instructions, and the disclaimer
       fireEvent.click(screen.getByRole('tab', { name: t('pdfInput') }));
-      expect(screen.getByRole('link', { name: 'VFF.ch' })).toHaveAttribute('href', 'https://www.sbb.ch/de');
+      expect(screen.getByRole('link', { name: 'SBB.ch' })).toHaveAttribute('href', 'https://www.sbb.ch/de');
+      expect(container).toHaveTextContent(t('pdfStep1'));
+      expect(container).not.toHaveTextContent('VFF.ch');
       expect(readAllLinks().filter(href => !href.startsWith('https://www.sbb.ch/de'))).toEqual([]);
     });
 

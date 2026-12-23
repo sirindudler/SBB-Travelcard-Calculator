@@ -1317,7 +1317,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       {language === 'en' ? 'SBB.ch' : 
                        language === 'de' ? 'SBB.ch' : 
                        language === 'fr' ? 'CFF.ch' : 
-                       language === 'it' ? 'FFS.ch' : 'VFF.ch'}
+                       language === 'it' ? 'FFS.ch' : 'SBB.ch' /* SBB has no site in Romansh, so the link opens the German one */}
                     </a>
                     {language === 'de' ? ' ein' : ''}
                   </div>

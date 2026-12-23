@@ -125,6 +125,28 @@ describe('Halbtax and passes', () => {
     expect(result.yearlySpendingFull).toBe(1000);
     expect(result.noAboTotal).toBe(1370);
   });
+
+  test('should not count dog and bike passes, which every option pays for', () => {
+    const direct = { inputMode: 'direct' as const, yearlySpendingDirect: 10800 };
+    const withoutPasses = breakEvenFor(direct);
+    expect(withoutPasses).toMatchObject({
+      currentCosts: 10800,
+      halbtaxVsTickets: { cost: 390 },
+      gaVsTickets: { cost: 4095 },
+      gaBest: { cost: 11143, percentReached: expect.closeTo(96.92, 2) },
+      isGABest: false
+    });
+    expect(breakEvenFor({ ...direct, hasHundePass: true })).toEqual(withoutPasses);
+    expect(breakEvenFor({ ...direct, hasHundePass: true, hasVeloPass: true })).toEqual(withoutPasses);
+  });
+
+  test('should call the GA the best option exactly when the main calculation does', () => {
+    const isGABest = (yearlySpendingDirect: number) =>
+      breakEvenFor({ inputMode: 'direct', yearlySpendingDirect, hasHundePass: true }).isGABest;
+    expect(isGABest(11142)).toBe(false);
+    expect(isGABest(11142.9)).toBe(true); // wins from CHF 11142.86, which the view rounds up to whole francs
+    expect(isGABest(11143)).toBe(true);
+  });
 });
 
 describe('Halbtax Plus refund', () => {

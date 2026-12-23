@@ -78,4 +78,20 @@ describe('Calculator results', () => {
     openAdditionalInfo();
     expect(readResults()).toContain("CHF 11'143");
   });
+
+  test('should not call the GA optimal because of a dog pass', () => {
+    const { readResults, readOptions } = renderApp();
+    openAdditionalInfo();
+    enterDirectAmount('10800');
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.halbtaxSettingsTitle) }));
+    fireEvent.click(screen.getByLabelText(text.hundePass, { exact: false }));
+
+    expect(readOptions()).toContainEqual([text.halbtaxPlus.replace('{credit}', '3000'), "CHF 4'345"]);
+    expect(readOptions()).toContainEqual([text.ga, "CHF 4'465"]);
+    expect(readResults()).toContain(`97% ${text.percentageOfWayThere}`);
+    expect(readResults()).not.toContain(text.gaIsOptimal);
+
+    enterDirectAmount('11200');
+    expect(readResults()).toContain(text.gaIsOptimal);
+  });
 });

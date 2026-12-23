@@ -137,7 +137,7 @@ export interface BreakEvenPoint {
 }
 
 export interface BreakEvenPoints {
-  /** The user's costs, which the points are compared with */
+  /** The user's travel costs, which the points are compared with */
   currentCosts: number;
   /** From here a subscription costs less than full-price tickets */
   halbtaxVsTickets: BreakEvenPoint;
@@ -522,10 +522,12 @@ export function findBreakEvenPoint(
 }
 
 /**
- * Break-even points for the user's settings, next to the user's own costs
+ * Break-even points for the user's settings, next to the user's own costs. All of
+ * them are travel costs without dog and bike passes: every option pays the same for
+ * those, so they do not change which one is best.
  */
 export function calculateBreakEvenPoints(inputs: CalculationInputs, results: CalculationResults): BreakEvenPoints {
-  const currentCosts = results.noAboTotal;
+  const currentCosts = results.yearlySpendingFull;
   const halbtaxBest = findBreakEvenPoint('halbtax', inputs);
   const gaBest = findBreakEvenPoint('ga', inputs);
   const toPoint = (cost: number): BreakEvenPoint => ({ cost, percentReached: (currentCosts / cost) * 100 });
@@ -534,8 +536,8 @@ export function calculateBreakEvenPoints(inputs: CalculationInputs, results: Cal
     currentCosts,
     halbtaxVsTickets: toPoint(getHalbtaxPrice(inputs.age, inputs.isNewCustomer) * 2),
     halbtaxBest: halbtaxBest === null ? null : toPoint(halbtaxBest),
-    gaVsTickets: toPoint(results.gaTotal),
+    gaVsTickets: toPoint(results.gaTotal - getAdditionalPassCosts(inputs)),
     gaBest: gaBest === null ? null : toPoint(gaBest),
-    isGABest: gaBest !== null && currentCosts >= gaBest
+    isGABest: results.bestOption.type === 'ga'
   };
 }

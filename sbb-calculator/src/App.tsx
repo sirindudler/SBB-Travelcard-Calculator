@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
-import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE } from './pricing';
+import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE, LOWEST_REDUCED_SINGLE_PRICE } from './pricing';
 import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, ComparedOptions, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateBreakEvenPoints, calculateFareOptions, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
@@ -25,7 +25,13 @@ interface Route extends FareRoute {
   from: string;
   to: string;
   colorScheme: RouteColorScheme;
+  /** The price that ×2 turned into `cost`. Null when the user typed `cost`. */
+  doubledFrom: number | null;
 }
+
+/** ×2 can be too much for the lowest reduced price, and the right price does not follow from it */
+const isDoubledPriceUnclear = ({ isHalbtaxPrice, doubledFrom }: Route): boolean =>
+  isHalbtaxPrice && doubledFrom !== null && doubledFrom <= LOWEST_REDUCED_SINGLE_PRICE;
 
 /** `shortName` is for the mobile summary bar. Only names with several parts are shorter there. */
 type NamedOption = SubscriptionOption & { name: string; shortName: string };
@@ -87,7 +93,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   
   // Simple input - Strecken (Array)
   const [routes, setRoutes] = useState<Route[]>([
-    { id: 1, name: null, from: '', to: '', trips: 2, cost: 20, isHalbtaxPrice: false, colorScheme: getColorScheme(0), durationMonths: 12, frequencyType: 'weekly', isGANightEligible: false }
+    { id: 1, name: null, from: '', to: '', trips: 2, cost: 20, isHalbtaxPrice: false, colorScheme: getColorScheme(0), durationMonths: 12, frequencyType: 'weekly', isGANightEligible: false, doubledFrom: null }
   ]);
   
   // Direct input
@@ -470,7 +476,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   const addRoute = useCallback(() => {
     const newId = Math.max(...routes.map(r => r.id)) + 1;
     const newColorScheme = getColorSchemeForRoute(routes.length);
-    setRoutes(prev => [...prev, { id: newId, name: null, from: '', to: '', trips: 1, cost: 20, isHalbtaxPrice: false, colorScheme: newColorScheme, durationMonths: 12, frequencyType: 'weekly', isGANightEligible: false }]);
+    setRoutes(prev => [...prev, { id: newId, name: null, from: '', to: '', trips: 1, cost: 20, isHalbtaxPrice: false, colorScheme: newColorScheme, durationMonths: 12, frequencyType: 'weekly', isGANightEligible: false, doubledFrom: null }]);
   }, [routes, getColorSchemeForRoute]);
 
   const removeRoute = useCallback((id: number) => {
@@ -479,9 +485,9 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     }
   }, [routes.length]);
 
-  const updateRoute = useCallback((id: number, field: keyof Omit<Route, 'id'>, value: any) => {
+  const updateRoute = useCallback((id: number, field: keyof Omit<Route, 'id' | 'doubledFrom'>, value: any) => {
     setRoutes(prev => prev.map(r => 
-      r.id === id ? { ...r, [field]: value } : r
+      r.id === id ? { ...r, [field]: value, doubledFrom: field === 'cost' ? null : r.doubledFrom } : r
     ));
   }, []);
 
@@ -490,7 +496,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       if (r.id === id) {
         const currentCost = typeof r.cost === 'number' ? r.cost : parseFloat(r.cost as string) || 0;
         if (currentCost > 0) {
-          return { ...r, cost: currentCost * 2 };
+          return { ...r, cost: currentCost * 2, doubledFrom: r.doubledFrom ?? currentCost };
         }
       }
       return r;
@@ -965,6 +971,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             </label>
                           </div>
                         </div>
+                        {isDoubledPriceUnclear(route) && (
+                          <div className="flex items-start gap-1 mt-1 sm:mt-2 p-2 bg-orange-100 rounded-lg border border-orange-200 text-xs text-orange-800">
+                            <span className="shrink-0">⚠️</span>
+                            <span>{t('doublePriceUnclear', { price: LOWEST_REDUCED_SINGLE_PRICE.toFixed(2) })}</span>
+                          </div>
+                        )}
                       </div>
                       
                       <div className={`text-xs ${route.colorScheme.accent} mt-1 sm:mt-2 flex items-center gap-1`}>

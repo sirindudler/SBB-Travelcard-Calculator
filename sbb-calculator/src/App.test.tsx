@@ -498,6 +498,69 @@ describe('Calculator results', () => {
     });
   });
 
+  // T601 (edition 13.12.2026), section 10.2.1: a reduced single costs at least CHF 2.40, but its round trip CHF 3.40, 4.00 or 4.80
+  describe('Doubling the lowest reduced price', () => {
+    const HINT = /^×2 can be too high here: CHF 2\.40 is the lowest reduced price/;
+    const enterCost = (value: string) => fireEvent.change(screen.getByPlaceholderText(text.placeholderCost), { target: { value } });
+    const double = (index = 0) => fireEvent.click(screen.getAllByTitle(text.doublePriceTooltip)[index]);
+    const expectHint = (isShown: boolean) => expect(screen.queryAllByText(HINT)).toHaveLength(isShown ? 1 : 0);
+
+    test('should tell to look up the price, until the user enters another one', () => {
+      renderApp();
+      fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
+      enterCost('2.40');
+      expectHint(false);
+      double();
+      expect(screen.getByPlaceholderText(text.placeholderCost)).toHaveValue('4.8');
+      expectHint(true);
+      // Other changes of the route do not make the price any clearer
+      fireEvent.change(screen.getByRole('slider'), { target: { value: '6' } });
+      double();
+      expectHint(true);
+      enterCost('3.40');
+      expectHint(false);
+    });
+
+    test('should count for prices that are marked as reduced after doubling', () => {
+      renderApp();
+      enterCost('2.40');
+      double();
+      expectHint(false); // At full price a round trip costs exactly twice as much
+      fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
+      expectHint(true);
+      fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
+      expectHint(false);
+    });
+
+    test('should count for the prices of a child', () => {
+      renderApp();
+      fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'kind' } });
+      fireEvent.click(screen.getByLabelText(text.alreadyChildPrices));
+      enterCost('2.40');
+      double();
+      expectHint(true);
+    });
+
+    test.each<[string, boolean]>([['2', true], ['2.40', true], ['2.50', false], ['10', false]])('should depend on the price: CHF %s', (cost, isShown) => {
+      renderApp();
+      fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
+      enterCost(cost);
+      double();
+      expectHint(isShown);
+    });
+
+    test('should only concern the route with this price', () => {
+      renderApp();
+      fireEvent.click(screen.getByRole('button', { name: text.addRoute }));
+      screen.getAllByLabelText(text.priceAlreadyHalbtax).forEach(checkbox => fireEvent.click(checkbox));
+      fireEvent.change(screen.getAllByPlaceholderText(text.placeholderCost)[0], { target: { value: '2.40' } });
+      double(1); // CHF 20
+      expectHint(false);
+      double(0);
+      expectHint(true);
+    });
+  });
+
   describe('Mobile summary bar', () => {
     const readBar = (container: HTMLElement) => {
       const name = container.querySelector('.fixed button > span > span:last-child')!;

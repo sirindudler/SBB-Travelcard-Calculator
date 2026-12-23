@@ -397,6 +397,21 @@ describe('Texts in the other languages', () => {
     expect(container.textContent!.replace(/’/g, "'")).toContain(t('totalTravelCosts', { cost: "CHF 5'157" }));
   });
 
+  test.each<[Language, RegExp]>([
+    ['en', /^×2 can be too high here: CHF 2\.40 is the lowest reduced price .*Look up the round-trip price/],
+    ['de', /^×2 kann hier zu viel ergeben: CHF 2\.40 ist der tiefste ermässigte Preis .*Hin- und Rückfahrt bei der SBB nachschlagen/],
+    ['fr', /^×2 peut donner ici un prix trop élevé : CHF 2\.40 est le prix réduit le plus bas .*Consulter le prix de l'aller-retour/],
+    ['it', /^×2 può dare qui un prezzo troppo alto: CHF 2\.40 è il prezzo ridotto più basso .*Consultare il prezzo di andata e ritorno/],
+    ['rm', /^×2 po dar qua in pretsch memia aut: CHF 2\.40 è il pli bass pretsch reducì .*Tschertgar il pretsch per andar e turnar/]
+  ])('should tell to look up the round trip for the lowest reduced price in "%s"', (language, hint) => {
+    const { t, enter } = renderIn(language);
+    fireEvent.click(screen.getByLabelText(t('priceAlreadyHalbtax')));
+    enter('placeholderCost', '2.40');
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle(t('doublePriceTooltip')));
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
   test.each<Language>(['en', ...translated])('should show the sign of a warning about reduced prices only once in "%s"', language => {
     const { container, t } = renderIn(language);
     const readSigns = () => container.textContent!.match(/⚠️/g);

@@ -140,6 +140,12 @@ export const paysReducedPrice = (ageGroup: AgeGroup): boolean => ageGroup === 'k
 // Source: T601 (edition 13.12.2026), sections 2.4.2, 2.6.1 and 10.2.1
 export const lowestRoundTripPrices = { full: 6.6, reduced: 3.4 };
 
+// A single ticket costs at least CHF 2.40 at the reduced price, for full prices of CHF 3.30, 4.00 and 4.80. Their round
+// trips cost CHF 3.40, 4.00 and 4.80 at the reduced price, so nothing tells which one belongs to a single for CHF 2.40.
+// Above it, a round trip costs exactly twice as much as a single.
+// Source: T601 (edition 13.12.2026), sections 10.2.1 and 11
+export const LOWEST_REDUCED_SINGLE_PRICE = 2.4;
+
 export const getGAPrice = (ageGroup: AgeGroup, firstClass: boolean = false): number => {
   return firstClass 
     ? sbbPricing.ga[ageGroup].firstClass

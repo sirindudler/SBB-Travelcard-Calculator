@@ -356,10 +356,41 @@ export const gaFamilia: FamiliaGAPrices = {
   erwachsene: { secondClass: 2400, firstClass: 3765 } // GA Familia Erwachsene
 };
 
-// The annual GA with monthly payment. The contract runs for at least six months and renews itself. After that it can be
-// cancelled with one month's notice.
-// Sources: Alliance SwissPass T654 (edition 13.12.2026, sections 4.5.1 and 13.2.1) and T600.9 (section 6.2.1.1)
-export const MIN_MONTHS_OF_MONTHLY_GA = 6;
+// The contract for an annual GA runs for at least six months, with yearly and with monthly payment, and renews itself.
+// After that it can be cancelled with one month's notice, always to the end of a month of the subscription. This needs no
+// reason.
+// Sources: Alliance SwissPass T654 (edition 13.12.2026, sections 3.1.2.2, 4.5.1 and 4.5.2) and T600.9 (same edition,
+// section 6.2.1.1)
+export const MIN_MONTHS_OF_GA = 6;
+
+// Whoever cancels a GA with yearly payment gets back what is left of its price after 9% for each month used, minus a fee.
+// It is the same for every age, in both classes and for travellers with disabilities. After twelve months nothing is left.
+// Only the GA for apprentices has rules of its own, and it is sold to companies. A GA with monthly payment needs no
+// refund: it costs the monthly price for the months used, without a fee (T600.9, section 6.2.2.3).
+// Sources: Alliance SwissPass T654 (edition 13.12.2026, section 4.5.3) and T600.9 (same edition, sections 1.4.1 for the
+// fee, and 6.2.2.1)
+export const cancelledGA = { percentPerMonth: 9, fee: 10 };
+
+/** What happens to the price of an annual GA that is cancelled before the year is over */
+export interface GARefund {
+  /** The price for a whole year, due at the start */
+  paid: number;
+  /** The part of it that is left after the months used, before the fee */
+  refund: number;
+  fee: number;
+  /** What the traveller gets back: the refund minus the fee */
+  payout: number;
+}
+
+/** Only from `MIN_MONTHS_OF_GA` months on, and for less than twelve */
+export const getGARefund = (ageGroup: AgeGroup, firstClass: boolean, monthsUsed: number): GARefund => {
+  const paid = getGAPrice(ageGroup, firstClass);
+  const refund = paid * (100 - cancelledGA.percentPerMonth * monthsUsed) / 100;
+  return { paid, refund, fee: cancelledGA.fee, payout: refund - cancelledGA.fee };
+};
+
+// The annual GA with monthly payment
+// Source: Alliance SwissPass T654 (edition 13.12.2026, section 13.2.1)
 export const monthlyPricing = {
   ga: {
     kind: { secondClass: 170, firstClass: 270 },

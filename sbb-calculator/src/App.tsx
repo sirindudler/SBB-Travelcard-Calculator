@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
-import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE, LOWEST_REDUCED_SINGLE_PRICE, MIN_MONTHS_OF_MONTHLY_GA } from './pricing';
+import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE, LOWEST_REDUCED_SINGLE_PRICE, MIN_MONTHS_OF_GA, cancelledGA } from './pricing';
 import { BasicOption, BudgetFrequency, CalculationInputs, CalculationResults as FareResults, ComparedOptions, HalbtaxPlusDetails, InputMode, Route as FareRoute, StreckenaboOption, SubscriptionOption, calculateBreakEvenPoints, calculateFareOptions, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, getJuniorCardLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
@@ -38,7 +38,7 @@ const isDoubledPriceUnclear = ({ isHalbtaxPrice, doubledFrom }: Route): boolean 
 type NamedOption = SubscriptionOption<Route> & { name: string; shortName: string };
 
 /** What the name of a GA depends on */
-type GAResults = Pick<ComparedOptions, 'gaType' | 'gaMonthsUsed' | 'gaTicketCosts' | 'gaHalbtaxPrice'>;
+type GAResults = Pick<ComparedOptions, 'gaType' | 'gaMonthsUsed' | 'gaRefund' | 'gaTicketCosts' | 'gaHalbtaxPrice'>;
 
 interface CalculationResults extends FareResults<Route> {
   options: NamedOption[];
@@ -145,6 +145,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   const formatCurrency = useCallback((amount: number): string => {
     return `CHF ${Math.round(amount).toLocaleString('de-CH')}`;
   }, []);
+
+  /** With Rappen, for amounts that the reader adds up */
+  const formatExactCurrency = useCallback((amount: number): string =>
+    `CHF ${amount.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, []);
 
   /** Marks amounts that depend on the estimated price of a Streckenabo */
   const getEstimateSign = (isEstimate: boolean): string => isEstimate ? '≈ ' : '';
@@ -407,7 +411,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   }), [age, isUnder25, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
 
   /** Says which GA it is, because their prices and conditions differ */
-  const getGAName = useCallback(({ gaType, gaMonthsUsed: months = 0 }: GAResults, isShort: boolean): string => {
+  const getGAName = useCallback(({ gaType, gaMonthsUsed: months = 0, gaRefund }: GAResults, isShort: boolean): string => {
     const toKey = (key: string): string => isShort ? `${key}Short` : key;
     switch (gaType) {
       case 'annual':
@@ -417,8 +421,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       case 'oneMonth':
         // The full name contains the number twice
         return months === 1 ? t(toKey('gaOneMonth')) : t(toKey('gaOneMonths'), { months, count: months });
+      case 'cancelled':
+        // The whole price is due first, so the name says that the total counts on money back
+        return t(toKey('gaCancelled'), { months, cost: formatExactCurrency(gaRefund?.payout ?? 0) });
     }
-  }, [t]);
+  }, [t, formatExactCurrency]);
 
   /** `compared` are the results that the option is part of. Only names with several parts, and those of a GA for some months, have a short form. */
   const getBasicOptionName = useCallback((option: BasicOption, compared: GAResults, isShort: boolean = false): string => {
@@ -1753,29 +1760,47 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           
                           {option.type === 'ga' && (
                             <>
-                              {results.gaMonthsUsed !== undefined && results.gaPricePerMonth !== undefined ? (
+                              {results.gaType === 'annual' ? (
                                 <>
-                                  <div>{t(results.gaType === 'oneMonth' ? 'gaOneMonth' : 'ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(results.gaPricePerMonth)} × {formatMonths(results.gaMonthsUsed)}</div>
+                                  <div>{t('ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getGAPrice(age, isFirstClass))}</div>
+                                  <div className="text-blue-600 font-medium">{t('annualSubscription')}</div>
+                                </>
+                              ) : results.gaMonthsUsed !== undefined && (
+                                <>
+                                  {results.gaRefund ? (
+                                    <>
+                                      <div>{t('ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}), {t('gaCancelledPaid')}: {formatExactCurrency(results.gaRefund.paid)}</div>
+                                      <div className="text-green-600 font-medium">
+                                        ✓ {t('gaCancelledPayout', {
+                                          months: results.gaMonthsUsed,
+                                          payout: formatExactCurrency(results.gaRefund.payout),
+                                          refund: formatExactCurrency(results.gaRefund.refund),
+                                          fee: formatExactCurrency(results.gaRefund.fee)
+                                        })}
+                                      </div>
+                                      <div>{t('gaCancelledCost', { cost: formatExactCurrency(results.gaRefund.paid - results.gaRefund.payout) })}</div>
+                                    </>
+                                  ) : results.gaPricePerMonth !== undefined && (
+                                    <div>{t(results.gaType === 'oneMonth' ? 'gaOneMonth' : 'ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(results.gaPricePerMonth)} × {formatMonths(results.gaMonthsUsed)}</div>
+                                  )}
                                   {results.gaHalbtaxPrice !== undefined && <div>{t('halbtaxLabel')} {formatCurrency(results.gaHalbtaxPrice)}</div>}
                                   {results.gaTicketCosts > 0 && (
                                     <div>
                                       {t(isChild ? 'gaRestOfYearChildTickets' : results.gaHalbtaxPrice === undefined ? 'gaRestOfYearTickets' : 'gaRestOfYearHalbtaxTickets', { cost: formatCurrency(results.gaTicketCosts) })}
                                     </div>
                                   )}
-                                  {results.gaType === 'oneMonth' ? (
-                                    <div className="text-gray-600 text-xs">{t('gaOneMonthInfo')}</div>
-                                  ) : (
+                                  {results.gaType === 'oneMonth' && <div className="text-gray-600 text-xs">{t('gaOneMonthInfo')}</div>}
+                                  {results.gaType === 'monthlyPayment' && (
                                     <>
                                       <div className="text-green-600 font-medium">✓ {t('gaMonthlyPricing', { months: results.gaMonthsUsed })}</div>
-                                      <div className="text-gray-600 text-xs">{t('gaMonthlyPaymentInfo', { months: MIN_MONTHS_OF_MONTHLY_GA })}</div>
+                                      <div className="text-gray-600 text-xs">{t('gaMonthlyPaymentInfo', { months: MIN_MONTHS_OF_GA })}</div>
                                     </>
                                   )}
-                                  <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(getGAPrice(age, isFirstClass)) })}</div>
-                                </>
-                              ) : (
-                                <>
-                                  <div>{t('ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getGAPrice(age, isFirstClass))}</div>
-                                  <div className="text-blue-600 font-medium">{t('annualSubscription')}</div>
+                                  {results.gaType === 'cancelled' ? (
+                                    <div className="text-gray-600 text-xs">{t('gaCancelledInfo', { percent: cancelledGA.percentPerMonth, months: MIN_MONTHS_OF_GA })}</div>
+                                  ) : (
+                                    <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(getGAPrice(age, isFirstClass)) })}</div>
+                                  )}
                                 </>
                               )}
                               <div>{t('unlimitedTravel')}</div>

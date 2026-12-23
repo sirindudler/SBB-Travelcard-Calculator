@@ -582,8 +582,8 @@ describe('GA prices', () => {
   });
 
   test.each<[AgeGroup, number, number, number, number]>([
-    ['kind', 1020, 1620, 1780, 2955],
-    ['jugend', 1590, 2490, 2875, 4610],
+    ['kind', 971.2, 1605.7, 1780, 2955], // The annual GA, cancelled after six months
+    ['jugend', 1562.5, 2490, 2875, 4610], // Cancelled as well, but only in 2nd class
     ['fuenfundzwanzig', 1890, 2970, 3535, 5730],
     ['erwachsene', 2190, 3510, 4095, 6770],
     ['senior', 1770, 2790, 3260, 5260],
@@ -593,6 +593,54 @@ describe('GA prices', () => {
     expect(gaFor(6, { age, isFirstClass: true }).gaTotal).toBe(halfFirst);
     expect(gaFor(12, { age }).gaTotal).toBe(yearSecond);
     expect(gaFor(12, { age, isFirstClass: true }).gaTotal).toBe(yearFirst);
+  });
+
+  // T654 (edition 13.12.2026), section 4.5.3, and T600.9 (same edition), sections 1.4.1 and 6.2.2.1
+  describe('cancelled before the year is over', () => {
+    const resultFor = (durationMonths: number, overrides = {}) => calculateFareOptions(makeInputs({ routes: [{ durationMonths }], ...overrides }));
+
+    test('should give back what 9% for each month used and the fee leave', () => {
+      const result = resultFor(6, { age: 'kind' });
+      expect(result).toMatchObject({ gaType: 'cancelled', gaTotal: 971.2, gaMonthsUsed: 6, gaPricePerMonth: undefined, gaTicketCosts: 0 });
+      expect(result.gaRefund).toEqual({ paid: 1780, refund: expect.closeTo(818.8, 6), fee: 10, payout: expect.closeTo(808.8, 6) });
+      // After eleven months 1% is left, which is still more than the fee
+      expect(resultFor(11, { age: 'kind' })).toMatchObject({ gaType: 'cancelled', gaTotal: 1772.2, gaRefund: { payout: expect.closeTo(7.8, 6) } });
+    });
+
+    test('should bill the minimum term, and nothing after a whole year', () => {
+      // Three GAs for one month cost CHF 930, and four of them CHF 1240
+      expect(resultFor(3, { age: 'kind' })).toMatchObject({ gaType: 'oneMonth', gaTotal: 930, gaRefund: undefined });
+      expect(resultFor(4, { age: 'kind' })).toMatchObject({ gaType: 'cancelled', gaTotal: 971.2, gaMonthsUsed: 6 });
+      expect(resultFor(12, { age: 'kind' })).toMatchObject({ gaType: 'annual', gaTotal: 1780, gaRefund: undefined });
+    });
+
+    test.each<[AgeGroup, number[], number[]]>([
+      ['kind', [4, 5, 6, 7, 8, 9, 10, 11], [4, 5, 6, 7, 8, 9, 10, 11]],
+      ['jugend', [6, 7, 8, 9, 10, 11], []],
+      ['fuenfundzwanzig', [], []],
+      ['erwachsene', [], []],
+      ['senior', [7, 8, 9, 10, 11], []], // After six months it costs 40 Rappen more than the monthly payment
+      ['behinderung', [], []]
+    ])('should only be used where it costs less than the monthly payment: %s', (age, secondClass, firstClass) => {
+      ([[false, secondClass], [true, firstClass]] as const).forEach(([isFirstClass, expected]) => {
+        const durations = Array.from({ length: 12 }, (_, index) => index + 1);
+        expect(durations.filter(months => resultFor(months, { age, isFirstClass }).gaType === 'cancelled')).toEqual(expected);
+      });
+    });
+
+    test('should cost the same as an option of its own and in the break-even point', () => {
+      const inputs = makeInputs({ age: 'jugend', hasHundePass: true, routes: [{ trips: 3, cost: 200, durationMonths: 6 }] });
+      const result = calculateFareOptions(inputs);
+      expect(result.bestOption).toEqual({ type: 'ga', total: 1562.5 + 370 });
+      expect(calculateBreakEvenPoints(inputs, result)).toMatchObject({ gaVsTickets: { cost: 1562.5 }, isGABest: true });
+      // Also as an alternative to a Streckenabo
+      expect(result.streckenabos[0].alternatives).toMatchObject({ gaType: 'cancelled', gaTotal: 1562.5, bestOption: { type: 'ga', total: 1562.5 } });
+    });
+
+    test('should not be known without a duration', () => {
+      expect(resultFor(6, { age: 'kind', inputMode: 'direct', yearlySpendingDirect: 5000 })).toMatchObject({ gaType: 'annual', gaTotal: 1780 });
+      expect(resultFor(6, { age: 'kind', inputMode: 'pdf', pdfTotal: 5000 })).toMatchObject({ gaType: 'annual', gaTotal: 1780 });
+    });
   });
 
   describe('with a yearly budget', () => {
@@ -640,7 +688,7 @@ describe('GA prices', () => {
     test('should charge the Halbtax price that applies to the user', () => {
       const tickets = { gaMonthsUsed: 6, gaTicketCosts: 750 };
       expect(gaWithBudget(3000, { isNewCustomer: false })).toEqual({ ...tickets, gaTotal: 3115, gaHalbtaxPrice: 175 });
-      expect(gaWithBudget(3000, { age: 'jugend' })).toEqual({ ...tickets, gaTotal: 2460, gaHalbtaxPrice: 120 });
+      expect(gaWithBudget(3000, { age: 'jugend' })).toEqual({ ...tickets, gaTotal: 2432.5, gaHalbtaxPrice: 120 });
       expect(gaWithBudget(3000, { getFreeHalbtax: true })).toEqual({ ...tickets, gaTotal: 2940, gaHalbtaxPrice: 0 });
       expect(gaWithBudget(3000, { hasHundePass: true })).toEqual({ ...tickets, gaTotal: 3505, gaHalbtaxPrice: 195 });
     });
@@ -694,7 +742,7 @@ describe('GA prices', () => {
     });
 
     test.each<[AgeGroup, number, number]>([
-      ['jugend', 1640, 2540],
+      ['jugend', 1612.5, 2540],
       ['fuenfundzwanzig', 1940, 3020],
       ['erwachsene', 2240, 3560],
       ['senior', 1820, 2840],
@@ -705,12 +753,13 @@ describe('GA prices', () => {
     });
 
     test('should add tickets at half price for children, and never a Halbtax', () => {
-      expect(gaWithBudget(100, { age: 'kind' })).toEqual({ gaTotal: 1045, gaMonthsUsed: 6, gaTicketCosts: 25 });
-      expect(gaWithBudget(100, { age: 'kind', isFirstClass: true })).toEqual({ gaTotal: 1645, gaMonthsUsed: 6, gaTicketCosts: 25 });
-      expect(gaWithBudget(2000, { age: 'kind' })).toEqual({ gaTotal: 1520, gaMonthsUsed: 6, gaTicketCosts: 500 });
-      expect(gaWithBudget(1000, { age: 'kind', additionalBudgetIsHalbtax: true })).toEqual({ gaTotal: 1520, gaMonthsUsed: 6, gaTicketCosts: 500 });
-      // 1020 + 760 costs as much as the annual GA
-      expect(gaWithBudget(3040, { age: 'kind' })).toEqual({ ...annual, gaTotal: 1780 });
+      expect(gaWithBudget(100, { age: 'kind' })).toEqual({ gaTotal: 996.2, gaMonthsUsed: 6, gaTicketCosts: 25 });
+      expect(gaWithBudget(100, { age: 'kind', isFirstClass: true })).toEqual({ gaTotal: 1630.7, gaMonthsUsed: 6, gaTicketCosts: 25 });
+      expect(gaWithBudget(2000, { age: 'kind' })).toEqual({ gaTotal: 1471.2, gaMonthsUsed: 6, gaTicketCosts: 500 });
+      expect(gaWithBudget(1000, { age: 'kind', additionalBudgetIsHalbtax: true })).toEqual({ gaTotal: 1471.2, gaMonthsUsed: 6, gaTicketCosts: 500 });
+      // 971.20 + 808.80 costs as much as the annual GA, which needs no refund
+      expect(gaWithBudget(3235.2, { age: 'kind' })).toEqual({ ...annual, gaTotal: 1780 });
+      expect(gaWithBudget(3235, { age: 'kind' })).toMatchObject({ gaMonthsUsed: 6, gaTicketCosts: 808.75 });
     });
 
     test('should keep dog and bike passes apart from the tickets', () => {

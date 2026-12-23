@@ -1,7 +1,8 @@
 import {
   AgeGroup,
+  GARefund,
   HalbtaxPlusOption,
-  MIN_MONTHS_OF_MONTHLY_GA,
+  MIN_MONTHS_OF_GA,
   STRECKENABO_MONTHS_PER_ANNUAL_PRICE,
   StreckenaboPrice,
   bikePrices,
@@ -9,6 +10,7 @@ import {
   getAgeGroupWithoutDisability,
   getGANightPrice,
   getGAPrice,
+  getGARefund,
   getHalbtaxPlusOptions,
   getHalbtaxPrice,
   getMonthlyGAPrice,
@@ -168,8 +170,11 @@ export interface StreckenaboOption<R extends Route = Route> {
 
 export type SubscriptionOption<R extends Route = Route> = BasicOption | StreckenaboOption<R>;
 
-/** The annual GA, paid once a year or every month, or GAs for one month each */
-export type GAType = 'annual' | 'monthlyPayment' | 'oneMonth';
+/**
+ * The annual GA, paid once a year or every month, or GAs for one month each. 'cancelled' is the annual GA that is paid
+ * once and cancelled before the year is over, which gives a part of the price back.
+ */
+export type GAType = 'annual' | 'monthlyPayment' | 'oneMonth' | 'cancelled';
 
 /** All options but the Streckenabo for some travel, and the best of them */
 export interface ComparedOptions {
@@ -185,9 +190,12 @@ export interface ComparedOptions {
   gaTotal: number;
   /** The cheapest GA for the routes and the budget */
   gaType: GAType;
-  /** Months to pay for, and the price of each. Not set for the type 'annual'. */
+  /** Months to pay for. Not set for the type 'annual'. */
   gaMonthsUsed?: number;
+  /** The price of each of these months. Only set for the types that are paid by the month. */
   gaPricePerMonth?: number;
+  /** Only set for the type 'cancelled' */
+  gaRefund?: GARefund;
   /** Tickets for the part of a yearly budget outside these months. 0 with the annual GA. */
   gaTicketCosts: number;
   /** Set only when a Halbtax makes these tickets cheaper. 0 when the Halbtax is free. */
@@ -453,42 +461,65 @@ interface GACosts {
   total: number;
   monthsUsed?: number;
   pricePerMonth?: number;
+  refund?: GARefund;
   ticketCosts: number;
   halbtaxPrice?: number;
 }
 
+/** A GA for some months, and what it costs without any tickets */
+interface ShorterGA extends Pick<GACosts, 'type' | 'pricePerMonth' | 'refund'> {
+  monthsUsed: number;
+  price: number;
+}
+
+/** The ways to have a GA for this many months, without a refund and with one */
+function getShorterGAs({ age, isUnder25, isFirstClass }: SubscriptionSettings, months: number): { withoutRefund: ShorterGA[]; withRefund: ShorterGA[] } {
+  const paidByMonth = (type: GAType, monthsUsed: number, pricePerMonth: number): ShorterGA =>
+    ({ type, monthsUsed, pricePerMonth, price: pricePerMonth * monthsUsed });
+  const contractMonths = Math.max(months, MIN_MONTHS_OF_GA);
+  const refund = getGARefund(age, isFirstClass, contractMonths);
+  return {
+    withoutRefund: [
+      paidByMonth('monthlyPayment', contractMonths, getMonthlyGAPrice(age, isFirstClass)),
+      paidByMonth('oneMonth', months, getOneMonthGAPrice(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass))
+    ],
+    // After a whole year there is nothing to get back
+    withRefund: contractMonths < 12 ? [{ type: 'cancelled', monthsUsed: contractMonths, refund, price: refund.paid - refund.payout }] : []
+  };
+}
+
 /**
- * Compare the annual GA with those for a shorter time: the GA with monthly payment, which has a minimum term, and one or
- * more GAs for one month. They only apply to routes, because the other input modes have no duration. A yearly budget is
- * travel spread evenly over the year, so a shorter GA also needs tickets for the months it does not cover, at the usual
- * price or with a Halbtax at half price. The routes need no tickets next to it, because it is valid for as long as they last.
+ * Compare the annual GA with those for a shorter time: the GA with monthly payment and the annual GA that is cancelled
+ * early, which have a minimum term, and one or more GAs for one month. They only apply to routes, because the other input
+ * modes have no duration. A yearly budget is travel spread evenly over the year, so a shorter GA also needs tickets for
+ * the months it does not cover, at the usual price or with a Halbtax at half price. The routes need no tickets next to it,
+ * because it is valid for as long as they last.
  */
 function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
-  const { age, isUnder25, isFirstClass } = inputs;
+  const { age, isFirstClass } = inputs;
   const annual: GACosts = { type: 'annual', total: getGAPrice(age, isFirstClass), ticketCosts: 0 };
   if (inputs.inputMode !== 'simple') {
     return annual;
   }
 
-  const duration = longestDuration(inputs.routes);
   // More months than the routes need are never worth it for the budget. If they were, a whole year would be even better,
   // and the annual GA costs less than twelve months of the others.
-  const shorterGAs: Required<Pick<GACosts, 'type' | 'monthsUsed' | 'pricePerMonth'>>[] = [
-    { type: 'monthlyPayment', monthsUsed: Math.max(duration, MIN_MONTHS_OF_MONTHLY_GA), pricePerMonth: getMonthlyGAPrice(age, isFirstClass) },
-    { type: 'oneMonth', monthsUsed: duration, pricePerMonth: getOneMonthGAPrice(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass) }
-  ];
-  const withTickets = (yearlyCosts: number, addedHalbtax?: number): GACosts[] => shorterGAs.map(ga => {
-    const ticketCosts = inputs.additionalBudgetFrequency === 'yearly' ? yearlyCosts * (12 - ga.monthsUsed) / 12 : 0;
-    return { ...ga, total: ga.pricePerMonth * ga.monthsUsed + (addedHalbtax ?? 0) + ticketCosts, ticketCosts, halbtaxPrice: addedHalbtax };
-  });
+  const { withoutRefund, withRefund } = getShorterGAs(inputs, longestDuration(inputs.routes));
   const budgetCosts = ticketCostsOfBudget(inputs);
+  const withTickets = (shorterGAs: ShorterGA[], yearlyCosts: number, addedHalbtax?: number): GACosts[] =>
+    shorterGAs.map(({ price, ...ga }) => {
+      const ticketCosts = inputs.additionalBudgetFrequency === 'yearly' ? yearlyCosts * (12 - ga.monthsUsed) / 12 : 0;
+      return { ...ga, total: price + (addedHalbtax ?? 0) + ticketCosts, ticketCosts, halbtaxPrice: addedHalbtax };
+    });
+  const withAnyTickets = (shorterGAs: ShorterGA[]): GACosts[] => [
+    ...withTickets(shorterGAs, budgetCosts.regular),
+    ...(isHalbtaxAvailable(age) ? withTickets(shorterGAs, budgetCosts.reduced, halbtaxPrice) : [])
+  ];
 
-  // On a tie the first variant wins, so simpler variants come first, and then the GA that covers more months
-  return cheapest([
-    annual,
-    ...withTickets(budgetCosts.regular),
-    ...(isHalbtaxAvailable(age) ? withTickets(budgetCosts.reduced, halbtaxPrice) : [])
-  ]);
+  // On a tie the first variant wins, so simpler variants come first, and then the GA that covers more months. The ones with
+  // a refund come last, because the whole price is due first.
+  return [annual, ...withAnyTickets(withoutRefund), ...withAnyTickets(withRefund)]
+    .reduce((best, current) => (isCheaper(current.total, best.total) ? current : best));
 }
 
 /**
@@ -689,6 +720,7 @@ function compareOptions(inputs: CalculationInputs, travelCosts: TravelCosts = ge
     gaType: ga.type,
     gaMonthsUsed: ga.monthsUsed,
     gaPricePerMonth: ga.pricePerMonth,
+    gaRefund: ga.refund,
     gaTicketCosts: ga.ticketCosts,
     gaHalbtaxPrice: ga.halbtaxPrice,
     options,

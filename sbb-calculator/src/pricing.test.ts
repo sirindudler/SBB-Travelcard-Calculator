@@ -10,6 +10,7 @@ import {
   AgeGroup,
   HalbtaxAgeGroup,
   HalbtaxPlusOption,
+  getGARefund,
   getMonthlyGAPrice,
   getOneMonthGAPrice,
   gaFamilia,
@@ -231,6 +232,19 @@ describe('SBB Pricing Tests', () => {
       expect(prices).toEqual([[310, 520], [310, 520], [465, 730], [465, 730], [465, 730]]);
       // Travellers with disabilities pay the price for their age
       expect([true, false].map(isUnder25 => getOneMonthGAPrice(getAgeGroupWithoutDisability('behinderung', isUnder25)))).toEqual([310, 465]);
+    });
+
+    // T600.9 (edition 13.12.2026), section 6.2.2.1
+    test('should give back a part of the annual GA that depends on the months used', () => {
+      const percentLeft = [6, 7, 8, 9, 10, 11].map(months => getGARefund('erwachsene', false, months).refund / 4095 * 100);
+      [46, 37, 28, 19, 10, 1].forEach((percent, index) => expect(percentLeft[index]).toBeCloseTo(percent, 6));
+      // The fee is the same for every price (section 1.4.1)
+      (['kind', 'jugend', 'fuenfundzwanzig', 'erwachsene', 'senior', 'behinderung'] as AgeGroup[]).forEach(age => [false, true].forEach(isFirstClass => {
+        const paid = getGAPrice(age, isFirstClass);
+        expect(getGARefund(age, isFirstClass, 8)).toEqual({
+          paid, refund: expect.closeTo(paid * 0.28, 6), fee: 10, payout: expect.closeTo(paid * 0.28 - 10, 6)
+        });
+      }));
     });
 
     test('should have correct GA Familia prices', () => {

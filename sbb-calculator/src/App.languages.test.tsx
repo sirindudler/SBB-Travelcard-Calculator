@@ -311,6 +311,43 @@ describe('Texts in the other languages', () => {
       expect(readResults()).not.toContain(t('halbtaxLabel'));
     });
 
+    test.each<[Language, string, string, string]>([
+      ['en', 'GA Travelcard with annual payment, cancelled after 6 months (CHF 808.80 back)', 'GA (6 months, then cancelled)',
+        "GA Travelcard (2nd Class), annual price, paid at purchase: CHF 1'780.00✓ Money back after 6 months: CHF 808.80 (refund of CHF 818.80 minus a processing fee of CHF 10.00)Remaining cost of the GA: CHF 971.20"],
+      ['de', 'GA mit jährlicher Zahlung, nach 6 Monaten gekündigt (CHF 808.80 zurück)', 'GA (6 Monate, dann gekündigt)',
+        "GA (2. Klasse), Jahrespreis, beim Kauf bezahlt: CHF 1'780.00✓ Rückerstattung nach 6 Monaten: CHF 808.80 (CHF 818.80 abzüglich CHF 10.00 Bearbeitungsgebühr)Verbleibende Kosten für das GA: CHF 971.20"],
+      ['fr', 'AG avec paiement annuel, résilié après 6 mois (CHF 808.80 remboursés)', 'AG (6 mois, puis résilié)',
+        "AG (2ème classe), prix annuel, payé à l'achat: CHF 1'780.00✓ Remboursement après 6 mois: CHF 808.80 (CHF 818.80 moins CHF 10.00 de frais de traitement)Coût restant de l'AG: CHF 971.20"],
+      ['it', 'AG con pagamento annuale, disdetto dopo 6 mesi (CHF 808.80 rimborsati)', 'AG (6 mesi, poi disdetto)',
+        "AG (2a classe), prezzo annuale, pagato all'acquisto: CHF 1'780.00✓ Rimborso dopo 6 mesi: CHF 808.80 (CHF 818.80 meno CHF 10.00 di spese amministrative)Costo rimanente dell'AG: CHF 971.20"],
+      ['rm', 'AG cun pajament annual, disditg suenter 6 mais (CHF 808.80 enavos)', 'AG (6 mais, lura disditg)',
+        "AG (2. classa), pretsch annual, pajà tar la cumpra: CHF 1'780.00✓ Rembursament suenter 6 mais: CHF 808.80 (CHF 818.80 minus CHF 10.00 taxa d'elavuraziun)Custs restants da l'AG: CHF 971.20"]
+    ])('should say what a cancelled GA costs first and what comes back in "%s"', (language, name, shortName, card) => {
+      const { container, t, readResults, setMonths, openCards, click, enter } = renderIn(language);
+      const readBar = () => container.querySelector('.fixed button')!.textContent!.replace(/’/g, "'");
+      chooseChild(container);
+      setMonths('6');
+      enter('placeholderTrips', '5');
+      enter('placeholderCost', '200');
+      click('additionalInfo');
+      openCards();
+      const info = t('gaCancelledInfo', { percent: 9, months: 6 });
+      expect(readResults()).toContain(`${t('bestOption')}${name}CHF 971`);
+      expect(readResults()).toContain(card.replace(/\(2.*?\)/, `(${t('secondClass')})`) + info + t('unlimitedTravel'));
+      expect(readResults()).not.toContain(t('annualPriceWouldBe', { cost: "CHF 1'780" }));
+      expect(readResults()).not.toContain(t('gaMonthlyPaymentInfo', { months: 6 }));
+      expect(readBar()).toBe(`${t('bestOption')}${shortName}CHF 971`);
+      if (language !== 'en') {
+        expect(readResults()).not.toMatch(ENGLISH);
+      }
+
+      // Three GAs for one month cost less, and a whole year gives nothing back
+      ['3', '12'].forEach(months => {
+        setMonths(months);
+        expect(readResults()).not.toContain(info);
+      });
+    });
+
     test.each<Language>(['en', ...translated])('should only offer the other settings in "%s"', language => {
       const { container, t, click } = renderIn(language);
       click('halbtaxSettingsTitle');

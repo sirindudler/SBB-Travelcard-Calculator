@@ -2,16 +2,16 @@ import {
   AgeGroup,
   HalbtaxPlusOption,
   STRECKENABO_MONTHS_PER_ANNUAL_PRICE,
+  StreckenaboPrice,
   bikePrices,
   dogPrices,
-  firstClassStreckenaboPrices,
   getAgeGroupWithoutDisability,
   getGANightPrice,
   getGAPrice,
   getHalbtaxPlusOptions,
   getHalbtaxPrice,
   getMonthlyGAPrice,
-  getStreckenaboShare,
+  getStreckenaboPrices,
   getTicketShare,
   isGANightEligible,
   isHalbtaxAvailable
@@ -469,32 +469,22 @@ function calculateGANight(
 }
 
 /**
- * Estimate the annual Streckenabo price for adults in 2nd class from the full price of a round trip.
- * Linear regression, valid for CHF 4 to 50 with an accuracy of about 5-10%.
- *
- * Known problem: against the price tables of T601 (section 11) and T650 (section 4.2.1), both of 13.12.2026, that
- * accuracy only holds for the price of a single trip. For the round trip the result is about 35% too high on average.
+ * Estimate the annual Streckenabo price from the full price of a round trip, with a price table of the tariff.
+ * The rules are the same for both classes and all ages:
+ * - A ticket price in the table gives the pass for the same distance.
+ * - A ticket price between two rows gives a pass price between theirs, in proportion. The tariff itself has no such
+ *   tickets, but regional fare networks and companies with fares of their own do.
+ * - A ticket price below or above the table gives the pass for the shortest or the longest distance.
  */
-export function calculateStreckenabo(roundTripPrice: number): number {
-  return Math.max(0, 173.5 * roundTripPrice - 2.44 * Math.pow(roundTripPrice, 2));
-}
-
-/**
- * Estimate the annual Streckenabo price for adults in 1st class from the full 1st class price of a round trip.
- * Reads it from the price tables of the tariff, and interpolates for prices between two distance zones. The formula
- * for 2nd class cannot be used: a 1st class ticket costs 1.70 times as much as one in 2nd class (T601, section 10.1.2),
- * but a 1st class pass only 1.65 times as much (T650, section 4.1.2).
- */
-export function calculateFirstClassStreckenabo(roundTripPrice: number): number {
-  const zones = firstClassStreckenaboPrices;
-  const next = zones.findIndex(zone => zone.roundTrip >= roundTripPrice);
+export function calculateStreckenabo(roundTripPrice: number, prices: StreckenaboPrice[]): number {
+  const next = prices.findIndex(price => price.roundTrip >= roundTripPrice);
   if (next === 0) {
-    return zones[0].annualPass;
+    return prices[0].annualPass;
   }
   if (next === -1) {
-    return zones[zones.length - 1].annualPass; // Above the range for which there is an estimate
+    return prices[prices.length - 1].annualPass;
   }
-  const [from, to] = [zones[next - 1], zones[next]];
+  const [from, to] = [prices[next - 1], prices[next]];
   const share = (roundTripPrice - from.roundTrip) / (to.roundTrip - from.roundTrip);
   return from.annualPass + share * (to.annualPass - from.annualPass);
 }
@@ -504,9 +494,9 @@ function estimateStreckenabo<R extends Route>(
   { age, isUnder25, isFirstClass }: SubscriptionSettings
 ): StreckenaboEstimate<R> {
   const fullCost = toFullPrice(toAmount(route.cost), route.isHalbtaxPrice);
-  const adultPrice = isFirstClass ? calculateFirstClassStreckenabo(fullCost) : calculateStreckenabo(fullCost);
   // T650 (edition 13.12.2026, section 2.1.2) has the groups from 6 to 24.99 and from 25 years, and none for disabilities
-  const annualPrice = adultPrice * getStreckenaboShare(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass);
+  const prices = getStreckenaboPrices(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass);
+  const annualPrice = calculateStreckenabo(fullCost, prices);
   const durationMonths = toAmount(route.durationMonths);
   const isAnnualPass = durationMonths >= STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
   const monthlyPrice = annualPrice / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;

@@ -106,9 +106,9 @@ describe('Calculator results', () => {
   test('should show the Streckenabo for young people in 2nd class only', () => {
     const { readResults } = renderApp();
     const title = `${text.streckenabo} - ${text.route} 1${text.estimate}`;
-    expect(readResults()).toContain(`${title}CHF 2'494`);
+    expect(readResults()).toContain(`${title}CHF 1'728`);
     fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'jugend' } });
-    expect(readResults()).toContain(`${title}CHF 1'808`);
+    expect(readResults()).toContain(`${title}CHF 1'256`);
     fireEvent.change(screen.getByDisplayValue(text.secondClass), { target: { value: 'first' } });
     // The 1st class pass for adults, for the 11-12 km of a 1st class ticket for CHF 20
     expect(readResults()).toContain(`${title}CHF 1'908`);

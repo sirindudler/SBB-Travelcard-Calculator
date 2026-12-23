@@ -186,35 +186,98 @@ export const bikePrices = { dayPass: 16, annualPass: 280 };
 // https://www.allianceswisspass.ch/de/index.php?section=downloads&download=2671
 export const STRECKENABO_MONTHS_PER_ANNUAL_PRICE = 9;
 
-// Share of the adult price for a Streckenabo "Jugend", for the monthly and the annual pass alike. It is for everyone
-// from 6 to 24.99 years, and only sold for 2nd class: in 1st class young people need the pass for adults.
-// Source: T650 (same edition), sections 2.1.2 and 4.1.4
-const STRECKENABO_YOUTH_SHARE = 0.725;
-
-export const getStreckenaboShare = (ageGroup: AgeGroup, isFirstClass: boolean): number =>
-  (ageGroup === 'kind' || ageGroup === 'jugend') && !isFirstClass ? STRECKENABO_YOUTH_SHARE : 1;
-
-// 1st class prices in CHF of a round trip and of an annual Streckenabo over the same distance, from 1-4 km to
-// 34-36 km. The first zone has the lowest price of all (T650, section 4.1.6).
+// Prices in CHF of a round trip at full price and of an annual Streckenabo, by distance. A monthly pass costs a ninth.
+// The pass "Jugend" is for everyone from 6 to 24.99 years and only sold for 2nd class: in 1st class young people need
+// the pass for adults (T650, section 2.1.2). It has prices of its own: 72.5% of the monthly price for adults, rounded up
+// to whole francs. 72.5% of the annual price would be up to CHF 9 too low.
 // Sources: Alliance SwissPass T601 (edition 13.12.2026, section 11),
 // https://www.allianceswisspass.ch/de/asp/Downloads?download=16350, and T650 (same edition as above, section 4.2.1)
-export const firstClassStreckenaboPrices: { roundTrip: number; annualPass: number }[] = [
-  { roundTrip: 11.2, annualPass: 1062 },
-  { roundTrip: 13.6, annualPass: 1377 }, // Average: the pass costs 1269 for 5-6 km and 1485 for 7-8 km
-  { roundTrip: 16.4, annualPass: 1701 },
-  { roundTrip: 20, annualPass: 1908 },
-  { roundTrip: 22.8, annualPass: 2115 },
-  { roundTrip: 25.2, annualPass: 2322 },
-  { roundTrip: 28, annualPass: 2511 },
-  { roundTrip: 30.8, annualPass: 2709 },
-  { roundTrip: 33.6, annualPass: 2826 },
-  { roundTrip: 36.4, annualPass: 2943 },
-  { roundTrip: 39.6, annualPass: 3060 },
-  { roundTrip: 42.4, annualPass: 3186 },
-  { roundTrip: 45.2, annualPass: 3303 },
-  { roundTrip: 49.2, annualPass: 3483 },
-  { roundTrip: 53.2, annualPass: 3654 }
+const streckenaboTariff: [
+  km: string, roundTripSecond: number, roundTripFirst: number, passSecond: number, passYouth: number, passFirst: number
+][] = [
+  ['1-4', 6.6, 11.2, 639, 468, 1062],
+  ['5-6', 8, 13.6, 765, 558, 1269],
+  ['7-8', 8, 13.6, 900, 657, 1485],
+  ['9-10', 9.6, 16.4, 1026, 747, 1701],
+  ['11-12', 11.6, 20, 1152, 837, 1908],
+  ['13-14', 13.2, 22.8, 1278, 927, 2115],
+  ['15-16', 14.8, 25.2, 1404, 1026, 2322],
+  ['17-18', 16.4, 28, 1521, 1107, 2511],
+  ['19-20', 18, 30.8, 1638, 1188, 2709],
+  ['21-22', 19.6, 33.6, 1710, 1242, 2826],
+  ['23-24', 21.2, 36.4, 1782, 1296, 2943],
+  ['25-26', 23.2, 39.6, 1854, 1350, 3060],
+  ['27-28', 24.8, 42.4, 1926, 1404, 3186],
+  ['29-30', 26.4, 45.2, 1998, 1449, 3303],
+  ['31-33', 28.8, 49.2, 2106, 1530, 3483],
+  ['34-36', 31.2, 53.2, 2214, 1611, 3654],
+  ['37-39', 33.6, 57.2, 2322, 1692, 3834],
+  ['40-42', 36, 61.2, 2385, 1737, 3942],
+  ['43-45', 38.4, 65.6, 2448, 1782, 4041],
+  ['46-48', 40.8, 69.6, 2511, 1827, 4149],
+  ['49-51', 42.4, 72.4, 2574, 1872, 4248],
+  ['52-54', 44.4, 75.6, 2637, 1917, 4356],
+  ['55-57', 46, 78.4, 2691, 1953, 4446],
+  ['58-60', 47.6, 81.2, 2736, 1989, 4518],
+  ['61-64', 50, 85.2, 2808, 2043, 4635],
+  ['65-68', 52.4, 89.2, 2880, 2088, 4752],
+  ['69-72', 56, 96, 2952, 2142, 4878],
+  ['73-76', 58, 100, 3024, 2196, 4995],
+  ['77-80', 60, 102, 3096, 2250, 5112],
+  ['81-84', 62, 106, 3168, 2304, 5229],
+  ['85-88', 64, 110, 3240, 2349, 5346],
+  ['89-92', 66, 114, 3312, 2403, 5472],
+  ['93-96', 70, 120, 3375, 2448, 5571],
+  ['97-100', 72, 124, 3447, 2502, 5688],
+  ['101-105', 74, 126, 3537, 2565, 5841],
+  ['106-110', 78, 134, 3627, 2637, 5985],
+  ['111-115', 80, 136, 3717, 2700, 6138],
+  ['116-120', 82, 140, 3807, 2763, 6282],
+  ['121-125', 86, 148, 3897, 2826, 6435],
+  ['126-130', 88, 150, 3987, 2898, 6579],
+  ['131-135', 92, 158, 4068, 2952, 6714],
+  ['136-140', 94, 160, 4158, 3015, 6867],
+  ['141-145', 98, 168, 4248, 3087, 7011],
+  ['146-150', 100, 170, 4338, 3150, 7164],
+  ['151-160', 106, 182, 4518, 3276, 7461],
+  ['161-170', 112, 192, 4689, 3402, 7740],
+  ['171-180', 116, 198, 4869, 3537, 8037],
+  ['181-190', 122, 208, 5049, 3663, 8334],
+  ['191-200', 128, 218, 5229, 3798, 8631],
+  ['201-210', 134, 228, 5400, 3915, 8910],
+  ['211-220', 138, 236, 5580, 4050, 9207],
+  ['221-230', 142, 242, 5760, 4176, 9504],
+  ['231-240', 148, 252, 5931, 4302, 9792],
+  ['241-250', 152, 260, 6111, 4437, 10089]
 ];
+
+/** Full price of a round trip and price of an annual Streckenabo for the same distance */
+export interface StreckenaboPrice {
+  roundTrip: number;
+  annualPass: number;
+}
+
+// Tickets have one price for 5-8 km, where the pass has two: for 5-6 km and for 7-8 km. The tariff does not say which
+// of them belongs to a ticket, so distances with the same ticket price count as one, with the average of their passes.
+const toStreckenaboPrices = (prices: StreckenaboPrice[]): StreckenaboPrice[] =>
+  [...new Set(prices.map(price => price.roundTrip))].map(roundTrip => {
+    const passes = prices.filter(price => price.roundTrip === roundTrip).map(price => price.annualPass);
+    return { roundTrip, annualPass: passes.reduce((sum, pass) => sum + pass, 0) / passes.length };
+  });
+
+const streckenaboPrices = {
+  secondClass: toStreckenaboPrices(streckenaboTariff.map(([, roundTrip, , annualPass]) => ({ roundTrip, annualPass }))),
+  secondClassYouth: toStreckenaboPrices(streckenaboTariff.map(([, roundTrip, , , annualPass]) => ({ roundTrip, annualPass }))),
+  firstClass: toStreckenaboPrices(streckenaboTariff.map(([, , roundTrip, , , annualPass]) => ({ roundTrip, annualPass })))
+};
+
+/** The price table for the class and the age of a traveller, from the shortest distance to the longest */
+export const getStreckenaboPrices = (ageGroup: AgeGroup, isFirstClass: boolean): StreckenaboPrice[] => {
+  if (isFirstClass) {
+    return streckenaboPrices.firstClass;
+  }
+  return ageGroup === 'kind' || ageGroup === 'jugend' ? streckenaboPrices.secondClassYouth : streckenaboPrices.secondClass;
+};
 
 // Special pricing variants (for future extension)
 export interface FamiliaGAPrices {

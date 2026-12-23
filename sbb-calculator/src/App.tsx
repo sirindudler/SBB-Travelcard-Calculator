@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
-import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateSavingsPercent } from './calculationUtils';
+import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateSavingsPercent } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { AmountInput } from './components/AmountInput';
@@ -123,6 +123,25 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     route.from && route.to
       ? t('routeFromTo', { from: route.from, to: route.to })
       : getRouteName(route).trim() || `${t('route')} ${index + 1}`;
+
+  // Lines for the Halbtax Plus top-ups. The last one is only partial when it is not used up completely
+  const renderReloads = (
+    { reloadCount, lastReloadRatio, reloadCost }: Pick<HalbtaxPlusDetails, 'reloadCount' | 'lastReloadRatio' | 'reloadCost'>,
+    packageCost: number
+  ) => {
+    const fullReloads = lastReloadRatio === 1 ? reloadCount : reloadCount - 1;
+    return (
+      <>
+        {fullReloads > 0 && (
+          <div>{t('reloadFull', { count: fullReloads, cost: formatCurrency(fullReloads * packageCost) })}</div>
+        )}
+        {fullReloads < reloadCount && (
+          <div>{t('reloadPartial', { percent: Math.round(lastReloadRatio * 100), cost: formatCurrency(packageCost * lastReloadRatio) })}</div>
+        )}
+        <div className="font-medium">{t('reloadTotal', { cost: formatCurrency(reloadCost) })}</div>
+      </>
+    );
+  };
 
   // Export results to PDF using html2canvas
   const exportToPDF = useCallback(async () => {
@@ -1595,13 +1614,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               {option.details.reloadCount > 0 && allowHalbtaxPlusReload && option.details.reloadCost > 0 && (
                                 <>
                                   <div className="text-orange-600 font-medium">{t('reloads')}</div>
-                                  {option.details.reloadCount > 1 && option.details.reloadCount - 1 > 0 && (
-                                    <div>{t('reloadFull', { count: option.details.reloadCount - 1, cost: formatCurrency((option.details.reloadCount - 1) * option.details.cost) })}</div>
-                                  )}
-                                  {option.details.lastReloadRatio > 0 && (
-                                    <div>{t('reloadPartial', { percent: Math.round(option.details.lastReloadRatio * 100), cost: formatCurrency(option.details.cost * option.details.lastReloadRatio) })}</div>
-                                  )}
-                                  <div className="font-medium">{t('reloadTotal', { cost: formatCurrency(option.details.reloadCost) })}</div>
+                                  {renderReloads(option.details, option.details.cost)}
                                 </>
                               )}
                               
@@ -1668,19 +1681,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                     {option.gaNightDetails.reloadCount > 0 && allowHalbtaxPlusReload && (
                                       <>
                                         <div className="text-orange-600 font-medium mt-1">{t('reloads')}</div>
-                                        {option.gaNightDetails.reloadCount > 1 && option.gaNightDetails.lastReloadRatio === 0 && (
-                                          <div>{t('reloadFull', { count: option.gaNightDetails.reloadCount, cost: formatCurrency(option.gaNightDetails.reloadCost) })}</div>
-                                        )}
-                                        {option.gaNightDetails.reloadCount > 1 && option.gaNightDetails.lastReloadRatio > 0 && (
-                                          <>
-                                            <div>{t('reloadFull', { count: option.gaNightDetails.reloadCount - 1, cost: formatCurrency((option.gaNightDetails.reloadCount - 1) * option.gaNightDetails.halbtaxPlusCost) })}</div>
-                                            <div>{t('reloadPartial', { percent: Math.round(option.gaNightDetails.lastReloadRatio * 100), cost: formatCurrency(option.gaNightDetails.halbtaxPlusCost * option.gaNightDetails.lastReloadRatio) })}</div>
-                                          </>
-                                        )}
-                                        {option.gaNightDetails.reloadCount === 1 && option.gaNightDetails.lastReloadRatio > 0 && (
-                                          <div>{t('reloadPartial', { percent: Math.round(option.gaNightDetails.lastReloadRatio * 100), cost: formatCurrency(option.gaNightDetails.halbtaxPlusCost * option.gaNightDetails.lastReloadRatio) })}</div>
-                                        )}
-                                        <div className="font-medium">{t('reloadTotal', { cost: formatCurrency(option.gaNightDetails.reloadCost) })}</div>
+                                        {renderReloads(option.gaNightDetails, option.gaNightDetails.halbtaxPlusCost)}
                                       </>
                                     )}
                                     

@@ -164,6 +164,45 @@ describe('Calculator results', () => {
     expect(translations[language].gaRestOfYearHalbtaxTickets).toContain('{cost}');
   });
 
+  describe('Halbtax Plus top-ups', () => {
+    /** Text of an option card from the list of top-ups on */
+    const readTopUps = (container: HTMLElement, title: string) => {
+      const card = Array.from(container.querySelectorAll('button[aria-expanded]'))
+        .find(button => button.querySelector('h3 span')?.textContent === title)!;
+      if (card.getAttribute('aria-expanded') === 'false') {
+        fireEvent.click(card);
+      }
+      const details = card.parentElement!.textContent!.replace(/’/g, "'");
+      return details.slice(details.indexOf(text.reloads));
+    };
+
+    test.each<[string, string, string]>([
+      ['one full top-up', '4000', "• 1x full: CHF 800Top up total: CHF 800"],
+      ['two full top-ups', '6000', "• 2x full: CHF 1'600Top up total: CHF 1'600"],
+      ['only a part of a top-up', '3000', '• 1x partial (50%): CHF 400Top up total: CHF 400'],
+      ['a full top-up and a part of another', '5000', "• 1x full: CHF 800• 1x partial (50%): CHF 400Top up total: CHF 1'200"]
+    ])('should list %s', (_, amount, topUps) => {
+      const { container } = renderApp();
+      enterDirectAmount(amount);
+      expect(readTopUps(container, text.halbtaxPlus.replace('{credit}', '1000'))).toContain(`${text.reloads}${topUps}`);
+    });
+
+    test.each<[string, string, string]>([
+      ['one full top-up', '12000', "• 1x full: CHF 1'575Top up total: CHF 1'575"],
+      ['two full top-ups', '18000', "• 2x full: CHF 3'150Top up total: CHF 3'150"],
+      ['only a part of a top-up', '9000', '• 1x partial (50%): CHF 788Top up total: CHF 788'],
+      ['a full top-up and a part of another', '15000', "• 1x full: CHF 1'575• 1x partial (50%): CHF 788Top up total: CHF 2'363"]
+    ])('should list %s next to a GA Night', (_, budget, topUps) => {
+      const { container } = renderApp();
+      fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'jugend' } });
+      fireEvent.click(screen.getByLabelText(text.ganightCheckbox));
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+      fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: budget } });
+      const name = `${text.ganight} + ${text.halbtaxOnly} + ${text.halbtaxPlus.replace('{credit}', '3000')}`;
+      expect(readTopUps(container, name)).toContain(`${text.reloads}${topUps}`);
+    });
+  });
+
   test('should not accept negative numbers', () => {
     const { readOptions } = renderApp();
     const enter = (input: HTMLElement, value: string) => {

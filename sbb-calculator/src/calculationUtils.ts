@@ -95,7 +95,7 @@ export type GANightDetails =
       coveredByCredit: number;
       reloadCost: number;
       reloadCount: number;
-      /** 0 when the last reload is used up completely. */
+      /** 1 when the last reload is used up completely, 0 without reloads. */
       lastReloadRatio: number;
       remainingCosts: number;
     };
@@ -423,7 +423,7 @@ function calculateGANight(
       coveredByCredit,
       reloadCost: reloads.reloadCost,
       reloadCount: reloads.reloadCount,
-      lastReloadRatio: reloads.lastReloadUsage === option.credit ? 0 : reloads.lastReloadRatio,
+      lastReloadRatio: reloads.lastReloadRatio,
       remainingCosts: ticketsAfterCredit
     };
   });

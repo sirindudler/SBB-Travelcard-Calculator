@@ -319,6 +319,18 @@ describe('Texts in the other languages', () => {
       expect(readAllLinks().filter(href => !href.startsWith('https://www.sbb.ch/de'))).toEqual([]);
     });
 
+    test.each<[Language, string]>([
+      ['en', 'https://www.sbb.ch/en/profile/orders'],
+      ['de', 'https://www.sbb.ch/de/profil/bestellungen'],
+      ['fr', 'https://www.sbb.ch/fr/profil/ordres'],
+      ['it', 'https://www.sbb.ch/it/profilo/ordini'],
+      ['rm', 'https://www.sbb.ch/de/profil/bestellungen']
+    ])('should open the order history for "%s"', (language, link) => {
+      const { t } = renderIn(language);
+      fireEvent.click(screen.getByRole('tab', { name: t('pdfInput') }));
+      expect(screen.getByRole('link', { name: t('pdfSbbLink') })).toHaveAttribute('href', link);
+    });
+
     const lookUpPrice = (language: Language, from: string, to: string): string => {
       const open = vi.fn();
       vi.stubGlobal('open', open);

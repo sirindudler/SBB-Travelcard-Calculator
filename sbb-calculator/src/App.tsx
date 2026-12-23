@@ -4,7 +4,7 @@ import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, G
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
 import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateSavingsPercent } from './calculationUtils';
-import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, creatorLinks } from './links';
+import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { AmountInput } from './components/AmountInput';
 import { Faq } from './components/Faq';
@@ -1326,7 +1326,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 </div>
                 <div className="mt-3">
                   <a
-                    href="https://www.sbb.ch/de/kaufen/pages/bestellung/bestellungen.xhtml"
+                    href={getSbbOrderHistoryLink(language)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-all duration-200 hover:scale-105 shadow-xs hover:shadow-md text-sm font-medium"

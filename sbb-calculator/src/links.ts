@@ -42,6 +42,17 @@ const localizedLinks: Partial<Record<Language, Partial<PurchaseLinks>>> = {
 export const getSbbTimetableLink = (language: Language): string =>
   `https://www.sbb.ch/${language === 'rm' ? 'de' : language}`;
 
+const orderHistoryLinks = {
+  en: 'https://www.sbb.ch/en/profile/orders',
+  de: 'https://www.sbb.ch/de/profil/bestellungen',
+  fr: 'https://www.sbb.ch/fr/profil/ordres',
+  it: 'https://www.sbb.ch/it/profilo/ordini'
+};
+
+/** Order history of the user on SBB, which asks for a login first */
+export const getSbbOrderHistoryLink = (language: Language): string =>
+  orderHistoryLinks[language === 'rm' ? 'de' : language];
+
 export const creatorLinks = {
   linkedin: 'https://www.linkedin.com/in/sirindudler/',
   kofi: 'https://ko-fi.com/E1E81JHNXY',

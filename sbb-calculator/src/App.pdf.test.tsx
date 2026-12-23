@@ -1,7 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
+import { Language, translations } from './translations';
 
 const mocks = vi.hoisted(() => ({
   loaded: [] as string[],
@@ -86,7 +87,9 @@ describe('PDF libraries', () => {
     renderApp();
     clickExport();
 
+    expect(screen.getByRole('button', { name: 'Creating PDF...' })).toBeDisabled();
     await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Error generating PDF. Please try again.'));
+    expect(await screen.findByRole('button', { name: 'Export to PDF' })).toBeEnabled();
     expect(window.scrollTo).not.toHaveBeenCalled();
     expect(mocks.loaded).toEqual([]);
   });
@@ -112,5 +115,68 @@ describe('PDF libraries', () => {
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1), { timeout: 3000 });
     expect(mocks.loaded).toEqual(expect.arrayContaining(['html2canvas', 'jspdf']));
     expect(window.alert).not.toHaveBeenCalled();
+  });
+
+  describe('while the results are exported', () => {
+    const canvas = { width: 100, height: 100, toDataURL: () => 'data:image/jpeg;base64,' };
+    const findButton = (name: string) => screen.findByRole('button', { name }, { timeout: 3000 });
+    const waitForCapture = (count: number) =>
+      waitFor(() => expect(mocks.html2canvas).toHaveBeenCalledTimes(count), { timeout: 3000 });
+
+    beforeEach(() => {
+      mocks.html2canvas.mockReset();
+      mocks.save.mockReset();
+    });
+
+    test('should show a loading state that is not in the PDF, and ignore further clicks', async () => {
+      let finishCapture = (_: typeof canvas) => {};
+      mocks.html2canvas.mockReturnValue(new Promise(resolve => { finishCapture = resolve; }));
+      renderApp();
+      const button = screen.getByRole('button', { name: 'Export to PDF' });
+      expect(button).toHaveAttribute('aria-busy', 'false');
+
+      // Two clicks before the button can show the loading state, and one after
+      act(() => { button.click(); button.click(); });
+      expect(button).toHaveTextContent('Creating PDF...');
+      expect(button).toHaveAttribute('aria-busy', 'true');
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+
+      await waitForCapture(1);
+      // html2canvas leaves out elements with this attribute
+      expect(button).toHaveTextContent('Creating PDF...');
+      expect(button.closest('[data-html2canvas-ignore]')).not.toBeNull();
+
+      finishCapture(canvas);
+      expect(await findButton('Export to PDF')).toBeEnabled();
+      expect(button).toHaveAttribute('aria-busy', 'false');
+      expect(mocks.html2canvas).toHaveBeenCalledTimes(1);
+      expect(mocks.save).toHaveBeenCalledTimes(1);
+    });
+
+    test('should allow another export after one that failed', async () => {
+      mocks.html2canvas.mockRejectedValueOnce(new Error('Capture failed')).mockResolvedValueOnce(canvas);
+      renderApp();
+      clickExport();
+      expect(screen.getByRole('button', { name: 'Creating PDF...' })).toBeDisabled();
+      expect(await findButton('Export to PDF')).toBeEnabled();
+      expect(window.alert).toHaveBeenCalledTimes(1);
+
+      clickExport();
+      await waitForCapture(2);
+      await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+      expect(await findButton('Export to PDF')).toBeEnabled();
+      expect(window.alert).toHaveBeenCalledTimes(1);
+    });
+
+    test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should name the loading state in "%s"', async language => {
+      mocks.html2canvas.mockResolvedValue(canvas);
+      renderApp();
+      fireEvent.change(screen.getByDisplayValue('English'), { target: { value: language } });
+      fireEvent.click(screen.getByRole('button', { name: translations[language].exportPdf }));
+      expect(translations[language].exportPdfRunning).toMatch(/\.\.\.$/);
+      expect(screen.getByRole('button', { name: translations[language].exportPdfRunning })).toBeDisabled();
+      expect(await findButton(translations[language].exportPdf)).toBeEnabled();
+    });
   });
 });

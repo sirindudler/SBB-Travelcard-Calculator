@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
@@ -102,6 +102,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   
   const [results, setResults] = useState<CalculationResults | null>(null);
 
+  // PDF export. The ref also stops a second click that comes before the button is disabled
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const isExportRunning = useRef<boolean>(false);
+
   // Use translation hook
   const t = useTranslation(language);
 
@@ -121,8 +125,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
 
   // Export results to PDF using html2canvas
   const exportToPDF = useCallback(async () => {
-    if (!results) return;
+    if (!results || isExportRunning.current) return;
 
+    isExportRunning.current = true;
+    setIsExporting(true);
     try {
       // Loaded on demand to keep them out of the main bundle, and before scrolling so that a
       // slow download cannot come between the scroll and the capture
@@ -217,6 +223,9 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     } catch (error) {
       console.error('Error generating PDF:', error);
       alert(t('exportPdfError') || 'Error generating PDF. Please try again.');
+    } finally {
+      isExportRunning.current = false;
+      setIsExporting(false);
     }
   }, [results, t]);
 
@@ -2019,14 +2028,20 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
               </div>
               )}
 
-              {/* PDF Export Button */}
-              <div className="mt-6 p-4 bg-linear-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+              {/* PDF Export Button, left out of the PDF like the mobile summary bar */}
+              <div data-html2canvas-ignore="true" className="mt-6 p-4 bg-linear-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
                 <button
                   onClick={exportToPDF}
-                  className="w-full flex items-center justify-center gap-3 px-6 py-3 bg-linear-to-r from-blue-500 to-indigo-600 text-white rounded-lg hover:from-blue-600 hover:to-indigo-700 transition-all duration-200 shadow-md hover:shadow-lg font-semibold"
+                  disabled={isExporting}
+                  aria-busy={isExporting}
+                  className="w-full flex items-center justify-center gap-3 px-6 py-3 bg-linear-to-r from-blue-500 to-indigo-600 text-white rounded-lg hover:from-blue-600 hover:to-indigo-700 disabled:opacity-70 disabled:cursor-wait transition-all duration-200 shadow-md hover:shadow-lg font-semibold"
                 >
-                  <Download className="w-5 h-5" />
-                  <span>{t('exportPdf')}</span>
+                  {isExporting ? (
+                    <span className="animate-spin rounded-full h-5 w-5 border-b-2 border-white" aria-hidden="true"></span>
+                  ) : (
+                    <Download className="w-5 h-5" />
+                  )}
+                  <span>{t(isExporting ? 'exportPdfRunning' : 'exportPdf')}</span>
                 </button>
               </div>
 

@@ -6,16 +6,10 @@ import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPric
 import { PurchaseLinks, getStoredLinks, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { Faq } from './components/Faq';
-import * as pdfjs from 'pdfjs-dist';
-import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
 // Import new utilities (keeping existing functionality)
 import { RouteColorScheme, routeColorSchemes, getColorScheme } from './utils/colorSchemes';
 import { formatCurrency } from './utils/formatters';
 import { parseSbbPdfText } from './utils/parseSbbPdf';
-
-// Configure PDF.js worker
-pdfjs.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL}pdf.worker.min.js`;
 
 // Types for better TypeScript
 type AgeGroup = PricingAgeGroup; // Use the same type from pricing
@@ -135,6 +129,13 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     if (!results) return;
 
     try {
+      // Loaded on demand to keep them out of the main bundle, and before scrolling so that a
+      // slow download cannot come between the scroll and the capture
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf')
+      ]);
+
       // Scroll to top to ensure we capture from the beginning
       window.scrollTo(0, 0);
       
@@ -264,8 +265,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
         reader.readAsArrayBuffer(file);
       });
 
+      // PDF.js is loaded on demand to keep it out of the main bundle
+      const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist');
+      GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL}pdf.worker.min.js`;
+
       // Load PDF document with PDF.js
-      const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+      const pdf = await getDocument({ data: arrayBuffer }).promise;
       let fullText = '';
 
       // Extract text from all pages

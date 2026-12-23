@@ -1760,7 +1760,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         </div>
                         <div className="flex items-center gap-2 sm:gap-3 self-end sm:self-auto">
                           <div className="text-base sm:text-lg font-bold text-purple-700">
-                            {formatCurrency(streckenabo.monthlyCost * streckenabo.route.durationMonths)}
+                            {formatCurrency(streckenabo.price)}
                           </div>
                           {isExpanded ? (
                             <ChevronUp className="w-4 h-4 sm:w-5 sm:h-5 text-purple-500" />
@@ -1793,9 +1793,15 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             </div>
                           )}
                           
-                          <div className="text-green-600 font-medium">✓ {t(streckenabo.route.durationMonths === 1 ? 'streckenaboForMonthsOne' : 'streckenaboForMonths', { months: streckenabo.route.durationMonths, cost: formatCurrency(streckenabo.monthlyCost * streckenabo.route.durationMonths) })}</div>
-                          <div>{t('monthlyPass', { cost: formatCurrency(streckenabo.monthlyCost) })}</div>
-                          <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(streckenabo.annualPrice) })}</div>
+                          <div className="text-green-600 font-medium">✓ {t(streckenabo.route.durationMonths === 1 ? 'streckenaboForMonthsOne' : 'streckenaboForMonths', { months: streckenabo.route.durationMonths, cost: formatCurrency(streckenabo.price) })}</div>
+                          {streckenabo.isAnnualPass && streckenabo.route.durationMonths < 12 ? (
+                            <div className="text-blue-600 font-medium">{t('annualSubscription')}</div>
+                          ) : (
+                            <>
+                              <div>{t('monthlyPass', { cost: formatCurrency(streckenabo.monthlyCost) })}</div>
+                              <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(streckenabo.annualPrice) })}</div>
+                            </>
+                          )}
                           <div className="pt-1 sm:pt-2 border-t border-gray-200/50">
                             <div className="font-medium text-purple-700 mb-1 text-xs sm:text-sm">{t('streckenabosInfo')}</div>
                             <div className="text-gray-600 text-xs sm:text-sm">{t('streckenabosExplanation')}</div>

@@ -84,7 +84,7 @@ describe('Texts in the other languages', () => {
     expect(results).toContain(`${t('ga')} (${t('secondClass')}): CHF 365 × 6 ${t('months')}✓ ${t('gaMonthlyPricing', { months: 6 })}`);
     expect(results).toContain(t('annualPriceWouldBe', { cost: "CHF 4'095" }));
     expect(results).toContain(`${t('streckenabo')} - ${t('route')} 1 (6 ${t('months')})`);
-    expect(results).toContain(t('streckenaboForMonths', { months: 6, cost: "CHF 1'247" }));
+    expect(results).toContain(t('streckenaboForMonths', { months: 6, cost: "CHF 1'663" }) + t('monthlyPass', { cost: 'CHF 277' }));
     expect(results).toContain(t('annualPriceWouldBe', { cost: "CHF 2'494" }));
     expect(results).toContain(t('savedMonthly', { amount: 'CHF 27' }));
     expect(results).not.toMatch(ENGLISH);
@@ -197,6 +197,26 @@ describe('Texts in the other languages', () => {
     click('addRoute');
     fireEvent.click(screen.getAllByLabelText(t('priceAlreadyHalbtax'))[1]);
     expect(container).toHaveTextContent(two);
+  });
+
+  test.each<Language>(['en', ...translated])('should show the annual Streckenabo from nine months on in "%s"', language => {
+    const { t, readResults, setMonths, openCards } = renderIn(language);
+    openCards();
+    const annual = "CHF 2'494";
+    const readDetails = () => readResults().split('✓ ').pop();
+
+    setMonths('8');
+    expect(readResults()).toContain(`(8 ${t('months')})${t('estimate')}CHF 2'217`);
+    expect(readDetails()).toContain(t('monthlyPass', { cost: 'CHF 277' }) + t('annualPriceWouldBe', { cost: annual }));
+
+    setMonths('10');
+    expect(readResults()).toContain(`(10 ${t('months')})${t('estimate')}${annual}`);
+    expect(readDetails()).toContain(t('streckenaboForMonths', { months: 10, cost: annual }) + t('annualSubscription') + t('streckenabosInfo'));
+
+    setMonths('12');
+    expect(readDetails()).toContain(
+      t('streckenaboForMonths', { months: 12, cost: annual }) + t('monthlyPass', { cost: 'CHF 208' }) + t('annualPriceWouldBe', { cost: annual })
+    );
   });
 
   describe('Links to SBB', () => {

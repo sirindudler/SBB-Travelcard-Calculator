@@ -168,6 +168,11 @@ export const getAgeGroupFromAge = (age: number): AgeGroup => {
 export const dogPrices = { dayPass: 27, monthlyPass: 65, annualPass: 370 };
 export const bikePrices = { dayPass: 16, annualPass: 280 };
 
+// An annual Streckenabo costs as much as nine monthly ones. The tariff has no other durations.
+// Source: Alliance SwissPass T650 (edition 13.12.2026, section 4.1.7),
+// https://www.allianceswisspass.ch/de/index.php?section=downloads&download=2671
+export const STRECKENABO_MONTHS_PER_ANNUAL_PRICE = 9;
+
 // Special pricing variants (for future extension)
 export interface FamiliaGAPrices {
   kind: { secondClass: number; firstClass: number; };

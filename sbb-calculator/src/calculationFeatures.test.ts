@@ -486,15 +486,38 @@ describe('Streckenabo', () => {
     expect(estimate({ cost: 20 }).monthlyCost).toBeCloseTo(2494 / 12, 6);
   });
 
-  test('should compare the pass and the tickets for the duration of the route', () => {
-    // Three months cost about CHF 624 with the pass and CHF 1299 with tickets
-    const threeMonths = estimate({ trips: 5, cost: 20, durationMonths: 3 });
-    expect(threeMonths.monthlyCost * 3).toBeCloseTo(623.5, 6);
-    expect(threeMonths.isWorthwhile).toBe(true);
+  test('should cost as much as nine monthly passes for a year', () => {
+    // T650, section 4.1.7. CHF 2494 for a year are CHF 277.11 for a month
+    const oneMonth = estimate({ trips: 5, cost: 20, durationMonths: 1 });
+    expect(oneMonth.annualPrice).toBeCloseTo(2494, 6);
+    expect(oneMonth.monthlyCost).toBeCloseTo(2494 / 9, 6);
+    expect(oneMonth.price).toBeCloseTo(2494 / 9, 6);
+    expect(estimate({ trips: 5, cost: 20, durationMonths: 6 }).price).toBeCloseTo(2494 * 6 / 9, 6);
+    expect(estimate({ trips: 5, cost: 20, durationMonths: 12 }).price).toBeCloseTo(2494, 6);
+  });
 
-    // The duration does not matter, because both grow with it
-    [1, 3, 6, 12].forEach(durationMonths => {
-      expect(estimate({ trips: 3, cost: 20, durationMonths }).isWorthwhile).toBe(true);
+  test('should never cost more than the annual pass', () => {
+    expect(estimate({ cost: 20, durationMonths: 8 })).toMatchObject({ price: expect.closeTo(2494 * 8 / 9, 6), isAnnualPass: false });
+    // Nine monthly passes cost the same as the annual one, which is valid for longer
+    [9, 10, 11, 12].forEach(durationMonths =>
+      expect(estimate({ cost: 20, durationMonths })).toMatchObject({ price: expect.closeTo(2494, 6), isAnnualPass: true })
+    );
+  });
+
+  test('should compare the pass and the tickets for the duration of the route', () => {
+    // Monthly passes for CHF 277.11 and tickets for CHF 259.80 a month
+    [1, 3, 6, 8].forEach(durationMonths =>
+      expect(estimate({ trips: 3, cost: 20, durationMonths }).isWorthwhile).toBe(false)
+    );
+    // The annual pass for CHF 2494 and tickets for CHF 2338.20, CHF 2598 and more
+    expect(estimate({ trips: 3, cost: 20, durationMonths: 9 }).isWorthwhile).toBe(false);
+    [10, 11, 12].forEach(durationMonths =>
+      expect(estimate({ trips: 3, cost: 20, durationMonths }).isWorthwhile).toBe(true)
+    );
+
+    // Tickets for CHF 346.40 and for CHF 173.20 a month
+    [1, 3, 6, 9, 12].forEach(durationMonths => {
+      expect(estimate({ trips: 4, cost: 20, durationMonths }).isWorthwhile).toBe(true);
       expect(estimate({ trips: 2, cost: 20, durationMonths }).isWorthwhile).toBe(false);
     });
   });

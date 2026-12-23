@@ -1,6 +1,7 @@
 import {
   AgeGroup,
   HalbtaxPlusOption,
+  STRECKENABO_MONTHS_PER_ANNUAL_PRICE,
   bikePrices,
   dogPrices,
   getGANightPrice,
@@ -110,7 +111,11 @@ export type SubscriptionOption =
 export interface StreckenaboEstimate<R extends Route = Route> {
   route: R;
   annualPrice: number;
+  /** Price of a monthly pass, or a twelfth of the annual price for a route of a whole year */
   monthlyCost: number;
+  /** Price for the duration of the route: monthly passes, or the annual pass when it costs no more */
+  price: number;
+  isAnnualPass: boolean;
   isWorthwhile: boolean;
   isInValidRange: boolean;
 }
@@ -442,15 +447,20 @@ export function calculateStreckenabo(roundTripPrice: number): number {
 function estimateStreckenabo<R extends Route>(route: R): StreckenaboEstimate<R> {
   const fullCost = toFullPrice(toAmount(route.cost), route.isHalbtaxPrice);
   const annualPrice = calculateStreckenabo(fullCost);
-  const monthlyCost = annualPrice / 12;
-  const monthlyTicketCosts = toFullPrice(calculateRouteCost({ ...route, durationMonths: 1 }), route.isHalbtaxPrice);
+  const durationMonths = toAmount(route.durationMonths);
+  const isAnnualPass = durationMonths >= STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
+  const monthlyPrice = annualPrice / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
+  const price = isAnnualPass ? annualPrice : monthlyPrice * durationMonths;
+  const ticketCosts = toFullPrice(calculateRouteCost(route), route.isHalbtaxPrice);
   const isInValidRange = fullCost >= STRECKENABO_MIN_COST && fullCost <= STRECKENABO_MAX_COST;
   return {
     route,
     annualPrice,
-    monthlyCost,
-    // Both per month, so that they cover the same period
-    isWorthwhile: isInValidRange && monthlyCost < monthlyTicketCosts,
+    monthlyCost: durationMonths >= 12 ? annualPrice / 12 : monthlyPrice,
+    price,
+    isAnnualPass,
+    // Both for the duration of the route
+    isWorthwhile: isInValidRange && price < ticketCosts,
     isInValidRange
   };
 }

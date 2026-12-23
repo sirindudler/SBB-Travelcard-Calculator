@@ -130,6 +130,24 @@ export interface CalculationResults<R extends Route = Route> {
   bestOption: SubscriptionOption;
 }
 
+/** Costs from which a subscription pays off, and how far the user is towards them. */
+export interface BreakEvenPoint {
+  cost: number;
+  percentReached: number;
+}
+
+export interface BreakEvenPoints {
+  /** The user's costs, which the points are compared with */
+  currentCosts: number;
+  /** From here a subscription costs less than full-price tickets */
+  halbtaxVsTickets: BreakEvenPoint;
+  gaVsTickets: BreakEvenPoint;
+  /** From here a subscription is the best of all options. Null when it never is. */
+  halbtaxBest: BreakEvenPoint | null;
+  gaBest: BreakEvenPoint | null;
+  isGABest: boolean;
+}
+
 const cheapest = <T extends { total: number }>(options: T[]): T =>
   options.reduce((best, current) => (current.total < best.total ? current : best));
 
@@ -217,6 +235,11 @@ export function getHalbtaxPlusCategory(ageGroup: AgeGroup): 'jugend' | 'erwachse
   }
 }
 
+function getHalbtaxPlusPackages(ageGroup: AgeGroup): HalbtaxPlusOption[] {
+  const category = getHalbtaxPlusCategory(ageGroup);
+  return category ? Object.values(getHalbtaxPlusOptions(category)) : [];
+}
+
 /**
  * Cost of reloading a Halbtax Plus package until it covers `remainingCosts`.
  * The last reload is billed in proportion to how much of it is used.
@@ -241,12 +264,7 @@ export function calculateHalbtaxPlusOptions(
   allowHalbtaxPlusReload: boolean,
   additionalPassCosts: number = 0
 ): HalbtaxPlusDetails[] {
-  const category = getHalbtaxPlusCategory(age);
-  if (!category) {
-    return [];
-  }
-
-  return Object.values(getHalbtaxPlusOptions(category)).map(option => {
+  return getHalbtaxPlusPackages(age).map(option => {
     const { credit, cost } = option;
 
     if (halbtaxTicketCosts <= credit) {
@@ -390,18 +408,23 @@ function estimateStreckenabo<R extends Route>(route: R): StreckenaboEstimate<R> 
   };
 }
 
+const getHalbtaxCost = ({ age, isNewCustomer, getFreeHalbtax }: SubscriptionSettings): number =>
+  getFreeHalbtax ? 0 : getHalbtaxPrice(age, isNewCustomer);
+
+/** No subscription includes the dog or bike pass, so every option pays for them */
+const getAdditionalPassCosts = ({ hasHundePass, hasVeloPass }: CalculationInputs): number =>
+  (hasHundePass ? dogPrices.annualPass : 0) + (hasVeloPass ? bikePrices.annualPass : 0);
+
 /**
  * Main calculation function
  */
 export function calculateFareOptions<R extends Route>(inputs: CalculationInputs<R>): CalculationResults<R> {
-  const { age, isNewCustomer, getFreeHalbtax, hasHundePass, hasVeloPass, allowHalbtaxPlusReload } = inputs;
+  const { age, allowHalbtaxPlusReload } = inputs;
 
   const yearlySpendingFull = calculateYearlySpending(inputs);
   const halbtaxTicketCosts = calculateHalbtaxTicketCosts(inputs);
-  const halbtaxPrice = getFreeHalbtax ? 0 : getHalbtaxPrice(age, isNewCustomer);
-
-  // No subscription includes the dog or bike pass, so every option pays for them
-  const additionalPassCosts = (hasHundePass ? dogPrices.annualPass : 0) + (hasVeloPass ? bikePrices.annualPass : 0);
+  const halbtaxPrice = getHalbtaxCost(inputs);
+  const additionalPassCosts = getAdditionalPassCosts(inputs);
 
   const noAboTotal = yearlySpendingFull + additionalPassCosts;
   const halbtaxTotal = halbtaxTicketCosts + halbtaxPrice + additionalPassCosts;
@@ -455,13 +478,13 @@ export function calculateFareOptions<R extends Route>(inputs: CalculationInputs<
  */
 export function findBreakEvenPoint(
   targetType: 'halbtax' | 'ga',
-  settings: SubscriptionSettings,
+  inputs: SubscriptionSettings,
   maxCost: number = 20000,
   precision: number = 10
 ): number | null {
   const isBestAt = (annualTravelCost: number): boolean =>
     calculateFareOptions({
-      ...settings,
+      ...inputs,
       hasHundePass: false,
       hasVeloPass: false,
       inputMode: 'direct',
@@ -498,4 +521,23 @@ export function findBreakEvenPoint(
     }
   }
   return bestPoint;
+}
+
+/**
+ * Break-even points for the user's settings, next to the user's own costs
+ */
+export function calculateBreakEvenPoints(inputs: CalculationInputs, results: CalculationResults): BreakEvenPoints {
+  const currentCosts = results.noAboTotal;
+  const halbtaxBest = findBreakEvenPoint('halbtax', inputs);
+  const gaBest = findBreakEvenPoint('ga', inputs);
+  const toPoint = (cost: number): BreakEvenPoint => ({ cost, percentReached: (currentCosts / cost) * 100 });
+
+  return {
+    currentCosts,
+    halbtaxVsTickets: toPoint(getHalbtaxPrice(inputs.age, inputs.isNewCustomer) * 2),
+    halbtaxBest: halbtaxBest === null ? null : toPoint(halbtaxBest),
+    gaVsTickets: toPoint(results.gaTotal),
+    gaBest: gaBest === null ? null : toPoint(gaBest),
+    isGABest: gaBest !== null && currentCosts >= gaBest
+  };
 }

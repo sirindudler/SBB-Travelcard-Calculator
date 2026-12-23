@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
-import { BudgetFrequency, CalculationResults as FareResults, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateFareOptions, calculateRouteCost, findBreakEvenPoint } from './calculationUtils';
+import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { Faq } from './components/Faq';
@@ -294,27 +294,29 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     }
   }, []);
 
+  const fareInputs = useMemo((): CalculationInputs<Route> => ({
+    age,
+    isFirstClass,
+    isNewCustomer: !hasExistingHalbtax,
+    getFreeHalbtax,
+    hasHundePass,
+    hasVeloPass,
+    allowHalbtaxPlusReload,
+    inputMode,
+    routes,
+    additionalBudget,
+    additionalBudgetFrequency,
+    additionalBudgetIsHalbtax,
+    additionalBudgetIsGANight,
+    yearlySpendingDirect,
+    directIsHalbtaxPrice,
+    pdfTotal,
+    pdfIsHalbtaxPrice
+  }), [age, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
+
   // useCallback for functions passed to child components or used in effects
   const calculate = useCallback(() => {
-    const fareResults = calculateFareOptions({
-      age,
-      isFirstClass,
-      isNewCustomer: !hasExistingHalbtax,
-      getFreeHalbtax,
-      hasHundePass,
-      hasVeloPass,
-      allowHalbtaxPlusReload,
-      inputMode,
-      routes,
-      additionalBudget,
-      additionalBudgetFrequency,
-      additionalBudgetIsHalbtax,
-      additionalBudgetIsGANight,
-      yearlySpendingDirect,
-      directIsHalbtaxPrice,
-      pdfTotal,
-      pdfIsHalbtaxPrice
-    });
+    const fareResults = calculateFareOptions(fareInputs);
 
     const getOptionName = (option: SubscriptionOption): string => {
       switch (option.type) {
@@ -342,7 +344,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       options: fareResults.options.map(withName),
       bestOption: withName(fareResults.bestOption)
     });
-  }, [age, inputMode, routes, yearlySpendingDirect, directIsHalbtaxPrice, hasExistingHalbtax, getFreeHalbtax, hasHundePass, hasVeloPass, t, allowHalbtaxPlusReload, isFirstClass, pdfTotal, pdfIsHalbtaxPrice, additionalBudget, additionalBudgetFrequency, additionalBudgetIsHalbtax, additionalBudgetIsGANight]);
+  }, [fareInputs, t]);
 
   useEffect(() => {
     calculate();
@@ -441,6 +443,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     if (increase <= 75) return 'bg-orange-500';
     return 'bg-red-500';
   }, []);
+
+  const breakEven = results && isAdditionalInfoExpanded ? calculateBreakEvenPoints(fareInputs, results) : null;
 
   return (
     <>
@@ -1802,7 +1806,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 )}
               </button>
               
-              {isAdditionalInfoExpanded && (
+              {breakEven && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                 <div className="bg-white/70 backdrop-blur-xs p-3 sm:p-4 rounded-lg border border-blue-100">
                   <div className="flex items-center gap-2 mb-3 sm:mb-4">
@@ -1814,18 +1818,18 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <div className="space-y-2">
                       <div className="flex justify-between items-center">
                         <span className="text-gray-600 font-medium text-xs sm:text-sm">{t('halbtaxLabel')}</span>
-                        <span className="font-semibold text-gray-800 text-xs sm:text-sm">{formatCurrency(getHalbtaxPrice(age, !hasExistingHalbtax) * 2)}</span>
+                        <span className="font-semibold text-gray-800 text-xs sm:text-sm">{formatCurrency(breakEven.halbtaxVsTickets.cost)}</span>
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-1.5 sm:h-2">
                         <div 
                           className="bg-linear-to-r from-blue-500 to-green-500 h-1.5 sm:h-2 rounded-full transition-all duration-500"
                           style={{
-                            width: `${Math.min(100, (results.noAboTotal / (getHalbtaxPrice(age, !hasExistingHalbtax) * 2)) * 100)}%`
+                            width: `${Math.min(100, breakEven.halbtaxVsTickets.percentReached)}%`
                           }}
                         ></div>
                       </div>
                       <div className="text-xs text-gray-500">
-                        {t('yourCostsLabel')} {formatCurrency(results.noAboTotal)} ({Math.round((results.noAboTotal / (getHalbtaxPrice(age, !hasExistingHalbtax) * 2)) * 100)}%)
+                        {t('yourCostsLabel')} {formatCurrency(breakEven.currentCosts)} ({Math.round(breakEven.halbtaxVsTickets.percentReached)}%)
                       </div>
                     </div>
                     
@@ -1833,18 +1837,18 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <div className="space-y-2">
                       <div className="flex justify-between items-center">
                         <span className="text-gray-600 font-medium text-xs sm:text-sm">{t('gaLabel')}</span>
-                        <span className="font-semibold text-gray-800 text-xs sm:text-sm">{formatCurrency(results.gaTotal)}</span>
+                        <span className="font-semibold text-gray-800 text-xs sm:text-sm">{formatCurrency(breakEven.gaVsTickets.cost)}</span>
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-1.5 sm:h-2">
                         <div 
                           className="bg-linear-to-r from-purple-500 to-pink-500 h-1.5 sm:h-2 rounded-full transition-all duration-500"
                           style={{
-                            width: `${Math.min(100, (results.noAboTotal / results.gaTotal) * 100)}%`
+                            width: `${Math.min(100, breakEven.gaVsTickets.percentReached)}%`
                           }}
                         ></div>
                       </div>
                       <div className="text-xs text-gray-500">
-                        {t('yourCostsLabel')} {formatCurrency(results.noAboTotal)} ({Math.round((results.noAboTotal / results.gaTotal) * 100)}%)
+                        {t('yourCostsLabel')} {formatCurrency(breakEven.currentCosts)} ({Math.round(breakEven.gaVsTickets.percentReached)}%)
                       </div>
                     </div>
                   </div>
@@ -1857,105 +1861,96 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     <div className="font-semibold text-gray-800 text-sm sm:text-base">{t('actualBreakEvenPoints')}</div>
                   </div>
                   <div className="space-y-3 sm:space-y-4 text-xs sm:text-sm">
-                    {(() => {
-                      // Find the travel cost at which each option becomes the best
-                      const breakEvenSettings = { age, isFirstClass, isNewCustomer: !hasExistingHalbtax, getFreeHalbtax, allowHalbtaxPlusReload };
-                      const actualHalbtaxBreakeven = findBreakEvenPoint('halbtax', breakEvenSettings);
-                      const actualGABreakeven = findBreakEvenPoint('ga', breakEvenSettings);
-                      
-                      return (
-                        <div className="space-y-4">
-                          {/* Actual Halbtax Break-even */}
-                          {actualHalbtaxBreakeven && (
-                            <div className="bg-linear-to-r from-blue-50 to-cyan-50 p-3 sm:p-4 rounded-xl border border-blue-200">
-                              <div className="flex items-center gap-2 mb-2">
-                                <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
-                                <div className="font-semibold text-blue-900 text-sm">{t('actualHalbtaxBreakEven')}</div>
-                              </div>
-                              <div className="flex items-center justify-between">
-                                <div className="text-2xl sm:text-3xl font-bold text-blue-700">
-                                  {formatCurrency(actualHalbtaxBreakeven)}
-                                </div>
-                                <div className="text-xs sm:text-sm text-blue-600 font-medium">
-                                  {t('annualTravelCost')}
-                                </div>
-                              </div>
-                              <div className="mt-2 text-xs text-blue-600">
-                                💡 {t('halbtaxBestChoice')}
-                              </div>
+                    <div className="space-y-4">
+                      {/* Actual Halbtax Break-even */}
+                      {breakEven.halbtaxBest && (
+                        <div className="bg-linear-to-r from-blue-50 to-cyan-50 p-3 sm:p-4 rounded-xl border border-blue-200">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
+                            <div className="font-semibold text-blue-900 text-sm">{t('actualHalbtaxBreakEven')}</div>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <div className="text-2xl sm:text-3xl font-bold text-blue-700">
+                              {formatCurrency(breakEven.halbtaxBest.cost)}
                             </div>
-                          )}
-                          
-                          {/* Actual GA Break-even */}
-                          {actualGABreakeven && (
-                            <div className="bg-linear-to-r from-purple-50 to-pink-50 p-3 sm:p-4 rounded-xl border border-purple-200 relative overflow-hidden">
-                              {/* Animated background pattern */}
-                              <div className="absolute inset-0 opacity-10">
-                                <div className="absolute top-2 left-2 w-4 h-4 bg-purple-400 rounded-full animate-bounce"></div>
-                                <div className="absolute top-4 right-4 w-2 h-2 bg-pink-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-                                <div className="absolute bottom-3 left-1/3 w-3 h-3 bg-purple-300 rounded-full animate-bounce" style={{animationDelay: '0.4s'}}></div>
-                              </div>
-                              
-                              <div className="relative z-10">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <div className="w-3 h-3 bg-linear-to-r from-purple-500 to-pink-500 rounded-full animate-pulse"></div>
-                                  <div className="font-semibold text-purple-900 text-sm">{t('actualGABreakEven')}</div>
-                                  <div className="ml-auto">
-                                    <div className="px-2 py-1 bg-linear-to-r from-purple-100 to-pink-100 rounded-full text-xs font-medium text-purple-700 border border-purple-200">
-                                      🚄 {t('unlimitedTravelBadge')}
-                                    </div>
-                                  </div>
-                                </div>
-                                
-                                <div className="flex items-center justify-between mb-3">
-                                  <div className="text-2xl sm:text-3xl font-bold text-transparent bg-clip-text bg-linear-to-r from-purple-600 to-pink-600">
-                                    {formatCurrency(actualGABreakeven)}
-                                  </div>
-                                  <div className="text-xs sm:text-sm text-purple-600 font-medium">
-                                    {t('annualTravelCost')}
-                                  </div>
-                                </div>
-                                
-                                {/* Progress bar showing how far current costs are */}
-                                <div className="space-y-2">
-                                  <div className="flex justify-between text-xs text-purple-600">
-                                    <span>{t('yourCurrentCosts')}</span>
-                                    <span>{t('gaBreakeven')}</span>
-                                  </div>
-                                  <div className="w-full bg-purple-100 rounded-full h-2">
-                                    <div 
-                                      className="bg-linear-to-r from-purple-500 to-pink-500 h-2 rounded-full transition-all duration-1000"
-                                      style={{
-                                        width: `${Math.min(100, (results.noAboTotal / actualGABreakeven) * 100)}%`
-                                      }}
-                                    ></div>
-                                  </div>
-                                  <div className="text-center text-xs text-purple-600">
-                                    {Math.round((results.noAboTotal / actualGABreakeven) * 100)}% {t('percentageOfWayThere')}
-                                    {results.noAboTotal >= actualGABreakeven && (
-                                      <span className="ml-2 text-green-600 font-bold">🎉 {t('gaIsOptimal')}</span>
-                                    )}
-                                  </div>
-                                </div>
-                                
-                              </div>
+                            <div className="text-xs sm:text-sm text-blue-600 font-medium">
+                              {t('annualTravelCost')}
                             </div>
-                          )}
-                          
-                          {!actualHalbtaxBreakeven && !actualGABreakeven && (
-                            <div className="text-center p-6 bg-linear-to-r from-gray-50 to-slate-50 rounded-xl border border-gray-200">
-                              <div className="text-4xl mb-2">🤔</div>
-                              <div className="text-gray-500 text-xs sm:text-sm italic">
-                                No clear breakeven points found in typical range
-                              </div>
-                              <div className="text-xs text-gray-400 mt-1">
-                                Try adjusting your travel patterns or settings
-                              </div>
-                            </div>
-                          )}
+                          </div>
+                          <div className="mt-2 text-xs text-blue-600">
+                            💡 {t('halbtaxBestChoice')}
+                          </div>
                         </div>
-                      );
-                    })()}
+                      )}
+                      
+                      {/* Actual GA Break-even */}
+                      {breakEven.gaBest && (
+                        <div className="bg-linear-to-r from-purple-50 to-pink-50 p-3 sm:p-4 rounded-xl border border-purple-200 relative overflow-hidden">
+                          {/* Animated background pattern */}
+                          <div className="absolute inset-0 opacity-10">
+                            <div className="absolute top-2 left-2 w-4 h-4 bg-purple-400 rounded-full animate-bounce"></div>
+                            <div className="absolute top-4 right-4 w-2 h-2 bg-pink-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                            <div className="absolute bottom-3 left-1/3 w-3 h-3 bg-purple-300 rounded-full animate-bounce" style={{animationDelay: '0.4s'}}></div>
+                          </div>
+                          
+                          <div className="relative z-10">
+                            <div className="flex items-center gap-2 mb-2">
+                              <div className="w-3 h-3 bg-linear-to-r from-purple-500 to-pink-500 rounded-full animate-pulse"></div>
+                              <div className="font-semibold text-purple-900 text-sm">{t('actualGABreakEven')}</div>
+                              <div className="ml-auto">
+                                <div className="px-2 py-1 bg-linear-to-r from-purple-100 to-pink-100 rounded-full text-xs font-medium text-purple-700 border border-purple-200">
+                                  🚄 {t('unlimitedTravelBadge')}
+                                </div>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-center justify-between mb-3">
+                              <div className="text-2xl sm:text-3xl font-bold text-transparent bg-clip-text bg-linear-to-r from-purple-600 to-pink-600">
+                                {formatCurrency(breakEven.gaBest.cost)}
+                              </div>
+                              <div className="text-xs sm:text-sm text-purple-600 font-medium">
+                                {t('annualTravelCost')}
+                              </div>
+                            </div>
+                            
+                            {/* Progress bar showing how far current costs are */}
+                            <div className="space-y-2">
+                              <div className="flex justify-between text-xs text-purple-600">
+                                <span>{t('yourCurrentCosts')}</span>
+                                <span>{t('gaBreakeven')}</span>
+                              </div>
+                              <div className="w-full bg-purple-100 rounded-full h-2">
+                                <div 
+                                  className="bg-linear-to-r from-purple-500 to-pink-500 h-2 rounded-full transition-all duration-1000"
+                                  style={{
+                                    width: `${Math.min(100, breakEven.gaBest.percentReached)}%`
+                                  }}
+                                ></div>
+                              </div>
+                              <div className="text-center text-xs text-purple-600">
+                                {Math.round(breakEven.gaBest.percentReached)}% {t('percentageOfWayThere')}
+                                {breakEven.isGABest && (
+                                  <span className="ml-2 text-green-600 font-bold">🎉 {t('gaIsOptimal')}</span>
+                                )}
+                              </div>
+                            </div>
+                            
+                          </div>
+                        </div>
+                      )}
+                      
+                      {!breakEven.halbtaxBest && !breakEven.gaBest && (
+                        <div className="text-center p-6 bg-linear-to-r from-gray-50 to-slate-50 rounded-xl border border-gray-200">
+                          <div className="text-4xl mb-2">🤔</div>
+                          <div className="text-gray-500 text-xs sm:text-sm italic">
+                            No clear breakeven points found in typical range
+                          </div>
+                          <div className="text-xs text-gray-400 mt-1">
+                            Try adjusting your travel patterns or settings
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 

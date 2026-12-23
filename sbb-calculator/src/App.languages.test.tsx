@@ -23,6 +23,9 @@ vi.mock('html2canvas', () => ({ default: async () => ({ width: 1, height: 1, toD
 vi.mock('jspdf', () => ({
   default: class {
     internal = { pageSize: { getWidth: () => 210, getHeight: () => 297 } };
+    rect = () => this;
+    clip = () => this;
+    discardPath = () => this;
     addImage = () => {};
     save = mocks.save;
   }

@@ -31,6 +31,9 @@ vi.mock('jspdf', () =>
     default: class {
       internal = { pageSize: { getWidth: () => 210, getHeight: () => 297 } };
       addPage = mocks.addPage;
+      rect = () => this;
+      clip = () => this;
+      discardPath = () => this;
       addImage = mocks.addImage;
       save = mocks.save;
     }

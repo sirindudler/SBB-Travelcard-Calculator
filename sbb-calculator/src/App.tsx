@@ -253,6 +253,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
           pdf.addPage();
         }
         
+        // Show only the part of the image for this page, so that its neighbours do not appear in the margins
+        pdf.rect(margin, margin, pdfWidth, pdfHeight, null).clip().discardPath();
         const yPosition = margin - (page * pdfHeight);
         pdf.addImage(imgData, 'JPEG', margin, yPosition, imgWidth, imgHeight);
       }

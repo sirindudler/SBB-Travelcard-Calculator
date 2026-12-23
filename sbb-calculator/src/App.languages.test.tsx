@@ -664,7 +664,7 @@ describe('Texts in the other languages', () => {
       const { t, readResults, openCards, setTrips, click, readBar } = renderTwoRoutes(language, '23.20');
       openCards();
       // CHF 1854 for the pass, and CHF 519.60 of Halbtax tickets for CHF 1039.20
-      expect(readResults()).toContain(`${t('bestOption')}${name}CHF 2'569−CHF 4'498 · −64%`);
+      expect(readResults()).toContain(`${t('bestOption')}${name}CHF 2'569−CHF 4'498 · −64%${t('streckenaboNetworkNote')}`);
       expect(readResults()).toContain(`${name}${t('bestOption')}CHF 2'569${t('purchaseRoutePass')}${t('route')} 1${t('annualSubscription')}: CHF 1'854${rest}`);
       expect(readBar()).toBe(`${t('bestOption')}${name.replace(/ \(.*?\)/, '')}CHF 2'569`);
       expect(readResults()).not.toContain(t('streckenaboTotalEstimate'));
@@ -692,7 +692,7 @@ describe('Texts in the other languages', () => {
       const name = `${t('streckenabo')} (${t('route')} 1)`;
       const label = `${t('bestOption')} (${t('estimate')})`;
       // CHF 5196 of tickets
-      expect(readResults()).toContain(`${label}${name}≈ CHF 1'728≈ −CHF 3'468 · −67%${t('streckenaboTotalEstimate')}`);
+      expect(readResults()).toContain(`${label}${name}≈ CHF 1'728≈ −CHF 3'468 · −67%${t('streckenaboTotalEstimate')}${t('streckenaboNetworkNote')}`);
       expect(readResults()).toContain(`${name}${t('bestOption')}${t('estimate')}≈ CHF 1'728`);
       expect(readResults()).toContain(`${t('annualSubscription')}: ≈ CHF 1'728${t('streckenaboTotalEstimate')}`);
       expect(readResults()).toContain(`${t('bestOptionLabel', { option: name })}≈ CHF 1'728`);
@@ -707,6 +707,24 @@ describe('Texts in the other languages', () => {
       if (language !== 'en') {
         expect(readResults()).not.toMatch(ENGLISH);
       }
+    });
+
+    test.each<[Language, string, RegExp]>([
+      ['en', 'National tariff', /within a regional fare network/],
+      ['de', 'Nationaler Tarif', /innerhalb eines Tarifverbunds/],
+      ['fr', 'Tarif national', /à l'intérieur d'une communauté tarifaire/],
+      ['it', 'Tariffa nazionale', /all'interno di una comunità tariffale/],
+      ['rm', 'Tariffa naziunala', /entaifer ina communitad tariffara/]
+    ])('should say without opening a card that a fare network has no Streckenabo in "%s"', (language, label, network) => {
+      const { t, readResults, setTrips } = renderTwoRoutes(language, '23.20');
+      expect(t('streckenaboNetworkNote')).toMatch(network);
+      expect(readResults().split(t('streckenaboNetworkNote'))).toHaveLength(2);
+      expect(readResults()).toContain(`${t('streckenabo')} - ${t('route')} 1${label}CHF 1'854`);
+      if (language !== 'en') {
+        expect(readResults()).not.toMatch(ENGLISH);
+      }
+      setTrips('3'); // The GA covers both routes
+      expect(readResults()).not.toContain(t('streckenaboNetworkNote'));
     });
 
     test.each<Language>(['en', ...translated])('should name every route with a pass in "%s"', language => {

@@ -1606,7 +1606,13 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                   )}
                 </div>
               </div>
-              {isBestEstimated && <p className="relative mt-4 text-xs sm:text-sm text-slate-300">{t('streckenaboTotalEstimate')}</p>}
+              {/* Nothing here knows if a route lies within a fare network, so everyone with a Streckenabo has to see this */}
+              {results.bestOption.type === 'streckenabo' && (
+                <div className="relative mt-4 space-y-2 text-xs sm:text-sm text-slate-300">
+                  {isBestEstimated && <p>{t('streckenaboTotalEstimate')}</p>}
+                  <p>{t('streckenaboNetworkNote')}</p>
+                </div>
+              )}
             </div>
 
             {/* Slim support strip directly under the savings hero */}

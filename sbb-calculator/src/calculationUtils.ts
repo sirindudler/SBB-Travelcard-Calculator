@@ -123,8 +123,9 @@ export interface StreckenaboPass<R extends Route = Route> {
   route: R;
   annualPrice: number;
   /**
-   * The ticket price is in the tariff, so the prices of the pass are those of the tariff too. Otherwise they are a rough
-   * estimate from the two nearest ticket prices.
+   * The ticket price is in the national tariff, so the prices of the pass are those of this tariff too. Otherwise they are
+   * a rough estimate from the two nearest ticket prices. A fare network can have a ticket at the same price by chance, and
+   * no Streckenabo within the network. The price does not tell these apart.
    */
   isTariffPrice: boolean;
   /** Price of a monthly pass, or a twelfth of the annual price for a route of a whole year */

@@ -270,14 +270,18 @@ const streckenaboTariff: [
 export interface StreckenaboPrice {
   roundTrip: number;
   annualPass: number;
+  /** Only where the tariff has a cheaper pass for the shorter of two distances with the same ticket price: 5-6 km instead of 7-8 km */
+  shorterDistancePass?: number;
 }
 
-// Tickets have one price for 5-8 km, where the pass has two: for 5-6 km and for 7-8 km. The tariff does not say which
-// of them belongs to a ticket, so distances with the same ticket price count as one, with the average of their passes.
+// Tickets have one price for 5-8 km, where the pass has two: for 5-6 km and for 7-8 km. The ticket price does not tell
+// which one a route has, so distances with the same ticket price count as one, with the higher price for the comparison.
+// It can only be too high, so no pass looks cheaper than it is. An average would be a price that nobody pays.
 const toStreckenaboPrices = (prices: StreckenaboPrice[]): StreckenaboPrice[] =>
   [...new Set(prices.map(price => price.roundTrip))].map(roundTrip => {
     const passes = prices.filter(price => price.roundTrip === roundTrip).map(price => price.annualPass);
-    return { roundTrip, annualPass: passes.reduce((sum, pass) => sum + pass, 0) / passes.length };
+    const annualPass = Math.max(...passes);
+    return passes.length > 1 ? { roundTrip, annualPass, shorterDistancePass: Math.min(...passes) } : { roundTrip, annualPass };
   });
 
 const streckenaboPrices = {

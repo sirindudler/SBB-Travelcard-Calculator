@@ -41,10 +41,22 @@ describe('SBB Pricing Tests', () => {
       [adults, young, firstClass].forEach(prices => expect(prices).toHaveLength(53));
     });
 
-    test('should take the average of the two passes for 5-8 km', () => {
-      expect(adults[1]).toEqual({ roundTrip: 8, annualPass: 832.5 }); // 765 and 900
-      expect(young[1]).toEqual({ roundTrip: 8, annualPass: 607.5 }); // 558 and 657
-      expect(firstClass[1]).toEqual({ roundTrip: 13.6, annualPass: 1377 }); // 1269 and 1485
+    test('should have both passes for 5-8 km, where tickets have one price', () => {
+      expect(adults[1]).toEqual({ roundTrip: 8, annualPass: 900, shorterDistancePass: 765 });
+      expect(young[1]).toEqual({ roundTrip: 8, annualPass: 657, shorterDistancePass: 558 });
+      expect(firstClass[1]).toEqual({ roundTrip: 13.6, annualPass: 1485, shorterDistancePass: 1269 });
+      // Every other ticket price belongs to one pass
+      [adults, young, firstClass].forEach(prices =>
+        expect(prices.filter(price => price.shorterDistancePass !== undefined)).toEqual([prices[1]])
+      );
+    });
+
+    test('should have monthly passes for whole francs', () => {
+      // T650, sections 4.1.5 and 4.1.7: monthly prices are rounded up to whole francs, and an annual pass costs nine of them
+      [adults, young, firstClass].flat().forEach(({ annualPass, shorterDistancePass = annualPass }) => {
+        expect(Number.isInteger(monthly(annualPass))).toBe(true);
+        expect(Number.isInteger(monthly(shorterDistancePass))).toBe(true);
+      });
     });
 
     test('should follow the rules of the tariff at every distance', () => {
@@ -57,11 +69,8 @@ describe('SBB Pricing Tests', () => {
         expect(young[index].roundTrip).toBe(roundTrip);
 
         // T650, sections 4.1.4 and 4.1.5: shares of the monthly pass for adults, rounded up to whole francs
-        if (index !== 1) { // The average has no monthly price in the tariff
-          expect(monthly(annualPass) % 1).toBe(0);
-          expect(monthly(firstClass[index].annualPass)).toBe(roundUp(monthly(annualPass) * 1.65, 1));
-          expect(monthly(young[index].annualPass)).toBe(roundUp(monthly(annualPass) * 0.725, 1));
-        }
+        expect(monthly(firstClass[index].annualPass)).toBe(roundUp(monthly(annualPass) * 1.65, 1));
+        expect(monthly(young[index].annualPass)).toBe(roundUp(monthly(annualPass) * 0.725, 1));
       });
     });
 

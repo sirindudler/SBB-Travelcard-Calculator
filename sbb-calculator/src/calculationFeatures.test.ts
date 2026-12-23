@@ -779,14 +779,66 @@ describe('Streckenabo', () => {
 
   test('should read the annual price from the price table', () => {
     const adults = getStreckenaboPrices('erwachsene', false);
-    expect(calculateStreckenabo(6.6, adults)).toBe(639);
-    expect(calculateStreckenabo(19.6, adults)).toBe(1710);
-    expect(calculateStreckenabo(21.2, adults)).toBe(1782);
+    expect(calculateStreckenabo(6.6, adults)).toEqual({ annualPass: 639, isTariffPrice: true });
+    expect(calculateStreckenabo(19.6, adults)).toEqual({ annualPass: 1710, isTariffPrice: true });
+    expect(calculateStreckenabo(21.2, adults)).toEqual({ annualPass: 1782, isTariffPrice: true });
+    expect(calculateStreckenabo(152, adults)).toEqual({ annualPass: 6111, isTariffPrice: true });
     // In proportion between two rows, and the first or the last row outside the table
-    expect(calculateStreckenabo(20, adults)).toBeCloseTo(1728, 6);
-    expect(calculateStreckenabo(20.4, adults)).toBeCloseTo(1746, 6);
-    expect(calculateStreckenabo(0, adults)).toBe(639);
-    expect(calculateStreckenabo(500, adults)).toBe(6111);
+    expect(calculateStreckenabo(20, adults)).toEqual({ annualPass: expect.closeTo(1728, 6), isTariffPrice: false });
+    expect(calculateStreckenabo(20.4, adults)).toEqual({ annualPass: expect.closeTo(1746, 6), isTariffPrice: false });
+    expect(calculateStreckenabo(0, adults)).toEqual({ annualPass: 639, isTariffPrice: false });
+    expect(calculateStreckenabo(500, adults)).toEqual({ annualPass: 6111, isTariffPrice: false });
+  });
+
+  test('should tell every ticket price of the tariff from the prices around it', () => {
+    ([['erwachsene', false], ['jugend', false], ['erwachsene', true]] as const).forEach(([age, isFirstClass]) => {
+      const prices = getStreckenaboPrices(age, isFirstClass);
+      const at = (cost: number, isHalbtaxPrice = false) =>
+        calculateFareOptions(makeInputs({ age, isFirstClass, routes: [{ cost, isHalbtaxPrice, durationMonths: 1 }] })).streckenabos[0];
+      prices.forEach(({ roundTrip, annualPass }) => {
+        const exact = { isTariffPrice: true, isInValidRange: true, annualPrice: annualPass };
+        expect(at(roundTrip)).toMatchObject(exact);
+        expect(Number.isInteger(at(roundTrip).price)).toBe(true); // The monthly pass
+        // Half of it with a Halbtax, but for 1-4 km the lowest reduced price
+        expect(at(roundTrip === 6.6 ? 3.4 : roundTrip / 2, true)).toMatchObject(exact);
+        // The sum of two single tickets, with the error of the binary fractions
+        expect(at(roundTrip + 1e-12)).toMatchObject(exact);
+        expect(at(roundTrip - 1e-12)).toMatchObject(exact);
+        expect(at(roundTrip + 0.1).isTariffPrice).toBe(false);
+        expect(at(roundTrip - 0.1).isTariffPrice).toBe(false);
+      });
+    });
+  });
+
+  // Prices on sbb.ch on 23 December 2026: round trip at full price, monthly and annual pass
+  test.each<[string, Parameters<typeof makeInputs>[0], number, number, number]>([
+    ['Saxon - Riddes', {}, 6.6, 71, 639],
+    ['Sion - Sierre', {}, 14.8, 156, 1404],
+    ['Martigny - Sion', {}, 23.2, 206, 1854],
+    ['Luzern - Zürich HB', {}, 56, 328, 2952],
+    ['Basel SBB - Bern', {}, 88, 443, 3987],
+    ['Basel SBB - Bern, young people', { age: 'jugend' }, 88, 322, 2898],
+    ['Basel SBB - Bern, 1st class', { isFirstClass: true }, 150, 731, 6579],
+    ['Bern - Zürich HB', {}, 112, 521, 4689]
+  ])('should find the price that SBB charges: %s', (_, settings, cost, monthly, annual) => {
+    const at = (durationMonths: number) => calculateFareOptions(makeInputs({ ...settings, routes: [{ cost, durationMonths }] })).streckenabos[0];
+    expect(at(1)).toMatchObject({ isTariffPrice: true, price: monthly, monthlyCost: monthly });
+    expect(at(12)).toMatchObject({ isTariffPrice: true, price: annual, annualPrice: annual });
+  });
+
+  // Riddes - Ardon has 5-6 km and Sion - Ardon 7-8 km. SBB charges CHF 765 and CHF 900
+  test.each<[string, Parameters<typeof makeInputs>[0], number, number, number]>([
+    ['adults', {}, 8, 765, 900],
+    ['young people', { age: 'jugend' }, 8, 558, 657],
+    ['1st class', { isFirstClass: true }, 13.6, 1269, 1485]
+  ])('should know both passes for 5-8 km and count the higher price: %s', (_, settings, cost, shorter, longer) => {
+    const at = (durationMonths: number) => calculateFareOptions(makeInputs({ ...settings, routes: [{ cost, durationMonths }] })).streckenabos[0];
+    expect(at(12)).toMatchObject({ isTariffPrice: true, annualPrice: longer, price: longer, shorterDistancePrice: shorter });
+    expect(at(6)).toMatchObject({ isTariffPrice: true, annualPrice: longer, price: longer / 9 * 6, shorterDistancePrice: shorter / 9 * 6 });
+    // No other ticket price has two passes
+    [cost - 0.2, cost + 0.2, 20].forEach(other =>
+      expect(calculateFareOptions(makeInputs({ ...settings, routes: [{ cost: other }] })).streckenabos[0].shorterDistancePrice).toBeUndefined()
+    );
   });
 
   // Round trip at full price and annual passes for adults and young people, in 2nd class
@@ -987,13 +1039,6 @@ describe('Streckenabo', () => {
       // A monthly pass costs a ninth (T650, section 4.1.7)
       expect(estimateFirstClass({ cost, durationMonths: 1 }).price).toBeCloseTo(annualPrice / 9, 6);
       expect(estimateFirstClass({ cost: cost / 2, isHalbtaxPrice: true }).annualPrice).toBeCloseTo(annualPrice, 6);
-    });
-
-    test('should stay between the two passes that have the same ticket price', () => {
-      // The ticket has one zone for 5-8 km. The pass has two, for CHF 1269 and 1485
-      const { annualPrice } = estimateFirstClass({ cost: 13.6 });
-      expect(annualPrice).toBeGreaterThan(1269);
-      expect(annualPrice).toBeLessThan(1485);
     });
 
     test('should rise with the price of the ticket and never fall below the lowest price', () => {

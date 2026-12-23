@@ -119,10 +119,17 @@ export type SubscriptionOption =
 export interface StreckenaboEstimate<R extends Route = Route> {
   route: R;
   annualPrice: number;
+  /**
+   * The ticket price is in the tariff, so the prices of the pass are those of the tariff too. Otherwise they are a rough
+   * estimate from the two nearest ticket prices.
+   */
+  isTariffPrice: boolean;
   /** Price of a monthly pass, or a twelfth of the annual price for a route of a whole year */
   monthlyCost: number;
   /** Price for the duration of the route: monthly passes, or the annual pass when it costs no more */
   price: number;
+  /** The same for 5-6 km, when the ticket price is the one for 5-8 km. `price` is the one for 7-8 km then. */
+  shorterDistancePrice?: number;
   isAnnualPass: boolean;
   /** It costs less than every option in `alternatives` */
   isWorthwhile: boolean;
@@ -500,25 +507,40 @@ function calculateGANight(
   return cheapest([withTickets, ...(isHalbtaxAvailable(age) ? [withHalbtax] : []), ...withHalbtaxPlus]);
 }
 
+/** Prices in the tariff are multiples of CHF 0.10. The rest is the error of the binary fractions. */
+const isSamePrice = (a: number, b: number): boolean => Math.abs(a - b) < 0.005;
+
+/** An annual Streckenabo for a ticket price */
+type StreckenaboMatch = Pick<StreckenaboPrice, 'annualPass' | 'shorterDistancePass'> & { isTariffPrice: boolean };
+
 /**
- * Estimate the annual Streckenabo price from the full price of a round trip, with a price table of the tariff.
+ * Find the price of an annual Streckenabo from the full price of a round trip, with a price table of the tariff.
  * The rules are the same for both classes and all ages:
- * - A ticket price in the table gives the pass for the same distance.
- * - A ticket price between two rows gives a pass price between theirs, in proportion. The tariff itself has no such
- *   tickets, but regional fare networks and companies with fares of their own do.
+ * - A ticket price in the table belongs to one distance, so the pass has the price of the tariff for this distance.
+ * - A ticket price between two rows gives a pass price between theirs, in proportion. This is only an estimate: the
+ *   tariff has no such tickets, but regional fare networks and companies with fares of their own do, and saver tickets.
  * - A ticket price below or above the table gives the pass for the shortest or the longest distance.
+ *
+ * Passes and tickets go by the same distance (T603, edition 13.12.2026, sections 0.2 and 4.2.1), with one exception: on
+ * the lines to the airports of Geneva and Zurich, tickets count more kilometres than passes (sections 2.3.1 and 4.1, and
+ * "ohne T650" in 4.2.1). The pass can cost less there than this price.
  */
-export function calculateStreckenabo(roundTripPrice: number, prices: StreckenaboPrice[]): number {
-  const next = prices.findIndex(price => price.roundTrip >= roundTripPrice);
+export function calculateStreckenabo(roundTripPrice: number, prices: StreckenaboPrice[]): StreckenaboMatch {
+  const match = prices.find(price => isSamePrice(price.roundTrip, roundTripPrice));
+  if (match) {
+    const { annualPass, shorterDistancePass } = match;
+    return { annualPass, shorterDistancePass, isTariffPrice: true };
+  }
+  const next = prices.findIndex(price => price.roundTrip > roundTripPrice);
   if (next === 0) {
-    return prices[0].annualPass;
+    return { annualPass: prices[0].annualPass, isTariffPrice: false };
   }
   if (next === -1) {
-    return prices[prices.length - 1].annualPass;
+    return { annualPass: prices[prices.length - 1].annualPass, isTariffPrice: false };
   }
   const [from, to] = [prices[next - 1], prices[next]];
   const share = (roundTripPrice - from.roundTrip) / (to.roundTrip - from.roundTrip);
-  return from.annualPass + share * (to.annualPass - from.annualPass);
+  return { annualPass: from.annualPass + share * (to.annualPass - from.annualPass), isTariffPrice: false };
 }
 
 /**
@@ -533,21 +555,25 @@ function estimateStreckenabo<R extends Route>(route: R, inputs: CalculationInput
   const fullCost = getRoundTripPrices(route).full;
   // T650 (edition 13.12.2026, section 2.1.2) has the groups from 6 to 24.99 and from 25 years, and none for disabilities
   const prices = getStreckenaboPrices(getAgeGroupWithoutDisability(age, isUnder25), isFirstClass);
-  const annualPrice = calculateStreckenabo(fullCost, prices);
+  const { annualPass: annualPrice, shorterDistancePass, isTariffPrice } = calculateStreckenabo(fullCost, prices);
   const durationMonths = toAmount(route.durationMonths);
   const isAnnualPass = durationMonths >= STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
-  const monthlyPrice = annualPrice / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
-  const price = isAnnualPass ? annualPrice : monthlyPrice * durationMonths;
+  // In the tariff this is a whole number of francs
+  const toMonthlyPrice = (annualPass: number): number => annualPass / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
+  const toPrice = (annualPass: number): number => isAnnualPass ? annualPass : toMonthlyPrice(annualPass) * durationMonths;
+  const price = toPrice(annualPrice);
   const alternatives = compareOptionsForRoute(route, inputs);
   // A cheaper ticket is not from this tariff, but for example from a regional fare network, which has passes of its own
   // (T650, sections 1.2 and 2.2.1). A more expensive one is for more than 250 km, where the tariff ends.
   const validRange = { min: prices[0].roundTrip, max: prices[prices.length - 1].roundTrip };
-  const isInValidRange = fullCost >= validRange.min && fullCost <= validRange.max;
+  const isInValidRange = isTariffPrice || (fullCost > validRange.min && fullCost < validRange.max);
   return {
     route,
     annualPrice,
-    monthlyCost: durationMonths >= 12 ? annualPrice / 12 : monthlyPrice,
+    isTariffPrice,
+    monthlyCost: durationMonths >= 12 ? annualPrice / 12 : toMonthlyPrice(annualPrice),
     price,
+    shorterDistancePrice: shorterDistancePass === undefined ? undefined : toPrice(shorterDistancePass),
     isAnnualPass,
     // Tickets are not the only alternative: for long distances even a GA can cost less (T650, section 4.2.2)
     isWorthwhile: isInValidRange && price < alternatives.bestOption.total,

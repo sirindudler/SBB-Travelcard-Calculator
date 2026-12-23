@@ -23,7 +23,7 @@ The Swiss Travelcard Calculator helps Swiss public transport users find the most
 - **GA Travelcard** (unlimited travel)
 
 ### 🎨 User Experience
-- **Multi-language support**: English, German, French, Italian
+- **Multi-language support**: English, German, French, Italian, Romansh
 - **Age group pricing**: Different rates for adults, seniors, youth
 - **Travel class options**: 1st and 2nd class pricing
 - **Color-coded results**: Visual comparison of subscription costs
@@ -118,6 +118,6 @@ This is an **unofficial service** and is not operated by, affiliated with, endor
 • No responsibility is taken for the accuracy, completeness, or timeliness of the information provided
 • No liability for decisions made based on this calculator
 
-**Data Privacy:** This website does not collect, store, or transmit personal data.
+**Data Privacy:** This website does not collect, store, or transmit personal data. Anonymous visit statistics are collected with Umami, without cookies.
 
 **Official Information:** [https://www.sbb.ch](https://www.sbb.ch)

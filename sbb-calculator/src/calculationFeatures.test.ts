@@ -262,13 +262,19 @@ describe('GA Night', () => {
     });
   });
 
-  // Known oddity: this describes the app today, it does not say it is right
-  test('should not offer children GA Night with Halbtax Plus', () => {
+  test('should offer children the same Halbtax Plus packages as youths', () => {
+    // Children aged 6 and over buy the youth packages, as in the Halbtax Plus options without a GA Night
     const routes = [{ trips: 2, cost: 30, isGANightEligible: true }, { id: 2, trips: 1, cost: 60 }];
-    const child = gaNightOf(calculateFareOptions(makeInputs({ age: 'kind', routes })));
-    const youth = gaNightOf(calculateFareOptions(makeInputs({ age: 'jugend', routes })));
-    expect(child).toMatchObject({ complementary: 'halbtax', total: expect.closeTo(1777.8, 6) });
-    expect(youth).toMatchObject({ complementary: 'halbtaxplus', total: expect.closeTo(1154.28, 6) });
+    const child = calculateFareOptions(makeInputs({ age: 'kind', routes }));
+    const youth = calculateFareOptions(makeInputs({ age: 'jugend', routes }));
+    expect(gaNightOf(child)).toMatchObject({
+      complementary: 'halbtaxplus',
+      credit: 1000,
+      halbtaxPlusCost: 600,
+      total: expect.closeTo(1154.28, 6)
+    });
+    expect(gaNightOf(child)).toEqual(gaNightOf(youth));
+    expect(child.bestOption.type).toBe('ganight');
   });
 
   test('should reload Halbtax Plus or buy Halbtax tickets for the rest', () => {

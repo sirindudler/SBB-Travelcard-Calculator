@@ -361,9 +361,7 @@ function calculateGANight(
     nonCoveredCosts: halbtaxCosts
   };
 
-  // Children can buy GA Night and Halbtax Plus, but are not offered the combination here
-  const halbtaxPlusPackages = age === 'jugend' ? Object.values(getHalbtaxPlusOptions('jugend')) : [];
-  const withHalbtaxPlus = halbtaxPlusPackages.map((option): GANightDetails => {
+  const withHalbtaxPlus = getHalbtaxPlusPackages(age).map((option): GANightDetails => {
     const coveredByCredit = Math.min(halbtaxCosts, option.credit);
     const remainingCosts = halbtaxCosts - coveredByCredit;
     const reloads = remainingCosts > 0 && allowHalbtaxPlusReload

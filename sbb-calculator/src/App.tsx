@@ -1087,7 +1087,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                   )}
 
                   {/* GA Night Checkbox - only show if eligible */}
-                  {isGANightEligible(age, isFirstClass) && (
+                  {isGANightEligible(ageForPrices, isFirstClass) && (
                     <div className={`bg-white p-3 sm:p-4 rounded-lg border ${route.colorScheme.border200} mb-3 sm:mb-4`}>
                       <div className="flex items-center gap-2 sm:gap-3">
                         <input
@@ -1239,7 +1239,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                     </div>
 
                     {/* GA Night Checkbox - only show if eligible */}
-                    {isGANightEligible(age, isFirstClass) && (
+                    {isGANightEligible(ageForPrices, isFirstClass) && (
                       <div className="bg-white/70 p-3 sm:p-4 rounded-lg border border-indigo-200">
                         <div className="flex items-center gap-2 sm:gap-3">
                           <input

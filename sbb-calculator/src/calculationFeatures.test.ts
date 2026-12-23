@@ -315,6 +315,18 @@ describe('Travellers with disabilities under 25', () => {
     );
   });
 
+  test('should be offered the GA Night', () => {
+    // T654, section 6.1.1. CHF 3117.60 of tickets at night and CHF 1800 at other times
+    const routes = [{ trips: 2, cost: 30, isGANightEligible: true }, { id: 2, trips: 10, cost: 15, frequencyType: 'monthly' as const }];
+    const inputs = makeInputs({ age: 'behinderung', isUnder25: true, routes });
+    const result = calculateFareOptions(inputs);
+    expect(gaNightOf(result)).toMatchObject({ total: 819, complementary: 'halbtaxplus', credit: 1000, halbtaxPrice: 120 });
+    expect(gaNightOf(result)).toEqual(gaNightOf(calculateFareOptions({ ...inputs, age: 'jugend' })));
+    expect(result.bestOption.type).toBe('ganight');
+    expect(gaNightOf(calculateFareOptions({ ...inputs, isUnder25: false }))).toBeUndefined();
+    expect(gaNightOf(calculateFareOptions({ ...inputs, isFirstClass: true }))).toBeUndefined();
+  });
+
   test('should lose the Halbtax as the best option where the smallest package for young people takes over', () => {
     const inputs = makeInputs({ age: 'behinderung', isUnder25: true, inputMode: 'direct' });
     expect(findBreakEvenPoint('halbtax', inputs)).toBe(241);

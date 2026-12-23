@@ -419,7 +419,9 @@ function calculateGANight(
   halbtaxPrice: number,
   additionalPassCosts: number
 ): GANightDetails | null {
-  if (ticketCosts === null || !isGANightEligible(age, isFirstClass)) {
+  // It is for everyone from 6 to 24.99 years, also with disabilities (T654, edition 13.12.2026, section 6.1.1)
+  const ageGroup = getAgeGroupWithoutDisability(age, isUnder25);
+  if (ticketCosts === null || !isGANightEligible(ageGroup, isFirstClass)) {
     return null;
   }
 
@@ -442,7 +444,7 @@ function calculateGANight(
     nonCoveredCosts: halbtaxCosts
   };
 
-  const withHalbtaxPlus = getHalbtaxPlusPackages(getAgeGroupWithoutDisability(age, isUnder25)).map((option): GANightDetails => {
+  const withHalbtaxPlus = getHalbtaxPlusPackages(ageGroup).map((option): GANightDetails => {
     const coveredByCredit = Math.min(halbtaxCosts, option.credit);
     const remainingCosts = halbtaxCosts - coveredByCredit;
     const reloads = remainingCosts > 0 && allowHalbtaxPlusReload

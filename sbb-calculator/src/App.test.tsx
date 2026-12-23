@@ -133,6 +133,19 @@ describe('Calculator results', () => {
       expect(readOptions()).toContainEqual([text.ga, "CHF 2'725"]);
     });
 
+    test('should offer the GA Night', () => {
+      const { readOptions, chooseUnder25 } = renderForDisability();
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+      expect(screen.queryByLabelText(text.ganightCheckbox)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(text.additionalBudgetGANight)).not.toBeInTheDocument();
+      chooseUnder25();
+      expect(screen.getByLabelText(text.additionalBudgetGANight)).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText(text.ganightCheckbox));
+      expect(readOptions()).toContainEqual([text.ganight, 'CHF 99']);
+      chooseUnder25(); // No longer
+      expect(readOptions()).not.toContainEqual([text.ganight, 'CHF 99']);
+    });
+
     test('should show the Halbtax Plus packages for young people', () => {
       const { readOptions, readResults, chooseUnder25 } = renderForDisability();
       const package1000 = text.halbtaxPlus.replace('{credit}', '1000');

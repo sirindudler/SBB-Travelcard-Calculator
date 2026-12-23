@@ -18,7 +18,8 @@ type AgeGroup = PricingAgeGroup; // Use the same type from pricing
 // RouteColorScheme now imported from utils
 
 interface Route extends FareRoute {
-  name: string;
+  /** Null until the user edits it, so that the default name follows the language */
+  name: string | null;
   from: string;
   to: string;
   colorScheme: RouteColorScheme;
@@ -76,7 +77,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   
   // Simple input - Strecken (Array)
   const [routes, setRoutes] = useState<Route[]>([
-    { id: 1, name: 'Route 1', from: '', to: '', trips: 2, cost: 20, isHalbtaxPrice: false, colorScheme: getColorScheme(0), durationMonths: 12, frequencyType: 'weekly', isGANightEligible: false }
+    { id: 1, name: null, from: '', to: '', trips: 2, cost: 20, isHalbtaxPrice: false, colorScheme: getColorScheme(0), durationMonths: 12, frequencyType: 'weekly', isGANightEligible: false }
   ]);
   
   // Direct input
@@ -88,6 +89,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   const [pdfTotal, setPdfTotal] = useState<number | null>(null);
   const [pdfIsHalbtaxPrice, setPdfIsHalbtaxPrice] = useState<boolean>(false);
   const [pdfProcessing, setPdfProcessing] = useState<boolean>(false);
+  /** Translation key */
   const [pdfError, setPdfError] = useState<string | null>(null);
   
   // Additional travel budget (for route-based input)
@@ -109,6 +111,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   const formatCurrency = useCallback((amount: number): string => {
     return `CHF ${Math.round(amount).toLocaleString('de-CH')}`;
   }, []);
+
+  const getRouteName = (route: Route): string => route.name ?? `${t('route')} ${route.id}`;
+  const getRouteLabel = (route: Route, index: number): string =>
+    route.from && route.to
+      ? t('routeFromTo', { from: route.from, to: route.to })
+      : getRouteName(route).trim() || `${t('route')} ${index + 1}`;
 
   // Export results to PDF using html2canvas
   const exportToPDF = useCallback(async () => {
@@ -202,7 +210,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       }
 
       // Save the PDF
-      const fileName = `SBB_Subscription_Comparison_${new Date().toISOString().split('T')[0]}.pdf`;
+      const fileName = `${t('exportPdfFileName')}_${new Date().toISOString().split('T')[0]}.pdf`;
       pdf.save(fileName);
 
     } catch (error) {
@@ -242,6 +250,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   // Process PDF file to extract total cost using PDF.js
   const processPdfFile = useCallback(async (file: File) => {
     setPdfProcessing(true);
+    let errorKey = 'pdfErrorUnreadable';
     try {
       // Convert file to array buffer
       const arrayBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
@@ -272,10 +281,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       const { found, tickets } = parseSbbPdfText(fullText);
 
       if (found === 0) {
-        throw new Error('Could not find any ticket entries in PDF. Please ensure this is a valid SBB receipt.');
+        errorKey = 'pdfErrorNoEntries';
+        throw new Error('No ticket entries found');
       }
       if (tickets.length === 0) {
-        throw new Error('No valid travel tickets found in PDF. All entries appear to be subscriptions or invalid items.');
+        errorKey = 'pdfErrorNoTickets';
+        throw new Error('No travel tickets found');
       }
 
       const total = tickets.reduce((sum, price) => sum + price, 0);
@@ -285,8 +296,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
 
     } catch (error) {
       console.error('Error processing PDF:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error processing PDF';
-      setPdfError(errorMessage);
+      setPdfError(errorKey);
       setPdfTotal(null);
       return null;
     } finally {
@@ -338,7 +348,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
             const key = fareResults.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTickets' : 'gaMonthsPlusHalbtaxTickets';
             return t(key, { months: fareResults.gaMonthsUsed, cost: formatCurrency(fareResults.gaTicketCosts) });
           }
-          return fareResults.gaMonthsUsed ? `${t('ga')} (${fareResults.gaMonthsUsed} months)` : t('ga');
+          return fareResults.gaMonthsUsed ? `${t('ga')} (${fareResults.gaMonthsUsed} ${t('months')})` : t('ga');
       }
     };
     const withName = (option: SubscriptionOption): NamedOption => ({ ...option, name: getOptionName(option) });
@@ -381,7 +391,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   const addRoute = useCallback(() => {
     const newId = Math.max(...routes.map(r => r.id)) + 1;
     const newColorScheme = getColorSchemeForRoute(routes.length);
-    setRoutes(prev => [...prev, { id: newId, name: `Route ${newId}`, from: '', to: '', trips: 1, cost: 20, isHalbtaxPrice: false, colorScheme: newColorScheme, durationMonths: 12, frequencyType: 'weekly', isGANightEligible: false }]);
+    setRoutes(prev => [...prev, { id: newId, name: null, from: '', to: '', trips: 1, cost: 20, isHalbtaxPrice: false, colorScheme: newColorScheme, durationMonths: 12, frequencyType: 'weekly', isGANightEligible: false }]);
   }, [routes, getColorSchemeForRoute]);
 
   const removeRoute = useCallback((id: number) => {
@@ -755,7 +765,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         <MapPin className={`w-4 h-4 sm:w-5 sm:h-5 ${route.colorScheme.accent} shrink-0`} />
                         <input
                           type="text"
-                          value={route.name}
+                          value={getRouteName(route)}
                           onChange={(e) => updateRoute(route.id, 'name', e.target.value)}
                           className={`bg-transparent border-b-2 border-dashed ${route.colorScheme.border200} focus:border-solid outline-hidden font-semibold ${route.colorScheme.text} text-base sm:text-lg placeholder-gray-400 min-w-0 flex-1 px-1 transition-all`}
                           placeholder={`${t('route')} ${index + 1}`}
@@ -960,7 +970,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             value={route.from || ''}
                             onChange={(e) => updateRoute(route.id, 'from', e.target.value)}
                             className={`w-full px-3 sm:px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 ${route.colorScheme.focusRing} bg-white transition-all text-sm sm:text-base`}
-                            placeholder="e.g. Zürich HB"
+                            placeholder={t('placeholderFrom')}
                             autoComplete="off"
                           />
                         </div>
@@ -975,7 +985,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             value={route.to || ''}
                             onChange={(e) => updateRoute(route.id, 'to', e.target.value)}
                             className={`w-full px-3 sm:px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 ${route.colorScheme.focusRing} bg-white transition-all text-sm sm:text-base`}
-                            placeholder="e.g. Bern"
+                            placeholder={t('placeholderTo')}
                             autoComplete="off"
                           />
                         </div>
@@ -1023,7 +1033,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                   <div className={`${route.colorScheme.summaryBg} p-3 rounded-lg border ${route.colorScheme.border200}`}>
                     <div className={`text-xs sm:text-sm font-semibold ${route.colorScheme.text}`}>
                       {t('routeNamedCost', {
-                        name: (route.from && route.to) ? t('routeFromTo', { from: route.from, to: route.to }) : (route.name?.trim() || `${t('route')} ${index + 1}`),
+                        name: getRouteLabel(route, index),
                         months: route.durationMonths.toString(),
                         cost: formatCurrency(calculateRouteCost(route))
                       })}
@@ -1200,9 +1210,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       <span className="font-medium text-orange-800 text-xs sm:text-sm">
                         {t('routesWithHalbtax', { 
                           count: routes.filter(r => r.isHalbtaxPrice).length,
-                          routes: routes.filter(r => r.isHalbtaxPrice).length === 1 ? 
-                            (language === 'de' ? 'Strecke' : language === 'fr' ? 'trajet' : language === 'it' ? 'tratta' : 'route') :
-                            (language === 'de' ? 'Strecken' : language === 'fr' ? 'trajets' : language === 'it' ? 'tratte' : 'routes')
+                          routes: t(routes.filter(r => r.isHalbtaxPrice).length === 1 ? 'routesWithHalbtaxOne' : 'routesWithHalbtaxMany')
                         })}
                       </span>
                     </div>
@@ -1345,7 +1353,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         if (fileInput) fileInput.value = '';
                       }}
                       className="absolute right-2 top-1/2 transform -translate-y-1/2 text-purple-600 hover:text-purple-800 p-1 rounded-lg hover:bg-purple-200 transition-all transform hover:scale-110 min-h-[28px] min-w-[28px] flex items-center justify-center"
-                      title="Clear PDF"
+                      title={t('pdfClear')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1356,7 +1364,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 {pdfProcessing && (
                   <div className="flex items-center gap-2 text-purple-600">
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-purple-600"></div>
-                    <span className="text-sm">Processing PDF...</span>
+                    <span className="text-sm">{t('pdfProcessing')}</span>
                   </div>
                 )}
 
@@ -1364,10 +1372,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 {pdfError && (
                   <div className="bg-red-100 border border-red-400 text-red-700 p-3 rounded-lg">
                     <div className="text-sm font-medium">
-                      ❌ PDF Processing Error: {pdfError}
+                      ❌ {t('pdfError', { error: t(pdfError) })}
                     </div>
                     <div className="text-xs mt-1">
-                      Please upload a valid SBB receipt PDF.
+                      {t('pdfErrorHelp')}
                     </div>
                   </div>
                 )}
@@ -1376,7 +1384,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 {pdfTotal !== null && !pdfError && (
                   <div className="bg-purple-100 p-3 rounded-lg">
                     <div className="text-sm text-purple-700 font-medium">
-                      ✅ Extracted Total: <span className="text-lg font-bold">{formatCurrency(pdfTotal)}</span>
+                      ✅ {t('pdfExtractedTotal')} <span className="text-lg font-bold">{formatCurrency(pdfTotal)}</span>
                     </div>
                   </div>
                 )}
@@ -1587,8 +1595,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               
                               {option.details.halbtaxTicketsAfterCredit > 0 && !allowHalbtaxPlusReload && (
                                 <>
-                                  <div className="text-blue-600 font-medium">Regular Halbtax Tickets</div>
-                                  <div>Remaining ticket costs (already with Halbtax discount): {formatCurrency(option.details.halbtaxTicketsAfterCredit)}</div>
+                                  <div className="text-blue-600 font-medium">{t('halbtaxTicketsAfterCredit')}</div>
+                                  <div>{t('halbtaxTicketsAfterCreditCost', { cost: formatCurrency(option.details.halbtaxTicketsAfterCredit) })}</div>
                                 </>
                               )}
                               {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
@@ -1600,19 +1608,19 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             <>
                               {results.gaIsMonthlyPricing && results.gaMonthsUsed ? (
                                 <>
-                                  <div>GA ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getMonthlyGAPrice(age, isFirstClass))} × {results.gaMonthsUsed} months</div>
+                                  <div>{t('ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getMonthlyGAPrice(age, isFirstClass))} × {results.gaMonthsUsed} {t('months')}</div>
                                   {results.gaHalbtaxPrice !== undefined && <div>{t('halbtaxLabel')} {formatCurrency(results.gaHalbtaxPrice)}</div>}
                                   {results.gaTicketCosts > 0 && (
                                     <div>
                                       {t(results.gaHalbtaxPrice === undefined ? 'gaRestOfYearTickets' : 'gaRestOfYearHalbtaxTickets', { cost: formatCurrency(results.gaTicketCosts) })}
                                     </div>
                                   )}
-                                  <div className="text-green-600 font-medium">✓ Monthly pricing (valid for {results.gaMonthsUsed} months)</div>
-                                  <div className="text-gray-600 text-xs">Annual price would be: {formatCurrency(getGAPrice(age, isFirstClass))}</div>
+                                  <div className="text-green-600 font-medium">✓ {t('gaMonthlyPricing', { months: results.gaMonthsUsed })}</div>
+                                  <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(getGAPrice(age, isFirstClass)) })}</div>
                                 </>
                               ) : (
                                 <>
-                                  <div>GA ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getGAPrice(age, isFirstClass))}</div>
+                                  <div>{t('ga')} ({isFirstClass ? t('firstClass') : t('secondClass')}): {formatCurrency(getGAPrice(age, isFirstClass))}</div>
                                   <div className="text-blue-600 font-medium">{t('annualSubscription')}</div>
                                 </>
                               )}
@@ -1624,15 +1632,15 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           
                           {option.type === 'ganight' && (
                             <>
-                              <div>GA Night (2nd Class): {formatCurrency(getGANightPrice())}</div>
+                              <div>{t('ganight')} ({t('secondClass')}): {formatCurrency(getGANightPrice())}</div>
                               <div className="text-purple-600 font-medium">{t('ganightDescription')}</div>
                               
                               {option.gaNightDetails.complementary === 'halbtax' && (
                                 <>
                                   <div className="mt-2 pt-2 border-t border-gray-200/50">
-                                    <div className="text-blue-600 font-medium">Plus Halbtax for non-covered routes:</div>
-                                    <div>Halbtax: {formatCurrency(option.gaNightDetails.halbtaxPrice)}</div>
-                                    <div>Non-covered costs (with Halbtax discount): {formatCurrency(option.gaNightDetails.nonCoveredCosts)}</div>
+                                    <div className="text-blue-600 font-medium">{t('ganightPlusHalbtax')}</div>
+                                    <div>{t('halbtaxLabel')} {formatCurrency(option.gaNightDetails.halbtaxPrice)}</div>
+                                    <div>{t('ganightNonCoveredHalbtax', { cost: formatCurrency(option.gaNightDetails.nonCoveredCosts) })}</div>
                                   </div>
                                 </>
                               )}
@@ -1640,10 +1648,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               {option.gaNightDetails.complementary === 'halbtaxplus' && (
                                 <>
                                   <div className="mt-2 pt-2 border-t border-gray-200/50">
-                                    <div className="text-blue-600 font-medium">Plus Halbtax + Halbtax Plus for non-covered routes:</div>
-                                    <div>Halbtax: {formatCurrency(option.gaNightDetails.halbtaxPrice)}</div>
-                                    <div>Halbtax Plus {option.gaNightDetails.credit}: {formatCurrency(option.gaNightDetails.halbtaxPlusCost)}</div>
-                                    <div>Credit covered: {formatCurrency(option.gaNightDetails.coveredByCredit)}</div>
+                                    <div className="text-blue-600 font-medium">{t('ganightPlusHalbtaxPlus')}</div>
+                                    <div>{t('halbtaxLabel')} {formatCurrency(option.gaNightDetails.halbtaxPrice)}</div>
+                                    <div>{t('halbtaxPlus', { credit: option.gaNightDetails.credit })}: {formatCurrency(option.gaNightDetails.halbtaxPlusCost)}</div>
+                                    <div>{t('creditCovered', { cost: formatCurrency(option.gaNightDetails.coveredByCredit) })}</div>
                                     
                                     {option.gaNightDetails.reloadCount > 0 && allowHalbtaxPlusReload && (
                                       <>
@@ -1660,12 +1668,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                         {option.gaNightDetails.reloadCount === 1 && option.gaNightDetails.lastReloadRatio > 0 && (
                                           <div>{t('reloadPartial', { percent: Math.round(option.gaNightDetails.lastReloadRatio * 100), cost: formatCurrency(option.gaNightDetails.halbtaxPlusCost * option.gaNightDetails.lastReloadRatio) })}</div>
                                         )}
-                                        <div className="font-medium">Total reloads: {formatCurrency(option.gaNightDetails.reloadCost)}</div>
+                                        <div className="font-medium">{t('reloadTotal', { cost: formatCurrency(option.gaNightDetails.reloadCost) })}</div>
                                       </>
                                     )}
                                     
                                     {option.gaNightDetails.remainingCosts > 0 && !allowHalbtaxPlusReload && (
-                                      <div className="text-gray-600 mt-1">Remaining costs (Halbtax price): {formatCurrency(option.gaNightDetails.remainingCosts)}</div>
+                                      <div className="text-gray-600 mt-1">{t('halbtaxTicketsAfterCreditCost', { cost: formatCurrency(option.gaNightDetails.remainingCosts) })}</div>
                                     )}
                                   </div>
                                 </>
@@ -1674,8 +1682,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               {option.gaNightDetails.complementary === null && option.gaNightDetails.nonCoveredCosts > 0 && (
                                 <>
                                   <div className="mt-2 pt-2 border-t border-gray-200/50">
-                                    <div className="text-gray-600 font-medium">Plus full-price tickets:</div>
-                                    <div>Non-covered costs: {formatCurrency(option.gaNightDetails.nonCoveredCosts)}</div>
+                                    <div className="text-gray-600 font-medium">{t('ganightPlusTickets')}</div>
+                                    <div>{t('ganightNonCovered', { cost: formatCurrency(option.gaNightDetails.nonCoveredCosts) })}</div>
                                   </div>
                                 </>
                               )}
@@ -1698,7 +1706,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
               
               {/* Streckenabo cards */}
               {results.streckenabos.filter(s => s.isInValidRange).length > 0 && results.streckenabos.filter(s => s.isInValidRange).map((streckenabo, index) => {
-                const routeIndex = routes.findIndex(r => r.id === streckenabo.route.id) + 1;
+                const routeIndex = routes.findIndex(r => r.id === streckenabo.route.id);
                 const statusInfo = streckenabo.isWorthwhile
                   ? { badge: t('worthwhile'), badgeColor: 'bg-green-100 text-green-700', cardColor: 'border-slate-200 bg-white' }
                   : { badge: t('notWorthwhile'), badgeColor: 'bg-orange-100 text-orange-700', cardColor: 'border-slate-200 bg-white' };
@@ -1719,7 +1727,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         <div className="flex items-center gap-2 flex-1 min-w-0">
                           <h3 className="font-semibold flex flex-col sm:flex-row items-start sm:items-center gap-1 sm:gap-2 text-sm sm:text-base">
                             <span className="flex items-center gap-1">
-                              🚂 <span className="truncate">{t('streckenabo')} - {(streckenabo.route.from && streckenabo.route.to) ? t('routeFromTo', { from: streckenabo.route.from, to: streckenabo.route.to }) : (streckenabo.route.name?.trim() || `${t('route')} ${routeIndex}`)}{streckenabo.route.durationMonths !== 12 ? ` (${streckenabo.route.durationMonths} months)` : ''}</span>
+                              🚂 <span className="truncate">{t('streckenabo')} - {getRouteLabel(streckenabo.route, routeIndex)}{streckenabo.route.durationMonths !== 12 ? ` (${streckenabo.route.durationMonths} ${t('months')})` : ''}</span>
                             </span>
                             <div className={`text-xs px-2 py-1 rounded-full ${statusInfo.badgeColor} whitespace-nowrap`}>
                               {t('estimate')}
@@ -1761,9 +1769,9 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             </div>
                           )}
                           
-                          <div className="text-green-600 font-medium">✓ Pass for {streckenabo.route.durationMonths} months: {formatCurrency(streckenabo.monthlyCost * streckenabo.route.durationMonths)}</div>
+                          <div className="text-green-600 font-medium">✓ {t('streckenaboForMonths', { months: streckenabo.route.durationMonths, cost: formatCurrency(streckenabo.monthlyCost * streckenabo.route.durationMonths) })}</div>
                           <div>{t('monthlyPass', { cost: formatCurrency(streckenabo.monthlyCost) })}</div>
-                          <div className="text-gray-600 text-xs">Annual price would be: {formatCurrency(streckenabo.annualPrice)}</div>
+                          <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(streckenabo.annualPrice) })}</div>
                           <div className="pt-1 sm:pt-2 border-t border-gray-200/50">
                             <div className="font-medium text-purple-700 mb-1 text-xs sm:text-sm">{t('streckenabosInfo')}</div>
                             <div className="text-gray-600 text-xs sm:text-sm">{t('streckenabosExplanation')}</div>
@@ -1956,10 +1964,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         <div className="text-center p-6 bg-linear-to-r from-gray-50 to-slate-50 rounded-xl border border-gray-200">
                           <div className="text-4xl mb-2">🤔</div>
                           <div className="text-gray-500 text-xs sm:text-sm italic">
-                            No clear breakeven points found in typical range
+                            {t('noBreakEvenPoints')}
                           </div>
                           <div className="text-xs text-gray-400 mt-1">
-                            Try adjusting your travel patterns or settings
+                            {t('noBreakEvenPointsHelp')}
                           </div>
                         </div>
                       )}
@@ -2015,7 +2023,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           <span className="font-semibold truncate">{t('saveAnnually', { amount: formatCurrency(results.noAboTotal - results.bestOption.total) })}</span>
                         </div>
                         <div className="text-xs text-gray-500 text-center">
-                          Monthly: {formatCurrency((results.noAboTotal - results.bestOption.total) / 12)}
+                          {t('savedMonthly', { amount: formatCurrency((results.noAboTotal - results.bestOption.total) / 12) })}
                         </div>
                       </div>
                     </div>

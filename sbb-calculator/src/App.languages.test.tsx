@@ -1,0 +1,213 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import App from './App';
+import { Language, translations } from './translations';
+
+const mocks = vi.hoisted(() => ({ pages: [] as string[][], save: vi.fn() }));
+
+vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: {},
+  getDocument: () => ({
+    promise: mocks.pages.length === 0
+      ? Promise.reject(new Error('Invalid PDF structure.'))
+      : Promise.resolve({
+          numPages: mocks.pages.length,
+          getPage: async (page: number) => ({
+            getTextContent: async () => ({ items: mocks.pages[page - 1].map(str => ({ str })) })
+          })
+        })
+  })
+}));
+vi.mock('html2canvas', () => ({ default: async () => ({ width: 1, height: 1, toDataURL: () => '' }) }));
+vi.mock('jspdf', () => ({
+  default: class {
+    internal = { pageSize: { getWidth: () => 210, getHeight: () => 297 } };
+    addImage = () => {};
+    save = mocks.save;
+  }
+}));
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('scrollTo', () => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** Words of the texts that were only there in English. None of them exists in the other languages. */
+const ENGLISH = /\b(months|monthly|annual price|regular|remaining|(non-)?covered|routes?|pass for|reloads|full-price|found|adjusting|clear|processing|extracted|please|e\.g\.)\b/i;
+
+const renderIn = (language: Language) => {
+  const { container } = render(<MemoryRouter><App /></MemoryRouter>);
+  fireEvent.change(screen.getByDisplayValue('English'), { target: { value: language } });
+
+  const t = (key: string, params: Record<string, string | number> = {}) =>
+    Object.entries(params).reduce((text, [param, value]) => text.replace(`{${param}}`, String(value)), translations[language][key]);
+  const section = container.querySelector<HTMLElement>('[data-results-section]')!;
+  const readResults = () => section.textContent!.replace(/’/g, "'");
+  const enter = (key: string, value: string) => fireEvent.change(screen.getByPlaceholderText(t(key)), { target: { value } });
+  const click = (key: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(t(key)) }));
+
+  return {
+    container,
+    t,
+    readResults,
+    enter,
+    click,
+    setMonths: (value: string) => fireEvent.change(screen.getAllByRole('slider')[0], { target: { value } }),
+    openCards: () => {
+      section.querySelectorAll('button[aria-expanded="false"]').forEach(card => fireEvent.click(card));
+      Array.from(section.querySelectorAll('h3'))
+        .filter(title => title.textContent!.includes('🚂'))
+        .forEach(title => fireEvent.click(title));
+    }
+  };
+};
+
+const translated: Language[] = ['de', 'fr', 'it', 'rm'];
+
+describe('Texts in the other languages', () => {
+  test.each(translated)('should cover the monthly GA and the Streckenabo in "%s"', language => {
+    const { t, readResults, setMonths, openCards, click } = renderIn(language);
+    setMonths('6');
+    openCards();
+    click('additionalInfo');
+
+    const results = readResults();
+    expect(results).toContain(`${t('ga')} (6 ${t('months')})CHF 2'190`);
+    expect(results).toContain(`${t('ga')} (${t('secondClass')}): CHF 365 × 6 ${t('months')}✓ ${t('gaMonthlyPricing', { months: 6 })}`);
+    expect(results).toContain(t('annualPriceWouldBe', { cost: "CHF 4'095" }));
+    expect(results).toContain(`${t('streckenabo')} - ${t('route')} 1 (6 ${t('months')})`);
+    expect(results).toContain(t('streckenaboForMonths', { months: 6, cost: "CHF 1'247" }));
+    expect(results).toContain(t('annualPriceWouldBe', { cost: "CHF 2'494" }));
+    expect(results).toContain(t('savedMonthly', { amount: 'CHF 27' }));
+    expect(results).not.toMatch(ENGLISH);
+  });
+
+  test.each(translated)('should cover Halbtax tickets next to Halbtax Plus in "%s"', language => {
+    const { t, readResults, openCards, click } = renderIn(language);
+    click('enabled');
+    openCards();
+    // CHF 1039.20 of Halbtax tickets, CHF 39.20 more than the smallest credit
+    expect(readResults()).toContain(
+      `${t('halbtaxTicketsAfterCredit')}${t('halbtaxTicketsAfterCreditCost', { cost: 'CHF 39' })}`
+    );
+    expect(readResults()).not.toMatch(ENGLISH);
+  });
+
+  test.each(translated)('should cover the GA Night with other tickets in "%s"', language => {
+    const { container, t, readResults, enter, openCards, click } = renderIn(language);
+    fireEvent.change(container.querySelector('select option[value="jugend"]')!.parentElement!, { target: { value: 'jugend' } });
+    fireEvent.click(screen.getByLabelText(t('ganightCheckbox')));
+    click('additionalBudgetHelp');
+    openCards();
+
+    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '100' } });
+    expect(readResults()).toContain(`${t('ganight')} (${t('secondClass')}): CHF 99`);
+    expect(readResults()).toContain(`${t('ganightPlusTickets')}${t('ganightNonCovered', { cost: 'CHF 100' })}`);
+    expect(readResults()).not.toMatch(ENGLISH);
+
+    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '1000' } });
+    expect(readResults()).toContain(
+      `${t('ganightPlusHalbtax')}${t('halbtaxLabel')} CHF 120${t('ganightNonCoveredHalbtax', { cost: 'CHF 500' })}`
+    );
+    expect(readResults()).not.toMatch(ENGLISH);
+
+    // CHF 1200 of Halbtax tickets, CHF 200 more than the smallest credit
+    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '2400' } });
+    const package1000 = `${t('ganightPlusHalbtaxPlus')}${t('halbtaxLabel')} CHF 120${t('halbtaxPlus', { credit: 1000 })}: CHF 600`
+      + t('creditCovered', { cost: "CHF 1'000" });
+    expect(readResults()).toContain(package1000);
+    expect(readResults()).toContain(t('reloadTotal', { cost: 'CHF 120' }));
+    expect(readResults()).not.toMatch(ENGLISH);
+    click('enabled');
+    expect(readResults()).toContain(package1000 + t('halbtaxTicketsAfterCreditCost', { cost: 'CHF 200' }));
+    expect(readResults()).not.toMatch(ENGLISH);
+
+    // The GA Night covers everything, so nothing else is ever worth it
+    fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '' } });
+    enter('placeholderTrips', '5');
+    click('additionalInfo');
+    expect(readResults()).toContain(`${t('noBreakEvenPoints')}${t('noBreakEvenPointsHelp')}`);
+    expect(readResults()).not.toMatch(ENGLISH);
+  });
+
+  test.each(translated)('should cover the route input in "%s"', language => {
+    const { container, t, click } = renderIn(language);
+    const summary = () => container.textContent!.replace(/’/g, "'");
+    expect(summary()).toContain(t('routeNamedCost', { name: `${t('route')} 1`, cost: "CHF 2'078", months: 12 }));
+
+    click('lookupPrice');
+    const [from, to] = ['placeholderFrom', 'placeholderTo'].map(key => screen.getByPlaceholderText(t(key)));
+    expect(from).toHaveAttribute('placeholder', expect.stringContaining('Zürich HB'));
+    container.querySelectorAll('[placeholder]').forEach(input => expect(input.getAttribute('placeholder')).not.toMatch(ENGLISH));
+
+    fireEvent.click(screen.getByLabelText(t('priceAlreadyHalbtax')));
+    expect(container).toHaveTextContent(t('routesWithHalbtax', { count: 1, routes: t('routesWithHalbtaxOne') }).replace(/^⚠️ /, ''));
+    click('addRoute');
+    fireEvent.click(screen.getAllByLabelText(t('priceAlreadyHalbtax'))[1]);
+    expect(container).toHaveTextContent(t('routesWithHalbtax', { count: 2, routes: t('routesWithHalbtaxMany') }).replace(/^⚠️ /, ''));
+
+    fireEvent.change(from, { target: { value: 'Bern' } });
+    fireEvent.change(to, { target: { value: 'Thun' } });
+    expect(summary()).toContain('Bern ↔ Thun: CHF');
+  });
+
+  test('should name new routes in the current language and keep names from the user', () => {
+    const { container } = renderIn('de');
+    const setLanguage = (value: Language) => fireEvent.change(screen.getByRole('combobox', { name: /Sprache|langue/ }), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: translations.de.addRoute }));
+    expect(screen.getByDisplayValue('Strecke 1')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue('Strecke 2'), { target: { value: 'Arbeit' } });
+
+    setLanguage('fr');
+    expect(screen.getByDisplayValue('Trajet 1')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue('Trajet 1'), { target: { value: '' } });
+    expect(screen.getByDisplayValue('Arbeit')).toBeInTheDocument();
+    // An emptied name stays empty in the field, and the summary falls back to the number
+    expect(screen.getByPlaceholderText('Trajet 1')).toHaveValue('');
+    expect(container).toHaveTextContent('Trajet 1: CHF');
+  });
+
+  test.each(translated)('should cover the PDF upload in "%s"', async language => {
+    const { container, t } = renderIn(language);
+    fireEvent.click(screen.getByRole('tab', { name: t('pdfInput') }));
+    const upload = (...pages: string[][]) => {
+      mocks.pages = pages;
+      const file = new File(['%PDF-'], 'sbb.pdf', { type: 'application/pdf' });
+      fireEvent.change(container.querySelector('#pdf-upload')!, { target: { files: [file] } });
+    };
+    const findError = async (key: string) => {
+      const message = await screen.findByText(new RegExp(t(key).replace(/[.?]/g, '\\$&')));
+      expect(message).toHaveTextContent(`❌ ${t('pdfError', { error: t(key) })}`);
+      expect(message.parentElement).toHaveTextContent(t('pdfErrorHelp'));
+      expect(message.parentElement!.textContent).not.toMatch(ENGLISH);
+    };
+
+    upload();
+    expect(screen.getByText(t('pdfProcessing'))).toBeInTheDocument();
+    expect(screen.getByTitle(t('pdfClear'))).toBeInTheDocument();
+    await findError('pdfErrorUnreadable');
+
+    upload(['Hello world']);
+    await findError('pdfErrorNoEntries');
+
+    upload(['Halbtax', '195.00 CHF']);
+    await findError('pdfErrorNoTickets');
+
+    upload(['Zürich HB - Bern', '51.00 CHF']);
+    expect(await screen.findByText(new RegExp(t('pdfExtractedTotal')))).toHaveTextContent('CHF 51');
+  });
+
+  test('should name the exported file in the current language', async () => {
+    const { click } = renderIn('de');
+    click('exportPdf');
+    await vi.waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.stringMatching(/^SBB_Abo-Vergleich_\d{4}-\d{2}-\d{2}\.pdf$/)), { timeout: 3000 });
+  });
+});

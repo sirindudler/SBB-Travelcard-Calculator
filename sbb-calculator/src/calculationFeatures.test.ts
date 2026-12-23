@@ -4,6 +4,7 @@ import {
   calculateBreakEvenPoints,
   calculateFareOptions,
   calculateRouteCost,
+  calculateSavingsPercent,
   calculateStreckenabo,
   findBreakEvenPoint,
   GANightDetails,
@@ -180,6 +181,19 @@ describe('Halbtax Plus refund', () => {
     }
     const result = calculateFareOptions(makeInputs({ routes: [{ trips: 1, cost: 10 }] }));
     expect(result.bestOption).toEqual({ type: 'halbtax', total: expect.closeTo(454.8, 6) });
+  });
+});
+
+describe('Savings', () => {
+  test('should be a share of the costs without a subscription', () => {
+    const savings = (yearlySpendingDirect: number | '', overrides = {}) =>
+      calculateSavingsPercent(calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect, ...overrides })));
+
+    expect(savings(1000)).toBeCloseTo(30.5, 6); // CHF 695 instead of CHF 1000
+    expect(savings(300)).toBe(0);
+    expect(savings(0)).toBe(0);
+    expect(savings('')).toBe(0);
+    expect(savings(0, { hasHundePass: true })).toBe(0);
   });
 });
 

@@ -491,6 +491,13 @@ export function calculateFareOptions<R extends Route>(
 }
 
 /**
+ * Savings of the best option over no subscription, in percent. Without any costs there is nothing to save.
+ */
+export function calculateSavingsPercent({ noAboTotal, bestOption }: CalculationResults): number {
+  return noAboTotal > 0 ? (1 - bestOption.total / noAboTotal) * 100 : 0;
+}
+
+/**
  * Find the lowest annual travel cost, in whole CHF, at which a subscription is
  * the best option. Runs the main calculation for more or less of the user's own
  * travel, with the same GA and the same share of GA Night travel. The range

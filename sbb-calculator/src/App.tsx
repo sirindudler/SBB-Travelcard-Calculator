@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, dogPrices, bikePrices } from './pricing';
-import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost } from './calculationUtils';
+import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateSavingsPercent } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { Faq } from './components/Faq';
@@ -1978,12 +1978,12 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           <div 
                             className="absolute left-0 top-0 h-full bg-linear-to-r from-emerald-400 to-emerald-500 rounded-lg transition-all duration-700"
                             style={{
-                              width: `${(results.bestOption.total / results.noAboTotal) * 100}%`
+                              width: `${100 - calculateSavingsPercent(results)}%`
                             }}
                           ></div>
                           <div className="absolute inset-0 flex items-center justify-center">
                             <span className="text-xs font-semibold text-white drop-shadow-xs">
-                              {t('percentageSaved', { percent: Math.round((1 - results.bestOption.total / results.noAboTotal) * 100) })}
+                              {t('percentageSaved', { percent: Math.round(calculateSavingsPercent(results)) })}
                             </span>
                           </div>
                         </div>

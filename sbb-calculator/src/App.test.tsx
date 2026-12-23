@@ -56,6 +56,16 @@ describe('Calculator results', () => {
     ]);
   });
 
+  test.each(['', '0'])('should show no savings and no NaN for the direct amount "%s"', value => {
+    const { container, readResults } = renderApp();
+    openAdditionalInfo();
+    enterDirectAmount(value);
+    expect(readResults()).toContain(text.percentageSaved.replace('{percent}', '0'));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.halbtaxSettingsTitle) }));
+    fireEvent.click(screen.getByLabelText(text.getFreeHalbtax));
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+
   test('should recalculate when the age group, the travel and the input mode change', () => {
     const { readOptions } = renderApp();
     fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'jugend' } });

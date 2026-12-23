@@ -779,7 +779,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         <input 
                           type="number" 
                           value={route.trips || ''}
-                          onChange={(e) => updateRoute(route.id, 'trips', e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
+                          onChange={(e) => updateRoute(route.id, 'trips', e.target.value === '' ? '' : Math.max(0, parseFloat(e.target.value) || 0))}
                           onWheel={(e) => e.currentTarget.blur()}
                           inputMode="decimal"
                           className={`w-full px-3 sm:px-4 py-3 border ${route.colorScheme.border300} rounded-xl focus:ring-2 ${route.colorScheme.focusRing} bg-white transition-all text-sm sm:text-base`}
@@ -831,7 +831,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           <input 
                             type="number" 
                             value={route.cost || ''}
-                            onChange={(e) => updateRoute(route.id, 'cost', e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
+                            onChange={(e) => updateRoute(route.id, 'cost', e.target.value === '' ? '' : Math.max(0, parseFloat(e.target.value) || 0))}
                             onWheel={(e) => e.currentTarget.blur()}
                             inputMode="decimal"
                             className={`w-full pl-11 sm:pl-12 pr-20 sm:pr-24 py-3 border ${route.colorScheme.border300} rounded-xl focus:ring-2 ${route.colorScheme.focusRing} bg-white transition-all text-sm sm:text-base`}
@@ -1082,7 +1082,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         <input 
                           type="number" 
                           value={additionalBudget || ''}
-                          onChange={(e) => setAdditionalBudget(e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
+                          onChange={(e) => setAdditionalBudget(e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value) || 0))}
                           onWheel={(e) => e.currentTarget.blur()}
                           className="w-full pl-12 sm:pl-16 pr-3 sm:pr-4 py-3 sm:py-4 border-2 border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white shadow-xs text-base sm:text-lg font-semibold transition-all hover:border-indigo-400"
                           placeholder="0"
@@ -1220,10 +1220,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                   <input 
                     type="number" 
                     value={yearlySpendingDirect || ''}
-                    onChange={(e) => setYearlySpendingDirect(e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
+                    onChange={(e) => setYearlySpendingDirect(e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value) || 0))}
                     onWheel={(e) => e.currentTarget.blur()}
                     className="w-full pl-12 sm:pl-16 pr-3 sm:pr-4 py-3 sm:py-4 border-2 border-orange-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 bg-white shadow-xs text-base sm:text-lg font-semibold transition-all hover:border-orange-400"
                     placeholder={t('placeholderYearly')}
+                    min="0"
                   />
                 </div>
                 <div className="bg-white p-3 sm:p-4 rounded-xl border-2 border-orange-300 shadow-xs">

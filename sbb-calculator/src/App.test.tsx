@@ -93,6 +93,25 @@ describe('Calculator results', () => {
     expect(readOptions()).toContainEqual([`${text.ga} (7 months)`, "CHF 2'555"]);
   });
 
+  test('should not accept negative numbers', () => {
+    const { readOptions } = renderApp();
+    const enter = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+    const trips = screen.getByPlaceholderText(text.placeholderTrips);
+    const cost = screen.getByPlaceholderText(text.placeholderCost);
+    const budget = screen.getByPlaceholderText('0');
+    enter(trips, '-2');
+    enter(cost, '-20');
+    enter(budget, '-100');
+    [trips, cost, budget].forEach(input => expect(input).toHaveValue(null));
+    expect(readOptions()[0]).toEqual([text.noSubscription, 'CHF 0']);
+
+    enterDirectAmount('-500');
+    expect(screen.getByPlaceholderText(text.placeholderYearly)).toHaveValue(null);
+    expect(readOptions()[0]).toEqual([text.noSubscription, 'CHF 0']);
+  });
+
   test('should show the break-even points', () => {
     const { readResults } = renderApp();
     openAdditionalInfo();

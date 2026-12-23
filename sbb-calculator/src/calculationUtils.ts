@@ -151,18 +151,23 @@ export interface BreakEvenPoints {
 const cheapest = <T extends { total: number }>(options: T[]): T =>
   options.reduce((best, current) => (current.total < best.total ? current : best));
 
+/** Cleared fields and negative amounts count as zero. */
+const toAmount = (value: number | '' | null): number =>
+  typeof value === 'number' && value > 0 ? value : 0;
+
 const longestDuration = (routes: Route[]): number =>
-  routes.length > 0 ? Math.max(...routes.map(route => route.durationMonths)) : 12;
+  routes.length > 0 ? Math.max(...routes.map(route => toAmount(route.durationMonths))) : 12;
 
 /**
  * Cost of a route over its duration, at the price the user entered
  */
 export function calculateRouteCost(route: Route): number {
-  const trips = typeof route.trips === 'number' ? route.trips : 0;
-  const cost = typeof route.cost === 'number' ? route.cost : 0;
+  const trips = toAmount(route.trips);
+  const cost = toAmount(route.cost);
+  const durationMonths = toAmount(route.durationMonths);
   return route.frequencyType === 'weekly'
-    ? trips * cost * (route.durationMonths * WEEKS_PER_MONTH)
-    : trips * cost * route.durationMonths;
+    ? trips * cost * (durationMonths * WEEKS_PER_MONTH)
+    : trips * cost * durationMonths;
 }
 
 /**
@@ -203,9 +208,9 @@ export function calculateYearlySpending(inputs: TravelInputs): number {
     case 'simple':
       return fullPriceOfRoutes(inputs.routes) + fullPriceOfBudget(inputs);
     case 'direct':
-      return toFullPrice(inputs.yearlySpendingDirect || 0, inputs.directIsHalbtaxPrice);
+      return toFullPrice(toAmount(inputs.yearlySpendingDirect), inputs.directIsHalbtaxPrice);
     case 'pdf':
-      return toFullPrice(inputs.pdfTotal || 0, inputs.pdfIsHalbtaxPrice);
+      return toFullPrice(toAmount(inputs.pdfTotal), inputs.pdfIsHalbtaxPrice);
   }
 }
 
@@ -411,7 +416,7 @@ export function calculateStreckenabo(roundTripPrice: number): number {
 }
 
 function estimateStreckenabo<R extends Route>(route: R): StreckenaboEstimate<R> {
-  const fullCost = toFullPrice(typeof route.cost === 'number' ? route.cost : 0, route.isHalbtaxPrice);
+  const fullCost = toFullPrice(toAmount(route.cost), route.isHalbtaxPrice);
   const annualPrice = calculateStreckenabo(fullCost);
   const monthlyCost = annualPrice / 12;
   const monthlyTicketCosts = toFullPrice(calculateRouteCost({ ...route, durationMonths: 1 }), route.isHalbtaxPrice);

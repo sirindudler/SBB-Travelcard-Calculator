@@ -100,6 +100,35 @@ describe('Direct and PDF amounts', () => {
   });
 });
 
+describe('Negative amounts', () => {
+  const nothing = calculateFareOptions(makeInputs({ inputMode: 'direct' }));
+
+  test('should count as zero when entered directly or read from a PDF', () => {
+    expect(calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: -500 }))).toEqual(nothing);
+    expect(calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: -500, directIsHalbtaxPrice: true }))).toEqual(nothing);
+    expect(calculateFareOptions(makeInputs({ inputMode: 'pdf', pdfTotal: -500 }))).toEqual(nothing);
+    expect(nothing.bestOption).toEqual({ type: 'none', total: 0 });
+  });
+
+  test('should count as zero in every field of a route', () => {
+    expect(calculateRouteCost(makeRoute({ trips: -2 }))).toBe(0);
+    expect(calculateRouteCost(makeRoute({ cost: -20 }))).toBe(0);
+    expect(calculateRouteCost(makeRoute({ durationMonths: -3 }))).toBe(0);
+    expect(calculateRouteCost(makeRoute({ trips: -2, cost: -20 }))).toBe(0);
+  });
+
+  test('should not reduce the costs of other travel', () => {
+    const route = { trips: 2, cost: 30 };
+    const alone = calculateFareOptions(makeInputs({ routes: [route] }));
+    const withNegativeRoute = calculateFareOptions(makeInputs({ routes: [route, { id: 2, cost: -20 }], additionalBudget: -100 }));
+    expect(withNegativeRoute.options).toEqual(alone.options);
+
+    // A weekly or monthly budget lasts as long as the longest route
+    const budget = { additionalBudget: 100, additionalBudgetFrequency: 'monthly' as const };
+    expect(calculateAdditionalBudgetCost({ ...budget, routes: [makeRoute({ durationMonths: -3 })] })).toBe(0);
+  });
+});
+
 describe('Halbtax and passes', () => {
   test('should charge nothing for a free Halbtax', () => {
     const result = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 3000, getFreeHalbtax: true }));

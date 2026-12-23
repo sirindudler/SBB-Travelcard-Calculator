@@ -517,14 +517,14 @@ describe('Texts in the other languages', () => {
     expect(t('streckenaboTariffExplanation')).toMatch(/T601.*T650/);
 
     // The tariff has no round trip for CHF 20 in 2nd class
-    expect(readResults()).toContain(t('streckenabosInfo') + t('streckenaboEstimateExplanation') + secondClass);
+    expect(readResults()).toContain(t('streckenabosInfo') + t('streckenaboEstimateExplanation') + t('streckenaboModularPass') + secondClass);
     expect(readResults()).toContain(`${t('streckenabo')} - ${t('route')} 1${t('estimate')}≈ CHF 1'728`);
     expect(readResults()).not.toContain(t('tariffPrice'));
     expectNoEnglish();
 
     // It has one for CHF 20 in 1st class: 11-12 km
     fireEvent.change(screen.getByDisplayValue(t('secondClass')), { target: { value: 'first' } });
-    expect(readResults()).toContain(t('streckenabosInfo') + t('streckenaboTariffExplanation') + firstClass);
+    expect(readResults()).toContain(t('streckenabosInfo') + t('streckenaboTariffExplanation') + t('streckenaboModularPass') + firstClass);
     expect(readResults()).toContain(`${t('streckenabo')} - ${t('route')} 1${t('tariffPrice')}CHF 1'908`);
     expect(readResults()).not.toContain(t('streckenaboEstimateExplanation'));
     expect(readResults()).not.toContain('≈');
@@ -532,7 +532,21 @@ describe('Texts in the other languages', () => {
 
     fireEvent.change(screen.getByDisplayValue(t('firstClass')), { target: { value: 'second' } });
     enter('placeholderCost', '20.40');
-    expect(readResults()).toContain(t('streckenaboEstimateExplanation') + secondClass);
+    expect(readResults()).toContain(t('streckenaboEstimateExplanation') + t('streckenaboModularPass') + secondClass);
+  });
+
+  test.each<[Language, string]>([
+    ['en', 'Modular Travelcard'],
+    ['de', 'Modul-Abo'],
+    ['fr', 'abonnement modulable'],
+    ['it', 'abbonamento modulare'],
+    ['rm', 'abonnament modular']
+  ])('should mention the Modul-Abo next to every Streckenabo in "%s"', (language, name) => {
+    const { t, readResults, click, openCards } = renderIn(language);
+    click('addRoute');
+    openCards();
+    expect(t('streckenaboModularPass')).toContain(name);
+    expect(readResults().split(t('streckenaboModularPass'))).toHaveLength(3);
   });
 
   test.each<Language>(['en', ...translated])('should show both prices of the Streckenabo for 5-8 km in "%s"', language => {

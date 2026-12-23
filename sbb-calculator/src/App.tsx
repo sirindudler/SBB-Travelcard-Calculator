@@ -1966,6 +1966,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                               </div>
                             )}
                             <div className="text-gray-600 text-xs sm:text-sm">{t(streckenabo.isTariffPrice ? 'streckenaboTariffExplanation' : 'streckenaboEstimateExplanation')}</div>
+                            <div className="text-gray-600 text-xs sm:text-sm mt-1">{t('streckenaboModularPass')}</div>
                             <div className="text-gray-500 italic text-xs mt-1">{t('streckenabosRange', { min: streckenabo.validRange.min.toFixed(2), max: streckenabo.validRange.max.toFixed(2) })}</div>
                           </div>
                         </div>

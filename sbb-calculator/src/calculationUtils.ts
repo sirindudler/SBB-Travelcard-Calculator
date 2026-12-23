@@ -562,6 +562,10 @@ type StreckenaboMatch = Pick<StreckenaboPrice, 'annualPass' | 'shorterDistancePa
  * Passes and tickets go by the same distance (T603, edition 13.12.2026, sections 0.2 and 4.2.1), with one exception: on
  * the lines to the airports of Geneva and Zurich, tickets count more kilometres than passes (sections 2.3.1 and 4.1, and
  * "ohne T650" in 4.2.1). The pass can cost less there than this price.
+ *
+ * The Modul-Abo for a route together with zones of a fare network can cost less too (T657, edition 13.12.2026, sections
+ * 1.2 and 4.2). Its price depends on the networks at both ends, on their zones and on the station where the route leaves
+ * them, and nothing here knows these. That is why the page only mentions it.
  */
 export function calculateStreckenabo(roundTripPrice: number, prices: StreckenaboPrice[]): StreckenaboMatch {
   const match = prices.find(price => isSamePrice(price.roundTrip, roundTripPrice));

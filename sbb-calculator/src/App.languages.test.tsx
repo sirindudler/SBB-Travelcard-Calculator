@@ -625,6 +625,19 @@ describe('Texts in the other languages', () => {
       expect(screen.getByRole('link', { name: t('pdfSbbLink') })).toHaveAttribute('href', link);
     });
 
+    test.each<[Language, string, string]>([
+      ['en', 'More about the Junior Travelcard on SBB', 'https://www.sbb.ch/en/offers/junior-travelcard'],
+      ['de', 'Mehr zur Junior-Karte bei der SBB', 'https://www.sbb.ch/de/hilfe-und-kontakt/produkte-services/abos/weitere-abos/junior-karte.html'],
+      ['fr', 'En savoir plus sur la carte Junior auprès des CFF', 'https://www.sbb.ch/fr/aide-et-contact/produits-services/abonnements/plus-dabonnements/carte-junior.html'],
+      ['it', 'Maggiori informazioni sulla carta Junior presso le FFS', 'https://www.sbb.ch/it/aiuto-e-contatto/prodotti-servizi/abbonamenti/altri-abbonamenti/carta-junior.html'],
+      ['rm', 'Dapli davart la carta Junior tar la VFF', 'https://www.sbb.ch/de/hilfe-und-kontakt/produkte-services/abos/weitere-abos/junior-karte.html']
+    ])('should open the page about the Junior-Karte for children in "%s"', (language, name, link) => {
+      const { container } = renderIn(language);
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+      fireEvent.change(container.querySelector('select option[value="kind"]')!.parentElement!, { target: { value: 'kind' } });
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', link);
+    });
+
     test.each<[Language, string, string, string]>([
       ['en', '1. Log in to SBB.ch', 'SBB.ch', 'https://www.sbb.ch/en'],
       ['de', '1. Loggen Sie sich auf SBB.ch ein', 'SBB.ch', 'https://www.sbb.ch/de'],

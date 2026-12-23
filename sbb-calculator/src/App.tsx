@@ -4,7 +4,7 @@ import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, G
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices, JUNIOR_CARD_PRICE, LOWEST_REDUCED_SINGLE_PRICE } from './pricing';
 import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, ComparedOptions, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateBreakEvenPoints, calculateFareOptions, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
-import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
+import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, getJuniorCardLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { AmountInput } from './components/AmountInput';
 import { Faq } from './components/Faq';
@@ -845,7 +845,17 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
             <div className="mb-4 sm:mb-6 p-3 space-y-2 text-xs sm:text-sm text-sky-900 bg-sky-50 border border-sky-200 rounded-xl">
               <p>{t('childPriceHint', { option: t(priceAlreadyReduced) })}</p>
               {/* Not an option to compare: whether a parent travels along is not known */}
-              <p>{t('juniorCardHint', { cost: formatCurrency(JUNIOR_CARD_PRICE) })}</p>
+              <p>
+                {t('juniorCardHint', { cost: formatCurrency(JUNIOR_CARD_PRICE) })}{' '}
+                <a
+                  href={getJuniorCardLink(language)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium underline hover:text-sky-700"
+                >
+                  {t('juniorCardLink')}
+                </a>
+              </p>
             </div>
           )}
 

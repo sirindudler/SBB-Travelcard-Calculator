@@ -53,6 +53,17 @@ const orderHistoryLinks = {
 export const getSbbOrderHistoryLink = (language: Language): string =>
   orderHistoryLinks[language === 'rm' ? 'de' : language];
 
+const juniorCardLinks = {
+  en: 'https://www.sbb.ch/en/offers/junior-travelcard',
+  de: 'https://www.sbb.ch/de/hilfe-und-kontakt/produkte-services/abos/weitere-abos/junior-karte.html',
+  fr: 'https://www.sbb.ch/fr/aide-et-contact/produits-services/abonnements/plus-dabonnements/carte-junior.html',
+  it: 'https://www.sbb.ch/it/aiuto-e-contatto/prodotti-servizi/abbonamenti/altri-abbonamenti/carta-junior.html'
+};
+
+/** What SBB says about the Junior-Karte. It is only sold at a counter, so this is no purchase link. */
+export const getJuniorCardLink = (language: Language): string =>
+  juniorCardLinks[language === 'rm' ? 'de' : language];
+
 export const creatorLinks = {
   linkedin: 'https://www.linkedin.com/in/sirindudler/',
   kofi: 'https://ko-fi.com/E1E81JHNXY',

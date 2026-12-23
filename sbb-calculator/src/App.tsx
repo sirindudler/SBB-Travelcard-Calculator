@@ -848,7 +848,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         
                         {/* Frequency Toggle */}
                         <div className="mt-2">
-                          <div className="flex rounded-lg border-2 ${route.colorScheme.border200} overflow-hidden bg-white h-12">
+                          <div className={`flex rounded-lg border-2 ${route.colorScheme.border200} overflow-hidden bg-white h-12`}>
                             <button
                               onClick={() => updateRoute(route.id, 'frequencyType', 'weekly')}
                               className={`flex-1 px-3 sm:px-4 py-3 text-xs sm:text-sm font-medium transition-all flex items-center justify-center ${

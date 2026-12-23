@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import App from './App';
 import { Language, translations } from './translations';
+import { getColorScheme } from './utils/colorSchemes';
 
 // The PDF library needs browser features that jsdom does not have
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {} }));
@@ -140,6 +141,16 @@ describe('Calculator results', () => {
     const card = Array.from(container.querySelectorAll('button[aria-expanded]')).find(button => button.querySelector('h3')?.textContent?.includes(name))!;
     fireEvent.click(card);
     expect(readResults()).toContain(`CHF 365 × 6 months${text.gaRestOfYearTickets.replace('{cost}', 'CHF 50')}`);
+  });
+
+  test('should give the frequency toggle the border colour of its route', () => {
+    const { container } = renderApp();
+    fireEvent.click(screen.getByRole('button', { name: text.addRoute }));
+    const toggles = screen.getAllByRole('button', { name: text.weekly }).map(button => button.parentElement);
+    expect(toggles).toHaveLength(2);
+    toggles.forEach((toggle, index) => expect(toggle).toHaveClass('border-2', getColorScheme(index).border200));
+    // A template placeholder in a plain string ends up in the page as it is
+    expect(container.innerHTML).not.toContain('${');
   });
 
   test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should have the texts for GA tickets in "%s"', language => {

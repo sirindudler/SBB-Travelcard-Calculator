@@ -269,10 +269,10 @@ export function calculateHalbtaxPlusOptions(
 
     if (halbtaxTicketCosts <= credit) {
       // All costs covered by the initial credit. SBB refunds the part of the
-      // customer's own deposit that was not used, but not the bonus.
-      // Keep `cost - refundAmount`: its rounding decides ties with the plain Halbtax.
-      const refundAmount = cost - Math.min(halbtaxTicketCosts, cost);
-      const effectiveCost = cost - refundAmount;
+      // customer's own deposit that was not used, but not the bonus. Up to the price
+      // of the package it costs exactly as much as the tickets, a tie with the plain Halbtax.
+      const effectiveCost = Math.min(halbtaxTicketCosts, cost);
+      const refundAmount = cost - effectiveCost;
       return {
         credit,
         cost,

@@ -144,11 +144,14 @@ describe('Halbtax Plus refund', () => {
     expect(result.bestOption.total).toBe(695);
   });
 
-  // Known oddity: this describes the app today, it does not say it is right
-  test('should name Halbtax Plus as the best option when rounding breaks a tie', () => {
+  test('should cost exactly as much as the plain Halbtax up to the price of the package', () => {
+    // Weekly trips give amounts such as CHF 259.8, where rounding could break the tie
+    for (let cost = 5; cost <= 60; cost += 2.5) {
+      const result = calculateFareOptions(makeInputs({ routes: [{ trips: 0.5, cost }] }));
+      result.halbtaxPlusOptions.forEach(option => expect(option.total).toBe(result.halbtaxTotal));
+    }
     const result = calculateFareOptions(makeInputs({ routes: [{ trips: 1, cost: 10 }] }));
-    expect(result.bestOption.type).toBe('halbtaxplus');
-    expect(result.bestOption.total).toBeCloseTo(result.halbtaxTotal, 6);
+    expect(result.bestOption).toEqual({ type: 'halbtax', total: expect.closeTo(454.8, 6) });
   });
 });
 

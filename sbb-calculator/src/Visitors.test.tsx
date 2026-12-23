@@ -68,6 +68,22 @@ describe('Visitor guide', () => {
     expect(readDays()).toEqual([one, one]);
   });
 
+  test.each([
+    ['en', 'en', '0days'],
+    ['de', 'de', '0Tage'],
+    // French uses the singular for zero
+    ['fr', 'fr', '0jour'],
+    ['it', 'it', '0giorni'],
+    // The guide is in English for Romansh
+    ['rm', 'en', '0days']
+  ])('should show no days with longer trips in "%s"', (language, textLanguage, none) => {
+    renderAt(language);
+    const removeDay = screen.getByRole('button', { name: `${visitorTranslations[textLanguage].travelDaysLabel} −` });
+    // Default: 4 days
+    [3, 2, 1, 0].forEach(() => fireEvent.click(removeDay));
+    expect(removeDay.nextElementSibling).toHaveTextContent(new RegExp(`^${none}$`));
+  });
+
   test('should open in the language chosen in the calculator', () => {
     renderAt('fr');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Vacances en Suisse');

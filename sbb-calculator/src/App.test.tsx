@@ -215,7 +215,10 @@ describe('Calculator results', () => {
       ['one full top-up', '4000', "• 1x full: CHF 800Top up total: CHF 800"],
       ['two full top-ups', '6000', "• 2x full: CHF 1'600Top up total: CHF 1'600"],
       ['only a part of a top-up', '3000', '• 1x partial (50%): CHF 400Top up total: CHF 400'],
-      ['a full top-up and a part of another', '5000', "• 1x full: CHF 800• 1x partial (50%): CHF 400Top up total: CHF 1'200"]
+      ['a full top-up and a part of another', '5000', "• 1x full: CHF 800• 1x partial (50%): CHF 400Top up total: CHF 1'200"],
+      // 99.8% and 0.1% of the credit
+      ['a top-up that is used almost completely', '3996', '• 1x partial (99%): CHF 798Top up total: CHF 798'],
+      ['a top-up that is hardly used', '2002', '• 1x partial (1%): CHF 1Top up total: CHF 1']
     ])('should list %s', (_, amount, topUps) => {
       const { container } = renderApp();
       enterDirectAmount(amount);
@@ -226,7 +229,9 @@ describe('Calculator results', () => {
       ['one full top-up', '12000', "• 1x full: CHF 1'575Top up total: CHF 1'575"],
       ['two full top-ups', '18000', "• 2x full: CHF 3'150Top up total: CHF 3'150"],
       ['only a part of a top-up', '9000', '• 1x partial (50%): CHF 788Top up total: CHF 788'],
-      ['a full top-up and a part of another', '15000', "• 1x full: CHF 1'575• 1x partial (50%): CHF 788Top up total: CHF 2'363"]
+      ['a full top-up and a part of another', '15000', "• 1x full: CHF 1'575• 1x partial (50%): CHF 788Top up total: CHF 2'363"],
+      ['a top-up that is used almost completely', '11992', "• 1x partial (99%): CHF 1'573Top up total: CHF 1'573"],
+      ['a top-up that is hardly used', '6004', '• 1x partial (1%): CHF 1Top up total: CHF 1']
     ])('should list %s next to a GA Night', (_, budget, topUps) => {
       const { container } = renderApp();
       fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'jugend' } });

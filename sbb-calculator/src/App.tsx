@@ -139,13 +139,15 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     packageCost: number
   ) => {
     const fullReloads = lastReloadRatio === 1 ? reloadCount : reloadCount - 1;
+    // A partial top-up is never rounded to a full or an empty one
+    const partialPercent = Math.min(99, Math.max(1, Math.round(lastReloadRatio * 100)));
     return (
       <>
         {fullReloads > 0 && (
           <div>{t('reloadFull', { count: fullReloads, cost: formatCurrency(fullReloads * packageCost) })}</div>
         )}
         {fullReloads < reloadCount && (
-          <div>{t('reloadPartial', { percent: Math.round(lastReloadRatio * 100), cost: formatCurrency(packageCost * lastReloadRatio) })}</div>
+          <div>{t('reloadPartial', { percent: partialPercent, cost: formatCurrency(packageCost * lastReloadRatio) })}</div>
         )}
         <div className="font-medium">{t('reloadTotal', { cost: formatCurrency(reloadCost) })}</div>
       </>

@@ -26,7 +26,8 @@ interface Route extends FareRoute {
   colorScheme: RouteColorScheme;
 }
 
-type NamedOption = SubscriptionOption & { name: string };
+/** `shortName` is for the mobile summary bar. Only names with several parts are shorter there. */
+type NamedOption = SubscriptionOption & { name: string; shortName: string };
 
 interface CalculationResults extends FareResults<Route> {
   options: NamedOption[];
@@ -361,7 +362,22 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
           return fareResults.gaMonthsUsed ? `${t('ga')} (${fareResults.gaMonthsUsed} ${t('months')})` : t('ga');
       }
     };
-    const withName = (option: SubscriptionOption): NamedOption => ({ ...option, name: getOptionName(option) });
+    const getShortOptionName = (option: SubscriptionOption): string => {
+      if (option.type === 'ga' && fareResults.gaMonthsUsed && fareResults.gaTicketCosts > 0) {
+        const key = fareResults.gaHalbtaxPrice === undefined ? 'gaMonthsPlusTicketsShort' : 'gaMonthsPlusHalbtaxTicketsShort';
+        return t(key, { months: fareResults.gaMonthsUsed });
+      }
+      if (option.type === 'ganight' && option.gaNightDetails.complementary === 'halbtaxplus') {
+        // Like the Halbtax Plus options, whose name does not mention the Halbtax they need either
+        return `${t('ganight')} + ${t('halbtaxPlus', { credit: option.gaNightDetails.credit })}`;
+      }
+      return getOptionName(option);
+    };
+    const withName = (option: SubscriptionOption): NamedOption => ({
+      ...option,
+      name: getOptionName(option),
+      shortName: getShortOptionName(option)
+    });
 
     const options = fareResults.options.map(withName);
     setResults({
@@ -2265,7 +2281,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                 <Star className="w-3 h-3 fill-current" aria-hidden="true" />
                 {t('bestOption')}
               </span>
-              <span className="block text-sm font-semibold truncate">{results.bestOption.name}</span>
+              <span className="block text-sm font-semibold leading-snug text-balance">{results.bestOption.shortName}</span>
             </span>
             <span className="flex items-center gap-2 shrink-0">
               <span className="text-lg font-extrabold tabular">{formatCurrency(results.bestOption.total)}</span>

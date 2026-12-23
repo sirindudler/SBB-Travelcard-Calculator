@@ -259,6 +259,62 @@ describe('Calculator results', () => {
     });
   });
 
+  describe('Mobile summary bar', () => {
+    const readBar = (container: HTMLElement) => {
+      const name = container.querySelector('.fixed button > span > span:last-child')!;
+      // Nothing in the bar may cut the name off
+      [name, ...Array.from(name.parentElement!.querySelectorAll('*')), name.parentElement!].forEach(element =>
+        expect(element).not.toHaveClass('truncate')
+      );
+      return name.textContent;
+    };
+    const change = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+
+    test.each<[Language, string, string]>([
+      ['en', 'GA (6 months) + tickets', 'GA (6 months) + Half Fare + tickets'],
+      ['de', 'GA (6 Monate) + Tickets', 'GA (6 Monate) + Halbtax + Tickets'],
+      ['fr', 'AG (6 mois) + billets', 'AG (6 mois) + Demi-tarif + billets'],
+      ['it', 'AG (6 mesi) + biglietti', 'AG (6 mesi) + Metà-prezzo + biglietti'],
+      ['rm', 'AG (6 mais) + biglietrs', 'AG (6 mais) + mesa taxa + biglietrs']
+    ])('should show a short name for a GA with tickets in "%s"', (language, withTickets, withHalbtax) => {
+      const { container, readOptions } = renderApp();
+      change(screen.getByRole('slider'), '6');
+      change(screen.getByPlaceholderText(text.placeholderTrips), '10');
+      change(screen.getByPlaceholderText(text.placeholderCost), '60');
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+      change(screen.getByPlaceholderText('0'), '100');
+      change(screen.getByDisplayValue('English'), language);
+      expect(readBar(container)).toBe(withTickets);
+
+      change(screen.getByPlaceholderText('0'), '3000');
+      expect(readBar(container)).toBe(withHalbtax);
+      // The list keeps the full name
+      expect(readOptions()).toContainEqual([
+        translations[language].gaMonthsPlusHalbtaxTickets.replace('{months}', '6').replace('{cost}', 'CHF 750'),
+        "CHF 3'135"
+      ]);
+    });
+
+    test('should show a short name for a GA Night with Halbtax Plus', () => {
+      const { container } = renderApp();
+      change(screen.getByDisplayValue(text.adult), 'jugend');
+      fireEvent.click(screen.getByLabelText(text.ganightCheckbox));
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+      change(screen.getByPlaceholderText(text.placeholderTrips), '10');
+      change(screen.getByPlaceholderText('0'), '2400');
+      expect(readBar(container)).toBe(`${text.ganight} + ${text.halbtaxPlus.replace('{credit}', '1000')}`);
+    });
+
+    test('should show the same name as the list for all other options', () => {
+      const { container } = renderApp();
+      expect(readBar(container)).toBe(text.halbtaxPlus.replace('{credit}', '1000'));
+      enterDirectAmount('100');
+      expect(readBar(container)).toBe(text.noSubscription);
+      enterDirectAmount('20000');
+      expect(readBar(container)).toBe(text.ga);
+    });
+  });
+
   test('should show the break-even points', () => {
     const { readResults } = renderApp();
     openAdditionalInfo();

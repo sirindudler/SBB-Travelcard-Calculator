@@ -218,8 +218,33 @@ describe('Texts in the other languages', () => {
 
     setMonths('12');
     expect(readDetails()).toContain(
-      t('streckenaboForMonths', { months: 12, cost: annual }) + t('annualPassPerMonth', { cost: 'CHF 208' }) + t('annualPriceWouldBe', { cost: annual })
+      t('streckenaboForMonths', { months: 12, cost: annual }) + t('annualPassPerMonth', { cost: 'CHF 208' }) + t('annualPrice', { cost: annual })
     );
+  });
+
+  test.each<[Language, string, string]>([
+    ['en', "Annual price: CHF 2'494", "Annual price would be: CHF 2'494"],
+    ['de', "Jahrespreis: CHF 2'494", "Jahrespreis wäre: CHF 2'494"],
+    ['fr', "Prix annuel: CHF 2'494", "Le prix annuel serait: CHF 2'494"],
+    ['it', "Prezzo annuale: CHF 2'494", "Il prezzo annuale sarebbe: CHF 2'494"],
+    ['rm', "Pretsch annual: CHF 2'494", "Il pretsch annual fiss: CHF 2'494"]
+  ])('should only say what the annual Streckenabo would cost when it is not charged in "%s"', (language, charged, comparison) => {
+    const { readResults, setMonths, openCards } = renderIn(language);
+    openCards();
+    expect(readResults()).toContain(charged);
+    expect(readResults()).not.toContain(comparison);
+    setMonths('8');
+    expect(readResults()).toContain(comparison);
+    expect(readResults()).not.toContain(charged);
+  });
+
+  test.each<Language>(['en', ...translated])('should only say what the annual GA would cost when it is not charged in "%s"', language => {
+    const { t, readResults, setMonths, openCards } = renderIn(language);
+    openCards();
+    expect(readResults()).toContain(`CHF 4'095${t('annualSubscription')}`);
+    expect(readResults()).not.toContain(t('annualPriceWouldBe', { cost: "CHF 4'095" }));
+    setMonths('6');
+    expect(readResults()).toContain(t('annualPriceWouldBe', { cost: "CHF 4'095" }));
   });
 
   test.each<[Language, string, string]>([

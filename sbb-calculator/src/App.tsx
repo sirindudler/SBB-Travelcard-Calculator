@@ -1788,7 +1788,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           ) : (
                             <>
                               <div>{t(streckenabo.isAnnualPass ? 'annualPassPerMonth' : 'monthlyPass', { cost: formatCurrency(streckenabo.monthlyCost) })}</div>
-                              <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(streckenabo.annualPrice) })}</div>
+                              <div className="text-gray-600 text-xs">{t(streckenabo.isAnnualPass ? 'annualPrice' : 'annualPriceWouldBe', { cost: formatCurrency(streckenabo.annualPrice) })}</div>
                             </>
                           )}
                           <div className="pt-1 sm:pt-2 border-t border-gray-200/50">

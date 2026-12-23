@@ -177,6 +177,23 @@ describe('Texts in the other languages', () => {
     expect(screen.getByLabelText(t('priceAlreadyHalbtax'))).toBeInTheDocument();
   });
 
+  test.each<[Language, RegExp]>([
+    ['en', /Supersaver ticket.*enter the normal full price, not the Supersaver price/],
+    ['de', /Sparbillett: den normalen Vollpreis eingeben, nicht den Preis des Sparbilletts/],
+    ['fr', /billet dégriffé.*saisir le plein tarif normal, pas le prix du billet dégriffé/],
+    ['it', /biglietto risparmio.*inserire il prezzo intero normale, non quello del biglietto risparmio/],
+    ['rm', /«Sparbillett».*endatar il pretsch cumplain normal, betg il pretsch dal bigliet da spargn/]
+  ])('should tell not to enter the price of a saver ticket in "%s"', (language, hint) => {
+    const { container, click } = renderIn(language);
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    click('lookupPrice');
+    // For everyone, also next to the hint about the price for children
+    ['erwachsene', 'kind'].forEach(value => {
+      fireEvent.change(container.querySelector('select option[value="kind"]')!.parentElement!, { target: { value } });
+      expect(screen.getByText(hint)).toBeInTheDocument();
+    });
+  });
+
   describe('for children', () => {
     const chooseChild = (container: HTMLElement) =>
       fireEvent.change(container.querySelector('select option[value="kind"]')!.parentElement!, { target: { value: 'kind' } });

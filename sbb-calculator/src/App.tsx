@@ -1084,6 +1084,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         </button>
                       </div>
                       <p className="mt-3 text-xs text-slate-500">{t('lookupPriceHelp')}</p>
+                      <p className="mt-1 text-xs text-slate-500">{t('lookupPriceSaverHint')}</p>
                       <p className="mt-1 text-xs text-slate-500">{t(isChild ? 'lookupPriceChildHint' : 'lookupPriceHalbtaxHint', { option: t(priceAlreadyReduced) })}</p>
                     </div>
                   )}

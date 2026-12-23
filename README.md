@@ -3,7 +3,7 @@
 🚆 **A comprehensive calculator for Swiss Federal Railways subscription options**
 
 ## 🌐 Live Website
-**Try it now:** [http://travelcards.ch](http://travelcards.ch)
+**Try it now:** [https://travelcards.ch](https://travelcards.ch)
 
 ## 📋 Overview
 
@@ -22,11 +22,11 @@ The Swiss Travelcard Calculator helps Swiss public transport users find the most
 - **Halbtax** (50% discount card)
 - **Halbtax Plus** (prepaid credit system with intelligent reload logic)
 - **GA Travelcard** (unlimited travel for all ages and classes)
-- **All age variants**: Youth, Adult, Senior pricing for each subscription type
+- **Age variants**: Child, youth, adult, senior and disability pricing where the tariff has one
 - **All class variants**: 1st and 2nd class options with accurate price differences
 
 ### 🎨 User Experience
-- **Multi-language support**: English, German, French, Italian with automatic browser detection
+- **Multi-language support**: English, German, French, Italian, Romansh with automatic browser detection
 - **Age group pricing**: Comprehensive rates for youth, adults, seniors with smooth transitions
 - **Travel class options**: 1st and 2nd class pricing with class-specific calculations
 - **Color-coded results**: Dynamic visual comparison with percentage-based color coding
@@ -36,35 +36,36 @@ The Swiss Travelcard Calculator helps Swiss public transport users find the most
 
 ### 🧮 Advanced Calculations
 - **Halbtax Plus reload logic**: Intelligent credit management with automatic top-ups and proportional billing
-- **Loyalty pricing**: Accurate new customer vs. existing customer rates for all subscription types
+- **Loyalty pricing**: New customer vs. existing customer rates for the Halbtax
 - **Percentage-based comparisons**: Precise savings calculations showing cost differences
-- **Dynamic pricing**: Real-time Swiss railway pricing data with type-safe calculations
-- **Complex route analysis**: Handles irregular travel patterns and seasonal variations
+- **Swiss railway pricing data**: Fares from the tariff valid from 13 December 2026, with type-safe calculations
+- **Flexible route input**: Weekly or monthly trips over 1 to 12 months, set per route
 - **Cost optimization**: Automatically finds the most economical subscription combination
 
-### 📊 Data Management & Export
-- **PDF export**: Generate detailed calculation reports with all routes and comparisons
-- **Screenshot capture**: Save visual summaries of your calculations
-- **Data persistence**: Remember your routes and preferences across sessions
-- **Import/Export**: Share calculation setups with others
+### 📊 PDF Import & Export
+- **PDF import**: Read your ticket costs from an SBB receipt PDF
+- **PDF export**: Save your calculation with all routes and comparisons as a PDF
 
 ### 🔧 Technical Features
 - **Real-time calculations**: Instant updates as you modify inputs
-- **Error handling**: Comprehensive validation and user-friendly error messages
+- **Error handling**: Error messages when an SBB receipt cannot be read
 - **Performance optimized**: Fast calculations even with many routes
-- **Offline capable**: Core functionality works without internet connection
+- **Runs in your browser**: Routes and uploaded PDFs are not sent to a server
 - **Browser compatibility**: Works across all modern browsers
 
 ## 🚀 Quick Start
 
 ### Development
 ```bash
+# The app lives in the sbb-calculator folder
+cd sbb-calculator
+
 # Install dependencies
 npm install
 
 # Start development server
 npm start
-# Opens http://localhost:3000
+# Opens http://localhost:5173
 
 # Run tests
 npm test
@@ -82,7 +83,7 @@ This project automatically deploys to GitHub Pages via GitHub Actions when chang
 - **React 19** with TypeScript for type safety
 - **Tailwind CSS** for responsive styling
 - **Lucide React** for modern icons
-- **Create React App** for development tooling
+- **Vite** for development tooling
 
 ### Code Organization
 - **`App.tsx`**: Main application logic and state management
@@ -123,4 +124,4 @@ The Swiss Federal Railways is Switzerland's national railway company. This calcu
 
 ---
 
-**🌐 Visit the live calculator:** [http://travelcards.ch](http://travelcards.ch)
+**🌐 Visit the live calculator:** [https://travelcards.ch](https://travelcards.ch)

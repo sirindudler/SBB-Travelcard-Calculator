@@ -3,7 +3,7 @@
 🚆 **A comprehensive calculator for Swiss Federal Railways subscription options**
 
 ## 🌐 Live Website
-**Try it now:** [https://sirindudler.github.io/SBB-Travelcard-Calculator](https://sirindudler.github.io/SBB-Travelcard-Calculator)
+**Try it now:** [https://travelcards.ch](https://travelcards.ch)
 
 ## 📋 Overview
 
@@ -23,7 +23,7 @@ The Swiss Travelcard Calculator helps Swiss public transport users find the most
 - **GA Travelcard** (unlimited travel)
 
 ### 🎨 User Experience
-- **Multi-language support**: English, German, French, Italian
+- **Multi-language support**: English, German, French, Italian, Romansh
 - **Age group pricing**: Different rates for adults, seniors, youth
 - **Travel class options**: 1st and 2nd class pricing
 - **Color-coded results**: Visual comparison of subscription costs
@@ -44,7 +44,7 @@ npm install
 
 # Start development server
 npm start
-# Opens http://localhost:3000
+# Opens http://localhost:5173
 
 # Run tests
 npm test
@@ -62,7 +62,7 @@ This project automatically deploys to GitHub Pages via GitHub Actions when chang
 - **React 19** with TypeScript for type safety
 - **Tailwind CSS** for responsive styling
 - **Lucide React** for modern icons
-- **Create React App** for development tooling
+- **Vite** for development tooling
 
 ### Code Organization
 - **`App.tsx`**: Main application logic and state management
@@ -103,7 +103,7 @@ The Swiss Federal Railways is Switzerland's national railway company. This calcu
 
 ---
 
-**🌐 Visit the live calculator:** [https://sirindudler.github.io/SBB-Travelcard-Calculator](https://sirindudler.github.io/SBB-Travelcard-Calculator)
+**🌐 Visit the live calculator:** [https://travelcards.ch](https://travelcards.ch)
 
 ## ⚠️ Important Notice
 
@@ -118,6 +118,6 @@ This is an **unofficial service** and is not operated by, affiliated with, endor
 • No responsibility is taken for the accuracy, completeness, or timeliness of the information provided
 • No liability for decisions made based on this calculator
 
-**Data Privacy:** This website does not collect, store, or transmit personal data.
+**Data Privacy:** This website does not collect, store, or transmit personal data. Anonymous visit statistics are collected with Umami, without cookies.
 
 **Official Information:** [https://www.sbb.ch](https://www.sbb.ch)

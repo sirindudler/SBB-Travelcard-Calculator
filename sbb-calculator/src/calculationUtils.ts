@@ -522,9 +522,14 @@ function estimateStreckenabo<R extends Route>(
   };
 }
 
-/** 0 when it is free, and for children, who do not have one */
-const getHalbtaxCost = ({ age, isNewCustomer, getFreeHalbtax }: SubscriptionSettings): number =>
-  getFreeHalbtax || !isHalbtaxAvailable(age) ? 0 : getHalbtaxPrice(age, isNewCustomer);
+/**
+ * 0 when it is free, and for children, who do not have one. The Halbtax for young people is for everyone from 16 to
+ * 24.99 years, also with disabilities (T654, edition 13.12.2026, sections 5.3.2.1 and 13.2.2).
+ */
+const getHalbtaxCost = ({ age, isUnder25, isNewCustomer, getFreeHalbtax }: SubscriptionSettings): number => {
+  const ageGroup = getAgeGroupWithoutDisability(age, isUnder25);
+  return getFreeHalbtax || !isHalbtaxAvailable(ageGroup) ? 0 : getHalbtaxPrice(ageGroup, isNewCustomer);
+};
 
 /** No subscription includes the dog or bike pass, so every option pays for them */
 const getAdditionalPassCosts = ({ hasHundePass, hasVeloPass }: CalculationInputs): number =>

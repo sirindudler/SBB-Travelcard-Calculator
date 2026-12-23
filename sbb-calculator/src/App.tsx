@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
-import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices } from './pricing';
+import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices } from './pricing';
 import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateSavingsPercent } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
@@ -117,6 +117,9 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
 
   // Use translation hook
   const t = useTranslation(language);
+
+  // For everything but the GA, whose price for travellers with disabilities does not depend on their age
+  const ageForPrices = getAgeGroupWithoutDisability(age, isUnder25);
 
   // Children pay the reduced price without a Halbtax and cannot buy one, so they need other texts than everyone else
   const isChild = age === 'kind';
@@ -1626,9 +1629,9 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                             </>
                           )}
                           
-                          {option.type === 'halbtax' && isHalbtaxAvailable(age) && (
+                          {option.type === 'halbtax' && isHalbtaxAvailable(ageForPrices) && (
                             <>
-                              <div>{t('halbtaxLabel')} {formatCurrency(getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax))}</div>
+                              <div>{t('halbtaxLabel')} {formatCurrency(getFreeHalbtax ? 0 : getHalbtaxPrice(ageForPrices, !hasExistingHalbtax))}</div>
                               <div>{t('ticketsDiscount', { cost: formatCurrency(results.halbtaxTicketCosts) })}</div>
                               {hasHundePass && <div>{t('hundePassCost')}: {formatCurrency(dogPrices.annualPass)}</div>}
                               {hasVeloPass && <div>{t('veloPassCost')}: {formatCurrency(bikePrices.annualPass)}</div>}
@@ -1638,7 +1641,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                           {option.type === 'halbtaxplus' && (
                             <>
                               <div>{t('halbtaxPlus', { credit: option.credit })}: {formatCurrency(option.details.cost)}</div>
-                              {isHalbtaxAvailable(age) && <div>{t('halbtaxLabel')} {formatCurrency(getFreeHalbtax ? 0 : getHalbtaxPrice(age, !hasExistingHalbtax))}</div>}
+                              {isHalbtaxAvailable(ageForPrices) && <div>{t('halbtaxLabel')} {formatCurrency(getFreeHalbtax ? 0 : getHalbtaxPrice(ageForPrices, !hasExistingHalbtax))}</div>}
                               <div>{t('creditCovered', { cost: formatCurrency(option.details.coveredByCredit) })}</div>
                               
                               {option.details.refundAmount > 0 && (

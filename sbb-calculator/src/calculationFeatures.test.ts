@@ -279,6 +279,39 @@ describe('Children', () => {
   });
 });
 
+// Alliance SwissPass T654 (edition 13.12.2026)
+describe('Travellers with disabilities under 25', () => {
+  const directFor = (yearlySpendingDirect: number, overrides = {}) =>
+    calculateFareOptions(makeInputs({ age: 'behinderung', isUnder25: true, inputMode: 'direct', yearlySpendingDirect, ...overrides }));
+
+  test('should pay the Halbtax price for young people', () => {
+    // Sections 5.3.2.1 and 13.2.2. CHF 500 of tickets
+    expect(directFor(1000).halbtaxTotal).toBe(620);
+    expect(directFor(1000, { isNewCustomer: false }).halbtaxTotal).toBe(600);
+    expect(directFor(1000, { isUnder25: false }).halbtaxTotal).toBe(695);
+    expect(directFor(1000, { isUnder25: false, isNewCustomer: false }).halbtaxTotal).toBe(675);
+    expect(directFor(1000, { getFreeHalbtax: true }).halbtaxTotal).toBe(500);
+  });
+
+  test('should pay the Halbtax price for young people next to a monthly GA and in the break-even point', () => {
+    const inputs = { age: 'behinderung' as const, isUnder25: true };
+    const result = calculateFareOptions(makeInputs({ ...inputs, routes: [{ trips: 10, cost: 60, durationMonths: 6 }], additionalBudget: 1000 }));
+    expect(result).toMatchObject({ gaTotal: 1840, gaTicketCosts: 250, gaHalbtaxPrice: 120 }); // 1470 + 120 + 250
+    expect(breakEvenFor({ ...inputs, inputMode: 'direct', yearlySpendingDirect: 100 }).halbtaxVsTickets?.cost).toBe(240);
+  });
+
+  test('should pay the same for the GA at every age', () => {
+    // Sections 4.2.6 and 13.2.1 have one price, below the one for young people
+    [false, true].forEach(isUnder25 => {
+      expect(directFor(1000, { isUnder25 }).gaTotal).toBe(2725);
+      expect(directFor(1000, { isUnder25, isFirstClass: true }).gaTotal).toBe(4320);
+      const halfYear = { inputMode: 'simple', routes: [makeRoute({ durationMonths: 6 })], isUnder25 };
+      expect(directFor(0, halfYear).gaTotal).toBe(1470);
+      expect(directFor(0, { ...halfYear, isFirstClass: true }).gaTotal).toBe(2280);
+    });
+  });
+});
+
 describe('Halbtax Plus refund', () => {
   test('should refund the unused deposit, but not the bonus', () => {
     // CHF 500 of tickets: the adult package for CHF 800 gives back CHF 300

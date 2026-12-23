@@ -114,6 +114,26 @@ describe('Calculator results', () => {
     expect(readResults()).toContain(`${title}CHF 1'908`);
   });
 
+  describe('for travellers with disabilities under 25', () => {
+    const renderForDisability = () => {
+      const app = renderApp();
+      fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'behinderung' } });
+      app.container.querySelectorAll('[data-results-section] button[aria-expanded="false"]').forEach(card => fireEvent.click(card));
+      return { ...app, chooseUnder25: () => fireEvent.click(screen.getByLabelText(text.disabilityUnder25)) };
+    };
+
+    test('should show the Halbtax price for young people', () => {
+      const { readOptions, readResults, chooseUnder25 } = renderForDisability();
+      expect(readOptions()).toContainEqual([text.halbtaxOnly, "CHF 1'234"]);
+      expect(readResults()?.split(`${text.halbtaxLabel} CHF 195`)).toHaveLength(5); // The Halbtax and three packages
+      chooseUnder25();
+      expect(readOptions()).toContainEqual([text.halbtaxOnly, "CHF 1'159"]);
+      expect(readResults()?.split(`${text.halbtaxLabel} CHF 120`)).toHaveLength(5);
+      expect(readResults()).not.toContain(`${text.halbtaxLabel} CHF 195`);
+      expect(readOptions()).toContainEqual([text.ga, "CHF 2'725"]);
+    });
+  });
+
   test('should name the monthly GA and show its billed months', () => {
     const { readOptions } = renderApp();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });

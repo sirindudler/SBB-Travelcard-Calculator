@@ -215,8 +215,35 @@ describe('Texts in the other languages', () => {
 
     setMonths('12');
     expect(readDetails()).toContain(
-      t('streckenaboForMonths', { months: 12, cost: annual }) + t('monthlyPass', { cost: 'CHF 208' }) + t('annualPriceWouldBe', { cost: annual })
+      t('streckenaboForMonths', { months: 12, cost: annual }) + t('annualPassPerMonth', { cost: 'CHF 208' }) + t('annualPriceWouldBe', { cost: annual })
     );
+  });
+
+  test.each<[Language, string, string]>([
+    ['en', 'Monthly pass: CHF 277', 'Annual pass spread over 12 months: CHF 208 per month'],
+    ['de', 'Monatsabo: CHF 277', 'Jahresabo auf 12 Monate verteilt: CHF 208 pro Monat'],
+    ['fr', 'Abonnement mensuel: CHF 277', 'Abonnement annuel réparti sur 12 mois: CHF 208 par mois'],
+    ['it', 'Abbonamento mensile: CHF 277', 'Abbonamento annuale ripartito su 12 mesi: CHF 208 al mese'],
+    ['rm', 'Abonnament mensil: CHF 277', 'Abonnament annual repartì sin 12 mais: CHF 208 per mais']
+  ])('should tell a monthly Streckenabo from the average month of an annual one in "%s"', (language, monthlyPass, averageMonth) => {
+    const { readResults, setMonths, openCards } = renderIn(language);
+    openCards();
+
+    // Real monthly passes
+    [1, 6, 8].forEach(months => {
+      setMonths(String(months));
+      expect(readResults()).toContain(monthlyPass);
+      expect(readResults()).not.toContain(averageMonth);
+    });
+
+    setMonths('12');
+    expect(readResults()).toContain(averageMonth);
+    expect(readResults()).not.toContain(monthlyPass.split(':')[0] + ':');
+
+    // Longer than nine monthly passes, but not the whole year, so there is no average for it
+    setMonths('10');
+    expect(readResults()).not.toContain('CHF 277');
+    expect(readResults()).not.toContain('CHF 208');
   });
 
   describe('Links to SBB', () => {

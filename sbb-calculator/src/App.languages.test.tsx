@@ -159,6 +159,46 @@ describe('Texts in the other languages', () => {
     expect(summary()).toContain('Bern ↔ Thun: CHF');
   });
 
+  test.each<[Language, string, string, string]>([
+    ['en', '1 month', '2 months', 'Pass for 1 month: CHF'],
+    ['de', '1 Monat', '2 Monate', 'Abo für 1 Monat: CHF'],
+    ['fr', '1 mois', '2 mois', 'Abonnement pour 1 mois: CHF'],
+    ['it', '1 mese', '2 mesi', 'Abbonamento per 1 mese: CHF'],
+    ['rm', '1 mais', '2 mais', 'Abonnament per 1 mais: CHF']
+  ])('should use the singular for one month in "%s"', (language, one, two, pass) => {
+    const { container, t, readResults, setMonths, openCards } = renderIn(language);
+    openCards();
+    const readRoute = () => container.querySelector('.bg-green-100')!.textContent;
+
+    setMonths('1');
+    // The slider, the summary of the route, and the title and the price of the Streckenabo
+    expect(screen.getByText(one)).toBeInTheDocument();
+    expect(readRoute()).toMatch(new RegExp(`CHF 173 \\S+ ${one}$`));
+    expect(readResults()).toContain(`${t('streckenabo')} - ${t('route')} 1 (${one})`);
+    expect(readResults()).toContain(pass);
+
+    setMonths('2');
+    expect(screen.getByText(two)).toBeInTheDocument();
+    expect(readRoute()).toMatch(new RegExp(`CHF 346 \\S+ ${two}$`));
+    expect(readResults()).toContain(`${t('streckenabo')} - ${t('route')} 1 (${two})`);
+    expect(readResults()).toContain(pass.replace(one, two));
+  });
+
+  test.each<[Language, string, string]>([
+    ['en', '1 route already', '2 routes already'],
+    ['de', '1 Strecke bereits', '2 Strecken bereits'],
+    ['fr', '1 trajet déjà saisi avec', '2 trajets déjà saisis avec'],
+    ['it', '1 tratta già inserita con', '2 tratte già inserite con'],
+    ['rm', '1 rutta gia endatada cun', '2 ruttas gia endatadas cun']
+  ])('should agree with the number of routes at Halbtax price in "%s"', (language, one, two) => {
+    const { container, t, click } = renderIn(language);
+    fireEvent.click(screen.getByLabelText(t('priceAlreadyHalbtax')));
+    expect(container).toHaveTextContent(one);
+    click('addRoute');
+    fireEvent.click(screen.getAllByLabelText(t('priceAlreadyHalbtax'))[1]);
+    expect(container).toHaveTextContent(two);
+  });
+
   test('should name new routes in the current language and keep names from the user', () => {
     const { container } = renderIn('de');
     const setLanguage = (value: Language) => fireEvent.change(screen.getByRole('combobox', { name: /Sprache|langue/ }), { target: { value } });

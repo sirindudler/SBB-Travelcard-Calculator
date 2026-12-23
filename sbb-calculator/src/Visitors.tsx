@@ -572,8 +572,8 @@ const Visitors: React.FC = () => {
               <div className="pt-5 border-t border-slate-100">
                 <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">{t('finderYourTrip')}</div>
                 <div className="mt-3 grid sm:grid-cols-3 gap-5">
-                  <Stepper label={t('stayDaysLabel')} value={stayDays} min={1} max={30} unit={t('days')} onChange={setStayDays} />
-                  <Stepper label={t('travelDaysLabel')} value={effectiveTravelDays} min={0} max={stayDays} unit={t('days')} help={t('travelDaysHelp')} onChange={setTravelDays} />
+                  <Stepper label={t('stayDaysLabel')} value={stayDays} min={1} max={30} unit={t(stayDays === 1 ? 'day' : 'days')} onChange={setStayDays} />
+                  <Stepper label={t('travelDaysLabel')} value={effectiveTravelDays} min={0} max={stayDays} unit={t(effectiveTravelDays === 1 ? 'day' : 'days')} help={t('travelDaysHelp')} onChange={setTravelDays} />
                   <Stepper label={t('mountainLabel')} value={mountainExcursions} min={0} max={8} help={t('mountainHelp', { cost: MOUNTAIN_EXCURSION_AVG_COST })} onChange={setMountainExcursions} />
                 </div>
               </div>

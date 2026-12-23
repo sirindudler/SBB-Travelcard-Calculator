@@ -59,7 +59,7 @@ describe('Calculation Utils Tests', () => {
 
   describe('calculateHalbtaxTicketCosts', () => {
     test('should calculate halbtax ticket costs for simple mode', () => {
-      const result = calculateHalbtaxTicketCosts(makeInputs({ routes: mockRoutes }));
+      const result = calculateHalbtaxTicketCosts(calculateYearlySpending(makeInputs({ routes: mockRoutes })));
       // Route 1: 2 trips * 20 CHF * 51.96 weeks / 2 = 1039.2 CHF (50% discount)
       // Route 2: 1 trip * 50 CHF * 51.96 weeks / 2 = 1299 CHF (50% discount)
       // Total: 2338.2 CHF
@@ -67,7 +67,7 @@ describe('Calculation Utils Tests', () => {
     });
 
     test('should calculate halbtax ticket costs for simple mode with already halbtax prices', () => {
-      const result = calculateHalbtaxTicketCosts(makeInputs({ routes: mockRoutesWithHalbtax }));
+      const result = calculateHalbtaxTicketCosts(calculateYearlySpending(makeInputs({ routes: mockRoutesWithHalbtax })));
       // Route 1: 2 trips * 20 CHF * 51.96 weeks / 2 = 1039.2 CHF (50% discount)
       // Route 2: 1 trip * 25 CHF * 51.96 weeks = 1299 CHF (already halbtax, no additional discount)
       // Total: 2338.2 CHF
@@ -75,7 +75,7 @@ describe('Calculation Utils Tests', () => {
     });
 
     test('should calculate halbtax ticket costs for direct mode', () => {
-      const result = calculateHalbtaxTicketCosts(makeInputs({ inputMode: 'direct', routes: mockRoutes, yearlySpendingDirect: 3000 }));
+      const result = calculateHalbtaxTicketCosts(calculateYearlySpending(makeInputs({ inputMode: 'direct', routes: mockRoutes, yearlySpendingDirect: 3000 })));
       expect(result).toBe(1500); // 50% of yearly spending
     });
 
@@ -83,7 +83,7 @@ describe('Calculation Utils Tests', () => {
       const fractionalRoutes: Route[] = [
         makeRoute({ id: 1, trips: 1.5, cost: 30.50, isHalbtaxPrice: false })
       ];
-      const result = calculateHalbtaxTicketCosts(makeInputs({ routes: fractionalRoutes }));
+      const result = calculateHalbtaxTicketCosts(calculateYearlySpending(makeInputs({ routes: fractionalRoutes })));
       // 1.5 trips * 30.50 CHF * 51.96 weeks / 2 = 1188.585 CHF
       expect(result).toBeCloseTo(1188.585, 6);
     });

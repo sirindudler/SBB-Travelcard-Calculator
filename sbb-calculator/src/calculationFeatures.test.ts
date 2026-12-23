@@ -410,4 +410,39 @@ describe('Break-even points', () => {
   test('should return null when the GA never wins in the range', () => {
     expect(findBreakEvenPoint('ga', makeInputs(settings), 5000)).toBeNull();
   });
+
+  test('should use the monthly GA for travel that does not last all year', () => {
+    // CHF 5845.50 of tickets in six months, for which the GA costs CHF 2190
+    const inputs = makeInputs({ routes: [{ trips: 5, cost: 45, durationMonths: 6 }] });
+    expect(calculateFareOptions(inputs).bestOption).toEqual({ type: 'ga', total: 2190 });
+    expect(breakEvenFor(inputs)).toMatchObject({
+      currentCosts: expect.closeTo(5845.5, 6),
+      gaBest: { cost: 5321, percentReached: expect.closeTo(109.86, 2) },
+      isGABest: true
+    });
+
+    // The point is the same for less of the same travel
+    const lessTravel = breakEvenFor({ routes: [{ trips: 4, cost: 45, durationMonths: 6 }] });
+    expect(lessTravel).toMatchObject({ gaBest: { cost: 5321 }, isGABest: false });
+  });
+
+  test('should keep the share of travel that a GA Night covers', () => {
+    const nightRoute = { trips: 5, cost: 60, isGANightEligible: true };
+    const dayRoute = { id: 2, trips: 5, cost: 60 };
+
+    // The GA Night covers everything, so more travel never makes the GA worth it
+    expect(breakEvenFor({ age: 'jugend', routes: [nightRoute] })).toMatchObject({ gaBest: null, isGABest: false });
+
+    // Half of the travel needs other tickets, and CHF 31176 of it is beyond the usual range
+    expect(breakEvenFor({ age: 'jugend', routes: [nightRoute, dayRoute] })).toMatchObject({
+      gaBest: { cost: 20237 }, // 99 + 120 + 52.5% of a quarter of it exceeds CHF 2875
+      isGABest: true
+    });
+  });
+
+  test('should return null when the Halbtax never wins', () => {
+    // A GA Night with full-price tickets always beats it when half of the travel is at night
+    const routes = [{ isGANightEligible: true }, { id: 2 }];
+    expect(findBreakEvenPoint('halbtax', makeInputs({ age: 'jugend', routes }))).toBeNull();
+  });
 });

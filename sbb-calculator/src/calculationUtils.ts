@@ -210,11 +210,36 @@ export function calculateYearlySpending(inputs: TravelInputs): number {
 }
 
 /**
- * Calculate ticket costs with Halbtax discount.
+ * Calculate ticket costs with Halbtax discount from the costs at full price.
  * Prices entered as Halbtax prices are doubled in the full price, so half of it is right for them too.
  */
-export function calculateHalbtaxTicketCosts(inputs: TravelInputs): number {
-  return calculateYearlySpending(inputs) / 2;
+export function calculateHalbtaxTicketCosts(fullPrice: number): number {
+  return fullPrice / 2;
+}
+
+/** Travel costs at full price */
+interface TravelCosts {
+  total: number;
+  /** The part that a GA Night does not cover. Null when no travel is marked as covered by it. */
+  outsideGANight: number | null;
+}
+
+function getTravelCosts(inputs: TravelInputs): TravelCosts {
+  const { inputMode, routes, additionalBudgetIsGANight } = inputs;
+  const total = calculateYearlySpending(inputs);
+  if (inputMode !== 'simple') {
+    return { total, outsideGANight: null };
+  }
+
+  const budgetFullPrice = fullPriceOfBudget(inputs);
+  const isUsed = routes.some(route => route.isGANightEligible) || (budgetFullPrice > 0 && additionalBudgetIsGANight);
+  return {
+    total,
+    outsideGANight: isUsed
+      ? Math.max(0, fullPriceOfRoutes(routes.filter(route => !route.isGANightEligible))
+        + (additionalBudgetIsGANight ? 0 : budgetFullPrice))
+      : null
+  };
 }
 
 /**
@@ -325,23 +350,15 @@ function calculateGA(inputs: CalculationInputs): { price: number; monthsUsed?: n
  * Null when the user cannot buy it or marked no travel as covered by it.
  */
 function calculateGANight(
-  inputs: CalculationInputs,
+  { age, isFirstClass, allowHalbtaxPlusReload }: SubscriptionSettings,
+  fullCosts: number | null,
   halbtaxPrice: number,
   additionalPassCosts: number
 ): GANightDetails | null {
-  const { age, isFirstClass, inputMode, routes, additionalBudgetIsGANight, allowHalbtaxPlusReload } = inputs;
-  if (inputMode !== 'simple' || !isGANightEligible(age, isFirstClass)) {
+  if (fullCosts === null || !isGANightEligible(age, isFirstClass)) {
     return null;
   }
 
-  const budgetFullPrice = fullPriceOfBudget(inputs);
-  const isUsed = routes.some(route => route.isGANightEligible) || (budgetFullPrice > 0 && additionalBudgetIsGANight);
-  if (!isUsed) {
-    return null;
-  }
-
-  const fullCosts = Math.max(0, fullPriceOfRoutes(routes.filter(route => !route.isGANightEligible))
-    + (additionalBudgetIsGANight ? 0 : budgetFullPrice));
   const halbtaxCosts = fullCosts / 2;
   const gaNightPrice = getGANightPrice();
 
@@ -414,13 +431,17 @@ const getAdditionalPassCosts = ({ hasHundePass, hasVeloPass }: CalculationInputs
   (hasHundePass ? dogPrices.annualPass : 0) + (hasVeloPass ? bikePrices.annualPass : 0);
 
 /**
- * Main calculation function
+ * Main calculation function. Other `travelCosts` than those of the inputs answer what
+ * would be best for more or less of the same travel.
  */
-export function calculateFareOptions<R extends Route>(inputs: CalculationInputs<R>): CalculationResults<R> {
+export function calculateFareOptions<R extends Route>(
+  inputs: CalculationInputs<R>,
+  travelCosts: TravelCosts = getTravelCosts(inputs)
+): CalculationResults<R> {
   const { age, allowHalbtaxPlusReload } = inputs;
 
-  const yearlySpendingFull = calculateYearlySpending(inputs);
-  const halbtaxTicketCosts = calculateHalbtaxTicketCosts(inputs);
+  const yearlySpendingFull = travelCosts.total;
+  const halbtaxTicketCosts = calculateHalbtaxTicketCosts(yearlySpendingFull);
   const halbtaxPrice = getHalbtaxCost(inputs);
   const additionalPassCosts = getAdditionalPassCosts(inputs);
 
@@ -433,7 +454,7 @@ export function calculateFareOptions<R extends Route>(inputs: CalculationInputs<
     allowHalbtaxPlusReload,
     additionalPassCosts
   );
-  const gaNight = calculateGANight(inputs, halbtaxPrice, additionalPassCosts);
+  const gaNight = calculateGANight(inputs, travelCosts.outsideGANight, halbtaxPrice, additionalPassCosts);
   const ga = calculateGA(inputs);
   const gaTotal = ga.price + additionalPassCosts;
 
@@ -468,7 +489,9 @@ export function calculateFareOptions<R extends Route>(inputs: CalculationInputs<
 
 /**
  * Find the lowest annual travel cost, in whole CHF, at which a subscription is
- * the best option. Compares annual subscriptions only and leaves out dog and bike passes.
+ * the best option. Runs the main calculation for more or less of the user's own
+ * travel, with the same GA and the same share of GA Night travel. The range
+ * includes the user's costs, so a subscription that is best for them has a point.
  *
  * The binary search assumes that the subscription stays the best option above
  * that point. This holds for the GA. It does not hold for the Halbtax, which
@@ -476,25 +499,16 @@ export function calculateFareOptions<R extends Route>(inputs: CalculationInputs<
  */
 export function findBreakEvenPoint(
   targetType: 'halbtax' | 'ga',
-  inputs: SubscriptionSettings,
-  maxCost: number = 20000,
+  inputs: CalculationInputs,
+  maxCost: number = Math.max(20000, Math.ceil(calculateYearlySpending(inputs))),
   precision: number = 10
 ): number | null {
+  const { total, outsideGANight } = getTravelCosts(inputs);
+  const shareOutsideGANight = outsideGANight !== null && total > 0 ? outsideGANight / total : null;
   const isBestAt = (annualTravelCost: number): boolean =>
-    calculateFareOptions({
-      ...inputs,
-      hasHundePass: false,
-      hasVeloPass: false,
-      inputMode: 'direct',
-      yearlySpendingDirect: annualTravelCost,
-      directIsHalbtaxPrice: false,
-      routes: [],
-      additionalBudget: 0,
-      additionalBudgetFrequency: 'yearly',
-      additionalBudgetIsHalbtax: false,
-      additionalBudgetIsGANight: false,
-      pdfTotal: null,
-      pdfIsHalbtaxPrice: false
+    calculateFareOptions(inputs, {
+      total: annualTravelCost,
+      outsideGANight: shareOutsideGANight === null ? null : annualTravelCost * shareOutsideGANight
     }).bestOption.type === targetType;
 
   let low = 0;

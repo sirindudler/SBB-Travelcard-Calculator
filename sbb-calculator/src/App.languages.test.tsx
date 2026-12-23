@@ -152,10 +152,10 @@ describe('Texts in the other languages', () => {
     container.querySelectorAll('[placeholder]').forEach(input => expect(input.getAttribute('placeholder')).not.toMatch(ENGLISH));
 
     fireEvent.click(screen.getByLabelText(t('priceAlreadyHalbtax')));
-    expect(container).toHaveTextContent(t('routesWithHalbtax', { count: 1, routes: t('routesWithHalbtaxOne') }).replace(/^⚠️ /, ''));
+    expect(container).toHaveTextContent(t('routesWithHalbtax', { count: 1, routes: t('routesWithHalbtaxOne') }));
     click('addRoute');
     fireEvent.click(screen.getAllByLabelText(t('priceAlreadyHalbtax'))[1]);
-    expect(container).toHaveTextContent(t('routesWithHalbtax', { count: 2, routes: t('routesWithHalbtaxMany') }).replace(/^⚠️ /, ''));
+    expect(container).toHaveTextContent(t('routesWithHalbtax', { count: 2, routes: t('routesWithHalbtaxMany') }));
 
     fireEvent.change(from, { target: { value: 'Bern' } });
     fireEvent.change(to, { target: { value: 'Thun' } });
@@ -218,7 +218,7 @@ describe('Texts in the other languages', () => {
       expect(screen.getAllByLabelText(t('alreadyChildPrices'))).toHaveLength(2); // The route and the budget
       fireEvent.click(screen.getAllByLabelText(t('alreadyChildPrices'))[0]);
       expect(container).toHaveTextContent(t('alreadyChildPrice'));
-      expect(container).toHaveTextContent(t('routesWithChildPrice', { count: 1, routes: t('routesWithHalbtaxOne') }).replace(/^⚠️ /, ''));
+      expect(container).toHaveTextContent(t('routesWithChildPrice', { count: 1, routes: t('routesWithHalbtaxOne') }));
 
       ['simpleInput', 'directInput', 'pdfInput'].forEach(mode => {
         fireEvent.click(screen.getByRole('tab', { name: t(mode) }));
@@ -377,6 +377,16 @@ describe('Texts in the other languages', () => {
     click('addRoute');
     fireEvent.click(screen.getAllByLabelText(t('priceAlreadyHalbtax'))[1]);
     expect(container).toHaveTextContent(two);
+  });
+
+  test.each<Language>(['en', ...translated])('should show the sign of a warning about reduced prices only once in "%s"', language => {
+    const { container, t } = renderIn(language);
+    const readSigns = () => container.textContent!.match(/⚠️/g);
+    expect(readSigns()).toBeNull();
+    fireEvent.click(screen.getByLabelText(t('priceAlreadyHalbtax')));
+    expect(readSigns()).toHaveLength(1);
+    fireEvent.change(container.querySelector('select option[value="kind"]')!.parentElement!, { target: { value: 'kind' } });
+    expect(readSigns()).toHaveLength(1);
   });
 
   test.each<Language>(['en', ...translated])('should show the annual Streckenabo from nine months on in "%s"', language => {

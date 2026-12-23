@@ -162,6 +162,21 @@ describe('Texts in the other languages', () => {
     expect(summary()).toContain('Bern ↔ Thun: CHF');
   });
 
+  test.each<[Language, RegExp]>([
+    ['en', /Check whether the SBB price includes the Half Fare discount.*tick "Price already calculated with Half Fare Travelcard"/],
+    ['de', /Prüfen, ob der SBB-Preis bereits den Halbtax-Rabatt enthält.*«Preis bereits mit Halbtax berechnet» ankreuzen/],
+    ['fr', /Vérifier si le prix des CFF comprend déjà la réduction Demi-tarif.*cocher « Prix déjà calculé avec Demi-tarif »/],
+    ['it', /Verificare se il prezzo delle FFS comprende già lo sconto Metà-prezzo.*selezionare «Prezzo già calcolato con Metà-prezzo»/],
+    ['rm', /Controllar sch'il pretsch da la VFF cuntegna gia la reducziun da mesa taxa.*tscherner «Pretsch gia calculà cun bigliet da mesa taxa»/]
+  ])('should tell to check the SBB price for the Halbtax discount in "%s"', (language, hint) => {
+    const { t, click } = renderIn(language);
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    click('lookupPrice');
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    // The option that the hint names
+    expect(screen.getByLabelText(t('priceAlreadyHalbtax'))).toBeInTheDocument();
+  });
+
   test.each<[Language, string, string, string]>([
     ['en', '1 month', '2 months', 'Pass for 1 month: CHF'],
     ['de', '1 Monat', '2 Monate', 'Abo für 1 Monat: CHF'],
@@ -381,6 +396,8 @@ describe('Texts in the other languages', () => {
       expect(url.searchParams.get('day')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(url.searchParams.get('time')).toBe('12_00');
       expect(url.searchParams.get('moment')).toBe('dep');
+      // Without this, SBB shows prices with Halbtax
+      expect(url.searchParams.get('reduction')).toBe('none');
     });
 
     test('should encode the names of the stations', () => {

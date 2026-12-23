@@ -483,10 +483,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   }, []);
 
   // The format sbb.ch has for its own links, without the station IDs that it puts after the names:
-  // it searches for the names instead. "_" and "~" are separators, so names cannot contain them
+  // it searches for the names instead. "_" and "~" are separators, so names cannot contain them.
+  // Without "reduction" it shows prices with Halbtax to everyone who is not logged in
   const generateSBBUrl = useCallback((from: string, to: string): string => {
     const stops = [from, to].map(name => encodeURIComponent(name.replace(/[_~]/g, ' ').trim())).join('~');
-    return `${getSbbTimetableLink(language)}?stops=${stops}&day=${getTomorrowInSwitzerland()}&time=12_00&moment=dep`;
+    return `${getSbbTimetableLink(language)}?stops=${stops}&day=${getTomorrowInSwitzerland()}&time=12_00&moment=dep&reduction=none`;
   }, [language]);
 
   const handleCheckSBBPrices = useCallback((from: string, to: string) => {
@@ -1043,6 +1044,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                         </button>
                       </div>
                       <p className="mt-3 text-xs text-slate-500">{t('lookupPriceHelp')}</p>
+                      <p className="mt-1 text-xs text-slate-500">{t('lookupPriceHalbtaxHint', { option: t('priceAlreadyHalbtax') })}</p>
                     </div>
                   )}
 

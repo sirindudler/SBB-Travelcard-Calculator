@@ -11,10 +11,22 @@ import {
   getMonthlyGAPrice,
   gaFamilia,
   dogPrices,
-  bikePrices
+  bikePrices,
+  getStreckenaboShare
 } from './pricing';
 
 describe('SBB Pricing Tests', () => {
+  describe('getStreckenaboShare', () => {
+    // Monthly passes for 2nd class in CHF for adults and young people, T650 (edition 13.12.2026), section 4.2.1
+    test.each([
+      [71, 52], [114, 83], [182, 132], [234, 170], [258, 188], [304, 221], [383, 278], [482, 350], [679, 493]
+    ])('should turn CHF %d for adults into CHF %d for young people', (adult, young) => {
+      expect(Math.ceil(adult * getStreckenaboShare('jugend', false))).toBe(young);
+      expect(Math.ceil(adult * getStreckenaboShare('kind', false))).toBe(young);
+      expect(adult * getStreckenaboShare('fuenfundzwanzig', false)).toBe(adult);
+    });
+  });
+
   describe('getPricing', () => {
     test('should return pricing structure', () => {
       const pricing = getPricing();

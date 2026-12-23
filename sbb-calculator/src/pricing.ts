@@ -173,6 +173,14 @@ export const bikePrices = { dayPass: 16, annualPass: 280 };
 // https://www.allianceswisspass.ch/de/index.php?section=downloads&download=2671
 export const STRECKENABO_MONTHS_PER_ANNUAL_PRICE = 9;
 
+// Share of the adult price for a Streckenabo "Jugend", for the monthly and the annual pass alike. It is for everyone
+// from 6 to 24.99 years, and only sold for 2nd class: in 1st class young people need the pass for adults.
+// Source: T650 (same edition), sections 2.1.2 and 4.1.4
+const STRECKENABO_YOUTH_SHARE = 0.725;
+
+export const getStreckenaboShare = (ageGroup: AgeGroup, isFirstClass: boolean): number =>
+  (ageGroup === 'kind' || ageGroup === 'jugend') && !isFirstClass ? STRECKENABO_YOUTH_SHARE : 1;
+
 // Special pricing variants (for future extension)
 export interface FamiliaGAPrices {
   kind: { secondClass: number; firstClass: number; };

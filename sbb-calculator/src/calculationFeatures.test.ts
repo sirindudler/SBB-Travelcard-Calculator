@@ -522,6 +522,38 @@ describe('Streckenabo', () => {
     });
   });
 
+  describe('for young people', () => {
+    const estimateFor = (settings: Parameters<typeof makeInputs>[0], overrides: Parameters<typeof makeRoute>[0] = {}) =>
+      calculateFareOptions(makeInputs({ ...settings, routes: [{ trips: 2, cost: 20, ...overrides }] })).streckenabos[0];
+
+    // T650, sections 2.1.2 and 4.1.4: 72.5% for everyone from 6 to 24.99 years, in 2nd class only
+    test.each<[AgeGroup, boolean, number]>([
+      ['kind', false, 1808.15],
+      ['jugend', false, 1808.15],
+      ['fuenfundzwanzig', false, 2494],
+      ['erwachsene', false, 2494],
+      ['senior', false, 2494],
+      ['behinderung', false, 2494],
+      ['kind', true, 2494],
+      ['jugend', true, 2494],
+      ['erwachsene', true, 2494]
+    ])('should charge "%s" (1st class: %s) CHF %d for a year', (age, isFirstClass, annualPrice) => {
+      expect(estimateFor({ age, isFirstClass }).annualPrice).toBeCloseTo(annualPrice, 6);
+      expect(estimateFor({ age, isFirstClass }).price).toBeCloseTo(annualPrice, 6);
+      expect(estimateFor({ age, isFirstClass }).monthlyCost).toBeCloseTo(annualPrice / 12, 6);
+      // The same share for the monthly pass
+      expect(estimateFor({ age, isFirstClass }, { durationMonths: 1 }).price).toBeCloseTo(annualPrice / 9, 6);
+      expect(estimateFor({ age, isFirstClass }, { durationMonths: 6 }).price).toBeCloseTo(annualPrice * 6 / 9, 6);
+    });
+
+    test('should compare the tickets with the price for young people', () => {
+      // Tickets for CHF 2078.40
+      expect(estimateFor({ age: 'jugend' }).isWorthwhile).toBe(true);
+      expect(estimateFor({ age: 'jugend', isFirstClass: true }).isWorthwhile).toBe(false);
+      expect(estimateFor({ age: 'fuenfundzwanzig' }).isWorthwhile).toBe(false);
+    });
+  });
+
   test('should use the full price for routes entered at Halbtax price', () => {
     const result = estimate({ trips: 3, cost: 10, isHalbtaxPrice: true });
     expect(result.annualPrice).toBeCloseTo(2494, 6);

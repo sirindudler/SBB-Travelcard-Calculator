@@ -103,6 +103,16 @@ describe('Calculator results', () => {
     expect(readResults()).toContain(`${text.bestOption}${best}CHF`);
   });
 
+  test('should show the Streckenabo for young people in 2nd class only', () => {
+    const { readResults } = renderApp();
+    const title = `${text.streckenabo} - ${text.route} 1${text.estimate}`;
+    expect(readResults()).toContain(`${title}CHF 2'494`);
+    fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'jugend' } });
+    expect(readResults()).toContain(`${title}CHF 1'808`);
+    fireEvent.change(screen.getByDisplayValue(text.secondClass), { target: { value: 'first' } });
+    expect(readResults()).toContain(`${title}CHF 2'494`);
+  });
+
   test('should name the monthly GA and show its billed months', () => {
     const { readOptions } = renderApp();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });

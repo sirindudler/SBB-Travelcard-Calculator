@@ -9,6 +9,7 @@ import {
   getHalbtaxPlusOptions,
   getHalbtaxPrice,
   getMonthlyGAPrice,
+  getStreckenaboShare,
   isGANightEligible
 } from './pricing';
 
@@ -437,16 +438,19 @@ function calculateGANight(
 }
 
 /**
- * Estimate the annual Streckenabo price from the full price of a round trip.
+ * Estimate the annual Streckenabo price for adults from the full price of a round trip.
  * Linear regression, valid for CHF 4 to 50 with an accuracy of about 5-10%.
  */
 export function calculateStreckenabo(roundTripPrice: number): number {
   return Math.max(0, 173.5 * roundTripPrice - 2.44 * Math.pow(roundTripPrice, 2));
 }
 
-function estimateStreckenabo<R extends Route>(route: R): StreckenaboEstimate<R> {
+function estimateStreckenabo<R extends Route>(
+  route: R,
+  { age, isFirstClass }: SubscriptionSettings
+): StreckenaboEstimate<R> {
   const fullCost = toFullPrice(toAmount(route.cost), route.isHalbtaxPrice);
-  const annualPrice = calculateStreckenabo(fullCost);
+  const annualPrice = calculateStreckenabo(fullCost) * getStreckenaboShare(age, isFirstClass);
   const durationMonths = toAmount(route.durationMonths);
   const isAnnualPass = durationMonths >= STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
   const monthlyPrice = annualPrice / STRECKENABO_MONTHS_PER_ANNUAL_PRICE;
@@ -525,7 +529,7 @@ export function calculateFareOptions<R extends Route>(
     gaIsMonthlyPricing: ga.monthsUsed !== undefined,
     gaTicketCosts: ga.ticketCosts,
     gaHalbtaxPrice: ga.halbtaxPrice,
-    streckenabos: inputs.inputMode === 'simple' ? inputs.routes.map(estimateStreckenabo) : [],
+    streckenabos: inputs.inputMode === 'simple' ? inputs.routes.map(route => estimateStreckenabo(route, inputs)) : [],
     options,
     bestOption: cheapest(options)
   };

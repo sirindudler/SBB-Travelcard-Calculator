@@ -275,22 +275,35 @@ describe('Texts in the other languages', () => {
       expect(readLinks(container)).toEqual(purchaseLinks[2][1].map((link, index) => index === 2 ? stored.ga : link));
     });
 
-    test.each<[Language, string]>([
-      ['en', 'en'], ['de', 'de'], ['fr', 'fr'], ['it', 'it'], ['rm', 'de']
-    ])('should look up the price for "%s" on the page in "%s"', (language, page) => {
+    const lookUpPrice = (language: Language, from: string, to: string): string => {
       const open = vi.fn();
       vi.stubGlobal('open', open);
       const { enter, click } = renderIn(language);
       click('lookupPrice');
-      enter('placeholderFrom', 'Bern');
-      enter('placeholderTo', 'Thun');
+      enter('placeholderFrom', from);
+      enter('placeholderTo', to);
       click('checkPrice');
+      return open.mock.calls[0][0];
+    };
 
-      const url = new URL(open.mock.calls[0][0]);
+    test.each<[Language, string]>([
+      ['en', 'en'], ['de', 'de'], ['fr', 'fr'], ['it', 'it'], ['rm', 'de']
+    ])('should look up the price for "%s" on the page in "%s"', (language, page) => {
+      const url = new URL(lookUpPrice(language, 'Bern', 'Thun'));
       expect(url.origin + url.pathname).toBe(`https://www.sbb.ch/${page}`);
-      expect(JSON.parse(url.searchParams.get('stops')!).map((stop: { label: string }) => stop.label)).toEqual(['Bern', 'Thun']);
-      expect(url.searchParams.get('time')).toBe('"12:00"');
-      expect(url.searchParams.get('moment')).toBe('"DEPARTURE"');
+      expect(url.searchParams.get('stops')).toBe('Bern~Thun');
+      expect(url.searchParams.get('day')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(url.searchParams.get('time')).toBe('12_00');
+      expect(url.searchParams.get('moment')).toBe('dep');
+    });
+
+    test('should encode the names of the stations', () => {
+      expect(lookUpPrice('de', ' Zürich HB', 'St. Gallen ')).toContain('?stops=Z%C3%BCrich%20HB~St.%20Gallen&day=');
+      expect(lookUpPrice('fr', 'Genève', 'Biel/Bienne')).toContain('?stops=Gen%C3%A8ve~Biel%2FBienne&day=');
+    });
+
+    test('should leave out the characters that separate the stations for SBB', () => {
+      expect(new URL(lookUpPrice('de', 'Bern_Bahnhof', 'Thun~')).searchParams.get('stops')).toBe('Bern Bahnhof~Thun');
     });
   });
 
@@ -360,7 +373,7 @@ describe('Texts in the other languages', () => {
       enter('placeholderFrom', 'Bern');
       enter('placeholderTo', 'Thun');
       click('checkPrice');
-      expect(new URL(open.mock.calls[0][0]).searchParams.get('date')).toBe('"2026-12-24"');
+      expect(new URL(open.mock.calls[0][0]).searchParams.get('day')).toBe('2026-12-24');
     });
 
     test('should name the exported file after the current day', async () => {

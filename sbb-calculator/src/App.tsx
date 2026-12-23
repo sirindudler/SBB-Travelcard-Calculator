@@ -478,26 +478,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
     }));
   }, []);
 
+  // The format sbb.ch has for its own links, without the station IDs that it puts after the names:
+  // it searches for the names instead. "_" and "~" are separators, so names cannot contain them
   const generateSBBUrl = useCallback((from: string, to: string): string => {
-    const dateStr = getTomorrowInSwitzerland();
-
-    const stops = [
-      {
-        value: "",
-        type: "ID",
-        label: from
-      },
-      {
-        value: "",
-        type: "ID", 
-        label: to
-      }
-    ];
-    
-    const stopsParam = encodeURIComponent(JSON.stringify(stops));
-    const dateParam = encodeURIComponent(`"${dateStr}"`);
-    
-    return `${getSbbTimetableLink(language)}?stops=${stopsParam}&date=${dateParam}&time=%2212:00%22&moment=%22DEPARTURE%22`;
+    const stops = [from, to].map(name => encodeURIComponent(name.replace(/[_~]/g, ' ').trim())).join('~');
+    return `${getSbbTimetableLink(language)}?stops=${stops}&day=${getTomorrowInSwitzerland()}&time=12_00&moment=dep`;
   }, [language]);
 
   const handleCheckSBBPrices = useCallback((from: string, to: string) => {

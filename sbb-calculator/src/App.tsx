@@ -44,6 +44,12 @@ const trackEvent = (event: string) => {
   (window as any).umami?.track(event);
 };
 
+/** Resolutions for the PDF export. The first one is Full HD quality, the others are for pages that are too long for it. */
+const EXPORT_SCALES = [2.5, 1.5, 1];
+
+/** What a canvas without any pixels, or one that is too large for the browser, returns as its data URL */
+const EMPTY_IMAGE = 'data:,';
+
 const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   // Use imported color schemes (refactored)
   const getColorSchemeForRoute = useCallback((routeIndex: number): RouteColorScheme => {
@@ -168,9 +174,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       // Get the main app container
       const appElement = document.getElementById('root') || document.body;
       
-      // Create canvas with Full HD quality settings
-      const canvas = await html2canvas(appElement, {
-        scale: 2.5, // Full HD quality - good balance of size vs quality
+      const capture = (scale: number) => html2canvas(appElement, {
+        scale,
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff',
@@ -207,6 +212,20 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
         }
       } as any);
 
+      // Convert canvas to optimized image for reasonable file size. A canvas that is larger than the
+      // browser allows stays empty, so a very long page is captured again with a lower resolution
+      let canvas: HTMLCanvasElement | null = null;
+      let imgData = EMPTY_IMAGE;
+      for (const scale of EXPORT_SCALES) {
+        canvas = await capture(scale);
+        imgData = canvas.toDataURL('image/jpeg', 0.92); // High quality JPEG with compression
+        if (imgData !== EMPTY_IMAGE) break;
+      }
+      if (!canvas || imgData === EMPTY_IMAGE) {
+        // jsPDF would accept the empty image and save blank pages
+        throw new Error('The page is too large to be captured');
+      }
+
       // Create PDF with margins
       const pdf = new jsPDF({
         orientation: 'portrait',
@@ -222,14 +241,11 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
       const imgWidth = pdfWidth;
       const imgHeight = (canvas.height / canvas.width) * pdfWidth;
 
-      // Convert canvas to optimized image for reasonable file size
-      const imgData = canvas.toDataURL('image/jpeg', 0.92); // High quality JPEG with compression
-
-      // Calculate pages needed
+      // Calculate pages needed. The canvas is not empty, so this is a finite number
       const totalPages = Math.ceil(imgHeight / pdfHeight);
       
       // Add content to PDF pages
-      for (let page = 0; page < totalPages && page < 8; page++) {
+      for (let page = 0; page < totalPages; page++) {
         if (page > 0) {
           pdf.addPage();
         }

@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   workerOptions: { workerSrc: '' },
   getDocument: vi.fn(),
   html2canvas: vi.fn(),
+  addPage: vi.fn(),
+  addImage: vi.fn(),
   save: vi.fn()
 }));
 
@@ -28,8 +30,8 @@ vi.mock('jspdf', () =>
   load('jspdf', {
     default: class {
       internal = { pageSize: { getWidth: () => 210, getHeight: () => 297 } };
-      addPage = () => {};
-      addImage = () => {};
+      addPage = mocks.addPage;
+      addImage = mocks.addImage;
       save = mocks.save;
     }
   })
@@ -152,6 +154,55 @@ describe('PDF libraries', () => {
       expect(button).toHaveAttribute('aria-busy', 'false');
       expect(mocks.html2canvas).toHaveBeenCalledTimes(1);
       expect(mocks.save).toHaveBeenCalledTimes(1);
+    });
+
+    describe('for a long page', () => {
+      // One page of the PDF has room for 190 x 277 mm
+      const makeCanvas = (pages: number, imgData = 'data:image/jpeg;base64,') =>
+        ({ width: 190, height: 277 * pages, toDataURL: () => imgData });
+
+      beforeEach(() => {
+        mocks.addPage.mockReset();
+        mocks.addImage.mockReset();
+      });
+
+      test.each([1, 8, 9, 20.5, 60])('should export all of its %d pages', async pages => {
+        mocks.html2canvas.mockResolvedValue(makeCanvas(pages));
+        renderApp();
+        clickExport();
+        await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1), { timeout: 3000 });
+
+        const count = Math.ceil(pages);
+        expect(mocks.addPage).toHaveBeenCalledTimes(count - 1);
+        // Every page shows the next part of the image, and the last one reaches its end
+        const positions = mocks.addImage.mock.calls.map(([, , , y]) => y);
+        expect(positions).toEqual(Array.from({ length: count }, (_, page) => 10 - page * 277));
+        expect(positions[count - 1] + 277 * pages).toBeLessThanOrEqual(287);
+        expect(window.alert).not.toHaveBeenCalled();
+      });
+
+      // A canvas that is larger than the browser allows is empty, and its data URL is "data:,"
+      test('should export it with a lower resolution when the canvas would be too large', async () => {
+        mocks.html2canvas.mockResolvedValueOnce(makeCanvas(30, 'data:,')).mockResolvedValueOnce(makeCanvas(30));
+        renderApp();
+        clickExport();
+        await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1), { timeout: 3000 });
+
+        const [first, second] = mocks.html2canvas.mock.calls.map(([, options]) => options.scale);
+        expect(first).toBe(2.5);
+        expect(second).toBeLessThan(first);
+        expect(mocks.addImage).toHaveBeenCalledTimes(30);
+        expect(new Set(mocks.addImage.mock.calls.map(([imgData]) => imgData))).toEqual(new Set(['data:image/jpeg;base64,']));
+        expect(window.alert).not.toHaveBeenCalled();
+      });
+
+      test('should show an error instead of saving empty pages', async () => {
+        mocks.html2canvas.mockResolvedValue(makeCanvas(30, 'data:,'));
+        renderApp();
+        clickExport();
+        await waitFor(() => expect(window.alert).toHaveBeenCalledWith(translations.en.exportPdfError), { timeout: 3000 });
+        expect(mocks.save).not.toHaveBeenCalled();
+      });
     });
 
     test('should allow another export after one that failed', async () => {

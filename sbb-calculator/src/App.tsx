@@ -3,7 +3,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Calculator, Train, CreditCard, ToggleLeft, ToggleRight, Plus, Trash2, Globe, User, MapPin, Clock, Banknote, ExternalLink, ChevronDown, ChevronUp, Star, Linkedin, Github, Link, FileText, Upload, Download, Search, Coffee, Mountain, ArrowRight } from 'lucide-react';
 import { Language, useTranslation } from './translations';
 import { getPricing, AgeGroup as PricingAgeGroup, PriceStructure, getAgeGroupWithoutDisability, getHalbtaxPrice, getGAPrice, getMonthlyGAPrice, getGANightPrice, isGANightEligible, isHalbtaxAvailable, dogPrices, bikePrices } from './pricing';
-import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateSavingsPercent } from './calculationUtils';
+import { BudgetFrequency, CalculationInputs, CalculationResults as FareResults, HalbtaxPlusDetails, InputMode, Route as FareRoute, SubscriptionOption, calculateAdditionalBudgetCost, calculateBreakEvenPoints, calculateFareOptions, calculateRouteCost, calculateRouteTicketCosts, calculateSavingsPercent, calculateYearlySpending } from './calculationUtils';
 import { PurchaseLinks, getStoredLinks, getSbbTimetableLink, getSbbOrderHistoryLink, creatorLinks } from './links';
 import { detectLanguage } from './utils/detectLanguage';
 import { AmountInput } from './components/AmountInput';
@@ -124,6 +124,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
   // Children pay the reduced price without a Halbtax and cannot buy one, so they need other texts than everyone else
   const isChild = age === 'kind';
   const priceAlreadyReduced = isChild ? 'alreadyChildPrices' : 'priceAlreadyHalbtax';
+  // The amounts next to the inputs: as entered, but for children what they really pay, like in the results
+  const getShownRouteCost = (route: Route): number => isChild ? calculateRouteTicketCosts(route, age) : calculateRouteCost(route);
   const activeSettings = [!isChild && hasExistingHalbtax, !isChild && getFreeHalbtax, hasHundePass, hasVeloPass].filter(Boolean).length;
 
   // Get pricing data from external pricing file
@@ -1112,7 +1114,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                       {t(route.durationMonths === 1 ? 'routeNamedCostOne' : 'routeNamedCost', {
                         name: getRouteLabel(route, index),
                         months: route.durationMonths.toString(),
-                        cost: formatCurrency(calculateRouteCost(route))
+                        cost: formatCurrency(getShownRouteCost(route))
                       })}
                       {route.isHalbtaxPrice && <span className="text-orange-700 ml-2 block sm:inline mt-1 sm:mt-0">✨ {t(isChild ? 'alreadyChildPrice' : 'alreadyHalbtaxPrice')}</span>}
                     </div>
@@ -1270,9 +1272,10 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                   </div>
                   <span className="font-bold text-white text-base sm:text-lg tabular">
                     {t('totalTravelCosts', {
-                      cost: formatCurrency(
-                        routes.reduce((total, route) => total + calculateRouteCost(route), 0)
-                        + calculateAdditionalBudgetCost({ routes, additionalBudget, additionalBudgetFrequency })
+                      cost: formatCurrency(isChild
+                        ? calculateYearlySpending(fareInputs)
+                        : routes.reduce((total, route) => total + calculateRouteCost(route), 0)
+                          + calculateAdditionalBudgetCost({ routes, additionalBudget, additionalBudgetFrequency })
                       )
                     })}
                   </span>

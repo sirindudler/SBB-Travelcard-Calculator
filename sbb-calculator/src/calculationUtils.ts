@@ -223,8 +223,12 @@ const toFullPrice = (amount: number, isHalbtaxPrice: boolean): number =>
 const toTicketCosts = (amount: number, isHalbtaxPrice: boolean, age: AgeGroup): number =>
   toFullPrice(amount, isHalbtaxPrice) * getTicketShare(age);
 
+/** What the tickets of a route cost without a subscription, over its duration */
+export const calculateRouteTicketCosts = (route: Route, age: AgeGroup): number =>
+  toTicketCosts(calculateRouteCost(route), route.isHalbtaxPrice, age);
+
 const ticketCostsOfRoutes = (routes: Route[], age: AgeGroup): number =>
-  routes.reduce((total, route) => total + toTicketCosts(calculateRouteCost(route), route.isHalbtaxPrice, age), 0);
+  routes.reduce((total, route) => total + calculateRouteTicketCosts(route, age), 0);
 
 const ticketCostsOfBudget = (inputs: TicketInputs): number =>
   toTicketCosts(calculateAdditionalBudgetCost(inputs), inputs.additionalBudgetIsHalbtax, inputs.age);

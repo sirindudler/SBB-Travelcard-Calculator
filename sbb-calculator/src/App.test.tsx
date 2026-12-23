@@ -156,6 +156,56 @@ describe('Calculator results', () => {
     });
   });
 
+  describe('Travel costs next to the routes', () => {
+    const renderWithTotal = () => {
+      const app = renderApp();
+      const readText = () => app.container.textContent!.replace(/’/g, "'");
+      return {
+        ...app,
+        chooseChild: () => fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'kind' } }),
+        expectCosts: (route: string, total: string) => {
+          expect(readText()).toContain(text.routeNamedCost.replace('{name}', `${text.route} 1`).replace('{months}', '12').replace('{cost}', route));
+          expect(readText()).toContain(text.totalTravelCosts.replace('{cost}', total));
+        }
+      };
+    };
+
+    test('should show what a child pays, like the option without a subscription', () => {
+      const { readOptions, chooseChild, expectCosts } = renderWithTotal();
+      expectCosts("CHF 2'078", "CHF 2'078");
+      chooseChild();
+      expectCosts("CHF 1'039", "CHF 1'039");
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 1'039"]);
+
+      // The price is already halved, so it counts as entered
+      fireEvent.click(screen.getByLabelText(text.alreadyChildPrices));
+      expectCosts("CHF 2'078", "CHF 2'078");
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 2'078"]);
+    });
+
+    test('should add up routes and a budget of a child at different prices', () => {
+      const { readOptions, chooseChild, expectCosts } = renderWithTotal();
+      chooseChild();
+      fireEvent.click(screen.getByRole('button', { name: text.addRoute })); // One round trip a week for CHF 20
+      fireEvent.click(screen.getAllByLabelText(text.alreadyChildPrices)[1]);
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
+      fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '500' } });
+      // 2078.40 / 2 + 1039.20 + 500 / 2
+      expectCosts("CHF 1'039", "CHF 2'328");
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 2'328"]);
+
+      fireEvent.click(screen.getAllByLabelText(text.alreadyChildPrices)[2]);
+      expectCosts("CHF 1'039", "CHF 2'578");
+      expect(readOptions()[0]).toEqual([text.noSubscription, "CHF 2'578"]);
+    });
+
+    test('should show the amounts of everyone else as entered', () => {
+      const { expectCosts } = renderWithTotal();
+      fireEvent.click(screen.getByLabelText(text.priceAlreadyHalbtax));
+      expectCosts("CHF 2'078", "CHF 2'078");
+    });
+  });
+
   test('should name the monthly GA and show its billed months', () => {
     const { readOptions } = renderApp();
     fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });

@@ -3,7 +3,7 @@
 🚆 **A comprehensive calculator for Swiss Federal Railways subscription options**
 
 ## 🌐 Live Website
-**Try it now:** [http://travelcards.ch](http://travelcards.ch)
+**Try it now:** [https://travelcards.ch](https://travelcards.ch)
 
 ## 📋 Overview
 
@@ -59,12 +59,15 @@ The Swiss Travelcard Calculator helps Swiss public transport users find the most
 
 ### Development
 ```bash
+# The app lives in the sbb-calculator folder
+cd sbb-calculator
+
 # Install dependencies
 npm install
 
 # Start development server
 npm start
-# Opens http://localhost:3000
+# Opens http://localhost:5173
 
 # Run tests
 npm test
@@ -82,7 +85,7 @@ This project automatically deploys to GitHub Pages via GitHub Actions when chang
 - **React 19** with TypeScript for type safety
 - **Tailwind CSS** for responsive styling
 - **Lucide React** for modern icons
-- **Create React App** for development tooling
+- **Vite** for development tooling
 
 ### Code Organization
 - **`App.tsx`**: Main application logic and state management
@@ -123,4 +126,4 @@ The Swiss Federal Railways is Switzerland's national railway company. This calcu
 
 ---
 
-**🌐 Visit the live calculator:** [http://travelcards.ch](http://travelcards.ch)
+**🌐 Visit the live calculator:** [https://travelcards.ch](https://travelcards.ch)

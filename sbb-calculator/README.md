@@ -20,7 +20,7 @@ The Swiss Travelcard Calculator helps Swiss public transport users find the most
 - **No Subscription** (regular tickets)
 - **Halbtax** (50% discount card)
 - **Halbtax Plus** (prepaid credit system with reload logic)
-- **GA Travelcard** (unlimited travel), annual, with monthly payment, or for one month at a time
+- **GA Travelcard** (unlimited travel), annual, with monthly payment, cancelled early, or for one month at a time, with tickets for travel after it
 
 ### 🎨 User Experience
 - **Multi-language support**: English, German, French, Italian, Romansh

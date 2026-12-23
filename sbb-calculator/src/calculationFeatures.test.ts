@@ -9,6 +9,7 @@ import {
   findBreakEvenPoint,
   GANightDetails,
   getRoundTripPrices,
+  Route,
   StreckenaboOption,
   SubscriptionSettings
 } from './calculationUtils';
@@ -576,11 +577,6 @@ describe('GA prices', () => {
     expect(calculateBreakEvenPoints(inputs, result)).toMatchObject({ gaVsTickets: { cost: 1395 }, isGABest: true });
   });
 
-  test('should go by the longest route', () => {
-    const result = calculateFareOptions(makeInputs({ routes: [{ durationMonths: 2 }, { id: 2, durationMonths: 9 }] }));
-    expect(result.gaMonthsUsed).toBe(9);
-  });
-
   test.each<[AgeGroup, number, number, number, number]>([
     ['kind', 971.2, 1605.7, 1780, 2955], // The annual GA, cancelled after six months
     ['jugend', 1562.5, 2490, 2875, 4610], // Cancelled as well, but only in 2nd class
@@ -640,6 +636,116 @@ describe('GA prices', () => {
     test('should not be known without a duration', () => {
       expect(resultFor(6, { age: 'kind', inputMode: 'direct', yearlySpendingDirect: 5000 })).toMatchObject({ gaType: 'annual', gaTotal: 1780 });
       expect(resultFor(6, { age: 'kind', inputMode: 'pdf', pdfTotal: 5000 })).toMatchObject({ gaType: 'annual', gaTotal: 1780 });
+    });
+  });
+
+  describe('next to routes that last longer', () => {
+    /** Round trips per month, their price and the months of a route, which all start together */
+    const gaFor = (routes: [trips: number, cost: number, durationMonths: number][], overrides = {}) =>
+      calculateFareOptions(makeInputs({
+        routes: routes.map(([trips, cost, durationMonths], id) => ({ id, trips, cost, durationMonths, frequencyType: 'monthly' })), ...overrides
+      }));
+
+    test('should end with the busy route and leave tickets for the other one', () => {
+      // CHF 6000 of tickets in three months, and CHF 40 a month all year
+      const result = gaFor([[20, 100, 3], [1, 40, 12]]);
+      expect(result).toMatchObject({ gaType: 'oneMonth', gaMonthsUsed: 3, gaTicketCosts: 360, gaHalbtaxPrice: undefined, gaTotal: 1395 + 360 });
+      expect(result.bestOption).toEqual({ type: 'ga', total: 1755 });
+      // The order of the routes does not matter
+      expect(gaFor([[1, 40, 12], [20, 100, 3]])).toMatchObject({ gaMonthsUsed: 3, gaTotal: 1755 });
+    });
+
+    test('should add a Halbtax when it makes the tickets cheaper', () => {
+      expect(gaFor([[20, 100, 3], [2, 50, 12]])).toMatchObject({ gaMonthsUsed: 3, gaTicketCosts: 450, gaHalbtaxPrice: 195, gaTotal: 1395 + 195 + 450 });
+      expect(gaFor([[20, 100, 3], [2, 50, 12]], { getFreeHalbtax: true })).toMatchObject({ gaTicketCosts: 450, gaHalbtaxPrice: 0, gaTotal: 1845 });
+    });
+
+    test('should use the annual GA when there is a lot of travel after a shorter one', () => {
+      expect(gaFor([[20, 100, 3], [10, 100, 12]])).toMatchObject({ gaType: 'annual', gaTotal: 4095, gaTicketCosts: 0 });
+    });
+
+    test('should also end with a route in between', () => {
+      // CHF 1000 a month for two months, CHF 800 for seven and CHF 20 all year
+      const result = gaFor([[10, 100, 2], [8, 100, 7], [1, 20, 12]]);
+      expect(result).toMatchObject({ gaType: 'monthlyPayment', gaMonthsUsed: 7, gaTicketCosts: 100, gaTotal: 7 * 365 + 100 });
+    });
+
+    test('should also end after the minimum term', () => {
+      // The fifth GA for one month would cost more than the sixth month of the contract
+      expect(gaFor([[20, 100, 5], [1, 50, 12]])).toMatchObject({ gaType: 'monthlyPayment', gaMonthsUsed: 6, gaTicketCosts: 300, gaTotal: 2490 });
+      expect(gaFor([[20, 100, 5], [1, 50, 12]], { age: 'senior' })).toMatchObject({ gaType: 'monthlyPayment', gaMonthsUsed: 6, gaTotal: 1770 + 300 });
+      expect(gaFor([[20, 100, 5], [1, 50, 12]], { age: 'kind' })).toMatchObject({ gaType: 'cancelled', gaMonthsUsed: 6, gaTicketCosts: 150, gaTotal: 1121.2 });
+    });
+
+    test('should not end before the shortest route', () => {
+      // One month would cost CHF 465 and leave CHF 220 of tickets, but then no GA at all is cheaper
+      const result = gaFor([[1, 10, 12], [1, 10, 12]]);
+      expect(result).toMatchObject({ gaType: 'annual', gaTotal: 4095 });
+      expect(gaFor([[1, 10, 9], [1, 10, 12]])).toMatchObject({ gaMonthsUsed: 9, gaTotal: 9 * 365 + 30 });
+    });
+
+    test('should ignore how long a route without any travel lasts', () => {
+      expect(gaFor([[20, 100, 3], [0, 50, 12]])).toMatchObject({ gaMonthsUsed: 3, gaTotal: 1395 });
+      expect(gaFor([[20, 100, 6], [1, 0, 1]])).toMatchObject({ gaMonthsUsed: 6, gaTotal: 2190 });
+      // But a monthly budget runs as long as the longest route
+      expect(gaFor([[20, 100, 3], [0, 50, 12]], { additionalBudget: 40, additionalBudgetFrequency: 'monthly' }))
+        .toMatchObject({ gaMonthsUsed: 3, gaTicketCosts: 360, gaTotal: 1755 });
+    });
+
+    test('should count weekly trips, reduced prices and the lowest reduced price', () => {
+      const busy: Partial<Route> = { trips: 10, cost: 100, durationMonths: 3 };
+      const withRoute = (route: Partial<Route>, overrides = {}) => calculateFareOptions(makeInputs({ routes: [busy, { id: 2, ...route }], ...overrides }));
+      // Nine months with 4.33 weeks each
+      expect(withRoute({ cost: 10 })).toMatchObject({ gaTicketCosts: expect.closeTo(389.7, 6), gaHalbtaxPrice: undefined });
+      expect(withRoute({ cost: 5, isHalbtaxPrice: true })).toMatchObject({ gaTicketCosts: expect.closeTo(389.7, 6), gaHalbtaxPrice: undefined });
+      expect(withRoute({ cost: 20, isHalbtaxPrice: true })).toMatchObject({ gaTicketCosts: expect.closeTo(779.4, 6), gaHalbtaxPrice: 195 });
+      // CHF 3.40 instead of half of CHF 6.60
+      expect(withRoute({ trips: 4, cost: 6.6 })).toMatchObject({ gaTicketCosts: expect.closeTo(4 * 38.97 * 3.4, 6), gaHalbtaxPrice: 195 });
+      // Children always pay it. For them, six months with money back cost less than three GAs for one month and more tickets
+      expect(withRoute({ trips: 1, cost: 6.6 }, { age: 'kind' })).toMatchObject({
+        gaType: 'cancelled', gaMonthsUsed: 6, gaTicketCosts: expect.closeTo(25.98 * 3.4, 6), gaHalbtaxPrice: undefined
+      });
+      // Travel in the hours of a GA Night needs tickets after the GA too
+      expect(withRoute({ cost: 10, isGANightEligible: true }, { age: 'jugend' })).toMatchObject({ gaTicketCosts: expect.closeTo(194.85, 6), gaHalbtaxPrice: 120 });
+    });
+
+    test('should add the shares of the budget', () => {
+      const routes: [number, number, number][] = [[20, 100, 3], [1, 20, 9]];
+      // 6 months with CHF 20, and nine twelfths of the yearly budget
+      expect(gaFor(routes, { additionalBudget: 120 })).toMatchObject({ gaMonthsUsed: 3, gaTicketCosts: 120 + 90, gaTotal: 1395 + 210 });
+      // The monthly budget ends with the longest route, after nine months
+      expect(gaFor(routes, { additionalBudget: 10, additionalBudgetFrequency: 'monthly' })).toMatchObject({ gaTicketCosts: 120 + 60 });
+      expect(gaFor(routes, { additionalBudget: 1, additionalBudgetFrequency: 'weekly' })).toMatchObject({ gaTicketCosts: expect.closeTo(120 + 6 * 4.33, 6) });
+    });
+
+    test('should never cost more than a GA for as long as the longest route', () => {
+      ([[3, 12], [2, 6], [5, 9], [1, 11], [6, 12], [8, 10]] as const).forEach(([short, long]) => [10, 100, 400].forEach(cost => {
+        const longest = gaFor([[20, 100, long], [1, cost, long]]);
+        expect(longest.gaTicketCosts).toBe(0);
+        expect(gaFor([[20, 100, short], [1, cost, long]]).gaTotal).toBeLessThanOrEqual(longest.gaTotal);
+      }));
+    });
+
+    test('should compare a single route as before', () => {
+      const { streckenabos } = gaFor([[20, 100, 3], [1, 50, 12]]);
+      expect(streckenabos.map(({ alternatives }) => [alternatives.gaTotal, alternatives.gaTicketCosts])).toEqual([[1395, 0], [4095, 0]]);
+    });
+
+    test('should have break-even points for more travel while the GA is valid', () => {
+      // The busy route makes up what the other one leaves of the costs. Too far for a Streckenabo
+      const withTotal = (total: number) => makeInputs({
+        routes: [
+          { trips: 1, cost: (total - 2400) / 3, frequencyType: 'monthly', durationMonths: 3 },
+          { id: 2, trips: 1, cost: 200, frequencyType: 'monthly' }
+        ]
+      });
+      // 1395 + 195 + 900
+      const points = [4000, 9000].map(total => breakEvenFor(withTotal(total)));
+      points.forEach(point => expect(point).toMatchObject({ gaVsTickets: { cost: 2490 }, gaBest: { cost: points[0].gaBest!.cost } }));
+      expect(points.map(point => point.isGABest)).toEqual([false, true]);
+      const gaBest = points[0].gaBest!.cost;
+      expect(calculateFareOptions(withTotal(gaBest)).bestOption.type).toBe('ga');
+      expect(calculateFareOptions(withTotal(gaBest - 1)).bestOption.type).not.toBe('ga');
     });
   });
 
@@ -707,9 +813,7 @@ describe('GA prices', () => {
       expect(gaFor1200(2)).toEqual({ gaTotal: 1625, gaMonthsUsed: 2, gaTicketCosts: 500, gaHalbtaxPrice: 195 }); // Two GAs for one month
       expect(gaFor1200(5)).toEqual({ gaTotal: 2685, gaMonthsUsed: 6, gaTicketCosts: 300, gaHalbtaxPrice: 195 }); // At least six months are billed
       expect(gaFor1200(7)).toEqual({ gaTotal: 3000, gaMonthsUsed: 7, gaTicketCosts: 250, gaHalbtaxPrice: 195 });
-      expect(gaFor1200(2, 9, 5)).toEqual({ gaTotal: 3585, gaMonthsUsed: 9, gaTicketCosts: 300 });
       expect(gaFor1200(11)).toEqual(annual); // 4015 + 100
-      expect(gaFor1200(3, 12)).toEqual(annual);
     });
 
     test('should compare the GAs together with the tickets that each of them needs', () => {

@@ -133,6 +133,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
 
   // Children pay the reduced price without a Halbtax and cannot buy one, so they need other texts than everyone else
   const isChild = age === 'kind';
+  const hasYearlyBudget = additionalBudgetFrequency === 'yearly' && Number(additionalBudget) > 0;
   const priceAlreadyReduced = isChild ? 'alreadyChildPrices' : 'priceAlreadyHalbtax';
   const reducedRoutesCount = routes.filter(route => route.isHalbtaxPrice).length;
   const isBudgetConverted = !isChild && additionalBudgetIsHalbtax && Number(additionalBudget) > 0;
@@ -1786,7 +1787,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                   {results.gaHalbtaxPrice !== undefined && <div>{t('halbtaxLabel')} {formatCurrency(results.gaHalbtaxPrice)}</div>}
                                   {results.gaTicketCosts > 0 && (
                                     <div>
-                                      {t(isChild ? 'gaRestOfYearChildTickets' : results.gaHalbtaxPrice === undefined ? 'gaRestOfYearTickets' : 'gaRestOfYearHalbtaxTickets', { cost: formatCurrency(results.gaTicketCosts) })}
+                                      {t(isChild ? 'gaLaterChildTickets' : results.gaHalbtaxPrice === undefined ? 'gaLaterTickets' : 'gaLaterHalbtaxTickets', { cost: formatCurrency(results.gaTicketCosts) })}
                                     </div>
                                   )}
                                   {results.gaType === 'oneMonth' && <div className="text-gray-600 text-xs">{t('gaOneMonthInfo')}</div>}
@@ -1801,6 +1802,8 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
                                   ) : (
                                     <div className="text-gray-600 text-xs">{t('annualPriceWouldBe', { cost: formatCurrency(getGAPrice(age, isFirstClass)) })}</div>
                                   )}
+                                  {routes.length > 1 && <div className="text-gray-600 text-xs">{t('gaRoutesStartTogether')}</div>}
+                                  {results.gaTicketCosts > 0 && hasYearlyBudget && <div className="text-gray-600 text-xs">{t('gaBudgetSpread')}</div>}
                                 </>
                               )}
                               <div>{t('unlimitedTravel')}</div>

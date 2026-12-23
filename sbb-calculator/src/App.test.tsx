@@ -303,7 +303,7 @@ describe('Calculator results', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
     fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '100' } });
 
-    const name = 'GA Travelcard with monthly payment (6 months) + tickets for the rest of the year (CHF 50)';
+    const name = 'GA Travelcard with monthly payment (6 months) + tickets for the time after that (CHF 50)';
     expect(readOptions()).toContainEqual([name, "CHF 2'240"]);
     expect(readResults()).toContain(`${text.bestOption}${name}CHF 2'240`);
     expect(readResults()).toContain(`${name}:CHF 2'240${text.yourCostsLabel}`);
@@ -311,7 +311,7 @@ describe('Calculator results', () => {
 
     const card = Array.from(container.querySelectorAll('button[aria-expanded]')).find(button => button.querySelector('h3')?.textContent?.includes(name))!;
     fireEvent.click(card);
-    expect(readResults()).toContain(`CHF 365 × 6 months${text.gaRestOfYearTickets.replace('{cost}', 'CHF 50')}`);
+    expect(readResults()).toContain(`CHF 365 × 6 months${text.gaLaterTickets.replace('{cost}', 'CHF 50')}`);
   });
 
   test('should show the tickets next to GAs for one month', () => {
@@ -322,14 +322,15 @@ describe('Calculator results', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
     fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '100' } });
 
-    const name = 'GA Travelcard for 3 months (3 × 1-month GA Travelcard) + tickets for the rest of the year (CHF 75)';
+    const name = 'GA Travelcard for 3 months (3 × 1-month GA Travelcard) + tickets for the time after that (CHF 75)';
     expect(readOptions()).toContainEqual([name, "CHF 1'470"]);
     expect(readResults()).toContain(`${text.bestOption}${name}CHF 1'470`);
     fireEvent.click(Array.from(container.querySelectorAll('button[aria-expanded]')).find(button => button.textContent!.includes(name))!);
     expect(readResults()).toContain(
-      `1-month GA Travelcard (${text.secondClass}): CHF 465 × 3 months${text.gaRestOfYearTickets.replace('{cost}', 'CHF 75')}`
-      + `${text.gaOneMonthInfo}${text.annualPriceWouldBe.replace('{cost}', "CHF 4'095")}`
+      `1-month GA Travelcard (${text.secondClass}): CHF 465 × 3 months${text.gaLaterTickets.replace('{cost}', 'CHF 75')}`
+      + `${text.gaOneMonthInfo}${text.annualPriceWouldBe.replace('{cost}', "CHF 4'095")}${text.gaBudgetSpread}${text.unlimitedTravel}`
     );
+    expect(readResults()).not.toContain(text.gaRoutesStartTogether); // There is only one
 
     // No duration, so only the annual GA
     enterDirectAmount('20000');
@@ -368,7 +369,7 @@ describe('Calculator results', () => {
   test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should have the texts for GA tickets in "%s"', language => {
     expect(translations[language].gaPlusTickets).toMatch(/\{ga\}.*\{cost\}/);
     expect(translations[language].gaPlusTicketsShort).toContain('{ga}');
-    expect(translations[language].gaRestOfYearTickets).toContain('{cost}');
+    expect(translations[language].gaLaterTickets).toContain('{cost}');
   });
 
   test('should show the Halbtax that makes the tickets next to a monthly GA cheaper', () => {
@@ -380,14 +381,14 @@ describe('Calculator results', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(text.additionalBudgetHelp) }));
     fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '3000' } });
 
-    const name = 'GA Travelcard with monthly payment (6 months) + Half Fare Travelcard + tickets for the rest of the year (CHF 750)';
+    const name = 'GA Travelcard with monthly payment (6 months) + Half Fare Travelcard + tickets for the time after that (CHF 750)';
     expect(readOptions()).toContainEqual([name, "CHF 3'135"]);
     expect(readResults()).toContain(`${text.bestOption}${name}CHF 3'135`);
     expect(readResults()).toContain(`${name}:CHF 3'135${text.yourCostsLabel}`);
 
     const card = Array.from(container.querySelectorAll('button[aria-expanded]')).find(button => button.querySelector('h3')?.textContent?.includes(name))!;
     fireEvent.click(card);
-    const tickets = text.gaRestOfYearHalbtaxTickets.replace('{cost}', 'CHF 750');
+    const tickets = text.gaLaterHalbtaxTickets.replace('{cost}', 'CHF 750');
     expect(readResults()).toContain(`CHF 365 × 6 months${text.halbtaxLabel} CHF 195${tickets}`);
 
     // A free Halbtax is still part of the option
@@ -400,7 +401,7 @@ describe('Calculator results', () => {
   test.each<Language>(['en', 'de', 'fr', 'it', 'rm'])('should have the texts for a GA with a Halbtax in "%s"', language => {
     expect(translations[language].gaPlusHalbtaxTickets).toMatch(/\{ga\}.*\{cost\}/);
     expect(translations[language].gaPlusHalbtaxTicketsShort).toContain('{ga}');
-    expect(translations[language].gaRestOfYearHalbtaxTickets).toContain('{cost}');
+    expect(translations[language].gaLaterHalbtaxTickets).toContain('{cost}');
   });
 
   describe('Halbtax Plus top-ups', () => {

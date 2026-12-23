@@ -188,7 +188,7 @@ export interface ComparedOptions {
   halbtaxPlusOptions: HalbtaxPlusDetails[];
   /** Includes `gaTicketCosts` and `gaHalbtaxPrice` */
   gaTotal: number;
-  /** The cheapest GA for the routes and the budget */
+  /** The cheapest GA for the routes and the budget, together with tickets for travel after it */
   gaType: GAType;
   /** Months to pay for. Not set for the type 'annual'. */
   gaMonthsUsed?: number;
@@ -196,7 +196,10 @@ export interface ComparedOptions {
   gaPricePerMonth?: number;
   /** Only set for the type 'cancelled' */
   gaRefund?: GARefund;
-  /** Tickets for the part of a yearly budget outside these months. 0 with the annual GA. */
+  /**
+   * Tickets for travel after these months: on routes that last longer, and for the budget. 0 with the annual GA. All
+   * routes count as starting together with the GA.
+   */
   gaTicketCosts: number;
   /** Set only when a Halbtax makes these tickets cheaper. 0 when the Halbtax is free. */
   gaHalbtaxPrice?: number;
@@ -466,13 +469,38 @@ interface GACosts {
   halbtaxPrice?: number;
 }
 
+/** Travel in the same amount every month, from the start of the GA on */
+interface TravelPeriod {
+  costs: TicketCosts;
+  durationMonths: number;
+}
+
+/**
+ * How long each route and the budget last. The routes have no start date, so all of them count as starting together. A
+ * yearly budget is travel spread evenly over the year, and the others run as long as the longest route.
+ */
+const getTravelPeriods = (inputs: TicketInputs): TravelPeriod[] => [
+  ...inputs.routes.map(route => ({ costs: ticketCostsOfRoute(route, inputs.age), durationMonths: toAmount(route.durationMonths) })),
+  {
+    costs: ticketCostsOfBudget(inputs),
+    durationMonths: inputs.additionalBudgetFrequency === 'yearly' ? 12 : longestDuration(inputs.routes)
+  }
+];
+
+/** The part of the travel that is left after some months */
+const getTicketCostsAfter = (months: number, periods: TravelPeriod[]): TicketCosts =>
+  addTicketCosts(periods.filter(({ durationMonths }) => durationMonths > months).map(({ costs, durationMonths }) => {
+    const toRest = (amount: number): number => amount * (durationMonths - months) / durationMonths;
+    return { regular: toRest(costs.regular), reduced: toRest(costs.reduced) };
+  }));
+
 /** A GA for some months, and what it costs without any tickets */
 interface ShorterGA extends Pick<GACosts, 'type' | 'pricePerMonth' | 'refund'> {
   monthsUsed: number;
   price: number;
 }
 
-/** The ways to have a GA for this many months, without a refund and with one */
+/** The ways to have a GA for this many months, without a refund and with one. Two of them have a minimum term. */
 function getShorterGAs({ age, isUnder25, isFirstClass }: SubscriptionSettings, months: number): { withoutRefund: ShorterGA[]; withRefund: ShorterGA[] } {
   const paidByMonth = (type: GAType, monthsUsed: number, pricePerMonth: number): ShorterGA =>
     ({ type, monthsUsed, pricePerMonth, price: pricePerMonth * monthsUsed });
@@ -491,35 +519,46 @@ function getShorterGAs({ age, isUnder25, isFirstClass }: SubscriptionSettings, m
 /**
  * Compare the annual GA with those for a shorter time: the GA with monthly payment and the annual GA that is cancelled
  * early, which have a minimum term, and one or more GAs for one month. They only apply to routes, because the other input
- * modes have no duration. A yearly budget is travel spread evenly over the year, so a shorter GA also needs tickets for
- * the months it does not cover, at the usual price or with a Halbtax at half price. The routes need no tickets next to it,
- * because it is valid for as long as they last.
+ * modes have no duration. Travel after the last month of the GA needs tickets, at the usual price or with a Halbtax at half
+ * price.
+ *
+ * A shorter GA ends together with a route, or after its minimum term. No other number of months can cost less than all of
+ * these: between them, every further month costs the same and saves the same tickets, so it is best to go on or to stop
+ * for good. If more months than the longest route were worth it for a yearly budget, a whole year would be even better,
+ * and the annual GA costs less than twelve months of the others. If fewer months than the shortest route were worth it, no
+ * GA at all would be, so they do not count: otherwise a GA for one month would be the cheapest GA for every route with
+ * little travel.
  */
-function calculateGA(inputs: CalculationInputs, halbtaxPrice: number): GACosts {
+function calculateGA(inputs: CalculationInputs): GACosts {
   const { age, isFirstClass } = inputs;
   const annual: GACosts = { type: 'annual', total: getGAPrice(age, isFirstClass), ticketCosts: 0 };
   if (inputs.inputMode !== 'simple') {
     return annual;
   }
 
-  // More months than the routes need are never worth it for the budget. If they were, a whole year would be even better,
-  // and the annual GA costs less than twelve months of the others.
-  const { withoutRefund, withRefund } = getShorterGAs(inputs, longestDuration(inputs.routes));
-  const budgetCosts = ticketCostsOfBudget(inputs);
-  const withTickets = (shorterGAs: ShorterGA[], yearlyCosts: number, addedHalbtax?: number): GACosts[] =>
-    shorterGAs.map(({ price, ...ga }) => {
-      const ticketCosts = inputs.additionalBudgetFrequency === 'yearly' ? yearlyCosts * (12 - ga.monthsUsed) / 12 : 0;
-      return { ...ga, total: price + (addedHalbtax ?? 0) + ticketCosts, ticketCosts, halbtaxPrice: addedHalbtax };
+  // Routes without any travel need no GA, but a weekly or monthly budget runs as long as the longest of all routes
+  const usedRoutes = inputs.routes.filter(route => calculateRouteTicketCosts(route, age) > 0);
+  const durations = [longestDuration(inputs.routes), ...usedRoutes.map(route => toAmount(route.durationMonths))];
+  const shorterGAs = [...new Set(durations)].sort((a, b) => b - a).map(months => getShorterGAs(inputs, months));
+
+  const travelPeriods = getTravelPeriods(inputs);
+  const withTickets = (gas: ShorterGA[], priceOf: keyof TicketCosts, halbtaxPrice?: number): GACosts[] =>
+    gas.map(({ price, ...ga }) => {
+      const ticketCosts = getTicketCostsAfter(ga.monthsUsed, travelPeriods)[priceOf];
+      return { ...ga, total: price + (halbtaxPrice ?? 0) + ticketCosts, ticketCosts, halbtaxPrice };
     });
-  const withAnyTickets = (shorterGAs: ShorterGA[]): GACosts[] => [
-    ...withTickets(shorterGAs, budgetCosts.regular),
-    ...(isHalbtaxAvailable(age) ? withTickets(shorterGAs, budgetCosts.reduced, halbtaxPrice) : [])
+  const withAnyTickets = (gas: ShorterGA[]): GACosts[] => [
+    ...withTickets(gas, 'regular'),
+    ...(isHalbtaxAvailable(age) ? withTickets(gas, 'reduced', getHalbtaxCost(inputs)) : [])
   ];
 
   // On a tie the first variant wins, so simpler variants come first, and then the GA that covers more months. The ones with
   // a refund come last, because the whole price is due first.
-  return [annual, ...withAnyTickets(withoutRefund), ...withAnyTickets(withRefund)]
-    .reduce((best, current) => (isCheaper(current.total, best.total) ? current : best));
+  return [
+    annual,
+    ...withAnyTickets(shorterGAs.flatMap(({ withoutRefund }) => withoutRefund)),
+    ...withAnyTickets(shorterGAs.flatMap(({ withRefund }) => withRefund))
+  ].reduce((best, current) => (isCheaper(current.total, best.total) ? current : best));
 }
 
 /**
@@ -673,10 +712,10 @@ const getAdditionalPassCosts = ({ hasHundePass, hasVeloPass }: CalculationInputs
   (hasHundePass ? dogPrices.annualPass : 0) + (hasVeloPass ? bikePrices.annualPass : 0);
 
 /**
- * Compare all options but the Streckenabo. Other `travelCosts` than those of the inputs answer what would be best for
- * more or less of the same travel, or for the travel that no Streckenabo covers.
+ * The options for the travel that is not covered by a GA or a Streckenabo. Other `travelCosts` than those of the inputs
+ * answer what would be best for more or less of the same travel, or for the travel that no Streckenabo covers.
  */
-function compareOptions(inputs: CalculationInputs, travelCosts: TravelCosts = getTravelCosts(inputs)): ComparedOptions {
+function compareOptionsWithoutGA(inputs: CalculationInputs, travelCosts: TravelCosts) {
   const { age, allowHalbtaxPlusReload } = inputs;
 
   const { regular: yearlySpendingFull, reduced: halbtaxTicketCosts } = travelCosts.total;
@@ -693,29 +732,35 @@ function compareOptions(inputs: CalculationInputs, travelCosts: TravelCosts = ge
     additionalPassCosts
   );
   const gaNight = calculateGANight(inputs, travelCosts.outsideGANight, halbtaxPrice, additionalPassCosts);
-  const ga = calculateGA(inputs, halbtaxPrice);
-  const gaTotal = ga.total + additionalPassCosts;
 
   // On a tie the first option wins, so simpler options come first
-  const options: BasicOption[] = [
+  const options: StreckenaboOption['rest'][] = [
     { type: 'none', total: noAboTotal },
     ...(halbtaxTotal !== null ? [{ type: 'halbtax' as const, total: halbtaxTotal }] : []),
-    ...halbtaxPlusOptions.map((details): BasicOption => ({
-      type: 'halbtaxplus',
+    ...halbtaxPlusOptions.map(details => ({
+      type: 'halbtaxplus' as const,
       total: details.total,
       credit: details.credit,
       details
     })),
-    ...(gaNight ? [{ type: 'ganight' as const, total: gaNight.total, gaNightDetails: gaNight }] : []),
-    { type: 'ga', total: gaTotal }
+    ...(gaNight ? [{ type: 'ganight' as const, total: gaNight.total, gaNightDetails: gaNight }] : [])
   ];
 
+  return { yearlySpendingFull, halbtaxTicketCosts, noAboTotal, halbtaxTotal, halbtaxPlusOptions, options };
+}
+
+/** Compare all options but the Streckenabo */
+function compareOptions(
+  inputs: CalculationInputs,
+  travelCosts: TravelCosts = getTravelCosts(inputs),
+  ga: GACosts = calculateGA(inputs)
+): ComparedOptions {
+  const withoutGA = compareOptionsWithoutGA(inputs, travelCosts);
+  const gaTotal = ga.total + getAdditionalPassCosts(inputs);
+  const options: BasicOption[] = [...withoutGA.options, { type: 'ga', total: gaTotal }];
+
   return {
-    yearlySpendingFull,
-    halbtaxTicketCosts,
-    noAboTotal,
-    halbtaxTotal,
-    halbtaxPlusOptions,
+    ...withoutGA,
     gaTotal,
     gaType: ga.type,
     gaMonthsUsed: ga.monthsUsed,
@@ -778,9 +823,7 @@ function findCheapestCombination<R extends Route>(
     if (!isCheaper(price, lowestTotal)) {
       continue; // The other travel cannot make it cheaper
     }
-    const rest = cheapest(
-      compareOptions(inputs, toOtherTravel(otherTravel)).options.filter((option): option is StreckenaboOption['rest'] => option.type !== 'ga')
-    );
+    const rest = cheapest(compareOptionsWithoutGA(inputs, toOtherTravel(otherTravel)).options);
     const total = price + rest.total;
     if (isCheaper(total, lowestTotal)) {
       best = {
@@ -836,9 +879,9 @@ export function calculateSavingsPercent({ noAboTotal, bestOption }: { noAboTotal
  * Find the lowest annual travel cost, in whole CHF, at which a subscription is
  * the best option. Runs the main calculation for more or less of the user's own
  * travel, with the same GA and the same shares of GA Night travel and of the reduced price. The GA keeps its
- * tickets for the yearly budget, so only travel on the routes changes. A Streckenabo keeps its price, because these
- * are more or fewer trips on the same routes. The range
- * includes the user's costs, so a subscription that is best for them has a point.
+ * months and the tickets for travel after them, so only travel during these months changes. A Streckenabo keeps
+ * its price, because these are more or fewer trips on the same routes. The range includes the user's costs, so a
+ * subscription that is best for them has a point.
  *
  * The binary search assumes that the subscription stays the best option above
  * that point. This holds for the GA. The Halbtax is only the best option in a
@@ -852,6 +895,7 @@ export function findBreakEvenPoint(
 ): number | null {
   const currentCosts = getTravelCosts(inputs);
   const currentTotal = currentCosts.total.regular;
+  const ga = calculateGA(inputs);
   // Without any travel there are no shares to keep, and no route that needs a pass
   const combinations = currentTotal > 0 ? getStreckenaboCombinations(inputs, getStreckenabos(inputs)) : [];
   const isBestAt = (annualTravelCost: number): boolean => {
@@ -862,7 +906,7 @@ export function findBreakEvenPoint(
     const travelCosts = currentTotal > 0
       ? toScaledTravel(currentCosts)
       : { total: ticketCostsOfSum(annualTravelCost, paysReducedPrice(inputs.age), inputs.age), outsideGANight: null };
-    const { bestOption } = compareOptions(inputs, travelCosts);
+    const { bestOption } = compareOptions(inputs, travelCosts, ga);
     return bestOption.type === targetType && findCheapestCombination(inputs, combinations, bestOption.total, toScaledTravel) === null;
   };
 

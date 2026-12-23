@@ -307,7 +307,7 @@ describe('Texts in the other languages', () => {
       click('additionalBudgetHelp');
       fireEvent.change(screen.getByPlaceholderText('0'), { target: { value: '400' } });
       openCards();
-      expect(readResults()).toContain(t('gaRestOfYearChildTickets', { cost: 'CHF 100' }));
+      expect(readResults()).toContain(t('gaLaterChildTickets', { cost: 'CHF 100' }));
       expect(readResults()).not.toContain(t('halbtaxLabel'));
     });
 
@@ -641,6 +641,55 @@ describe('Texts in the other languages', () => {
     }
     enter('placeholderCost', '9.60');
     expect(readResults()).not.toContain(t('streckenaboTwoPrices', {}).split('{')[0]);
+  });
+
+  test.each<[Language, string, string]>([
+    ['en', 'GA Travelcard for 3 months (3 × 1-month GA Travelcard)', 'tickets for the time after that'],
+    ['de', 'GA für 3 Monate (3 GA-Monatskarten)', 'Tickets für die Zeit danach'],
+    ['fr', 'AG pour 3 mois (3 cartes mensuelles AG)', 'billets pour la période suivante'],
+    ['it', 'AG per 3 mesi (3 carte mensili AG)', 'biglietti per il periodo successivo'],
+    ['rm', 'AG per 3 mais (3 cartas mensilas AG)', 'biglietrs per il temp suenter']
+  ])('should add tickets for a route that lasts longer than the GA in "%s"', (language, ga, tickets) => {
+    const { container, t, readResults, openCards, click, setMonths } = renderIn(language);
+    const enterFor = (index: number, key: string, value: string) =>
+      fireEvent.change(screen.getAllByPlaceholderText(t(key))[index], { target: { value } });
+    const setMonthsOf = (index: number, value: string) => fireEvent.change(screen.getAllByRole('slider')[index], { target: { value } });
+    // A busy route for three months, and little travel all year
+    setMonths('3');
+    enterFor(0, 'placeholderTrips', '5');
+    enterFor(0, 'placeholderCost', '200');
+    click('addRoute');
+    enterFor(1, 'placeholderTrips', '0.07');
+    enterFor(1, 'placeholderCost', '100');
+    click('additionalInfo');
+    openCards();
+
+    // 0.07 trips in each of 38.97 weeks at CHF 100
+    const name = `${ga} + ${tickets} (CHF 273)`;
+    const annual = t('annualPriceWouldBe', { cost: "CHF 4'095" });
+    expect(readResults()).toContain(`${name}${t('bestOption')}CHF 1'668`);
+    expect(readResults()).toContain(t('gaLaterTickets', { cost: 'CHF 273' }) + t('gaOneMonthInfo') + annual + t('gaRoutesStartTogether') + t('unlimitedTravel'));
+    expect(readResults()).not.toContain(t('gaBudgetSpread'));
+    if (language !== 'en') {
+      expect(readResults()).not.toMatch(ENGLISH);
+    }
+    expect(container.querySelector('.fixed button')!.textContent).toContain(t('gaPlusTicketsShort', { ga: t('gaOneMonthsShort', { count: 3 }) }));
+
+    // Nine twelfths of a yearly budget come on top
+    click('additionalBudgetHelp');
+    const setBudget = (value: string) => fireEvent.change(screen.getByPlaceholderText('0'), { target: { value } });
+    setBudget('100');
+    expect(readResults()).toContain(t('gaLaterTickets', { cost: 'CHF 348' }));
+    expect(readResults()).toContain(annual + t('gaRoutesStartTogether') + t('gaBudgetSpread') + t('unlimitedTravel'));
+    setBudget('');
+
+    // The GA covers both routes when they last equally long, but still only if they start together
+    setMonthsOf(1, '3');
+    expect(readResults()).toContain(`${ga}${t('bestOption')}CHF 1'395`);
+    expect(readResults()).toContain(annual + t('gaRoutesStartTogether') + t('unlimitedTravel'));
+    setMonthsOf(0, '12');
+    setMonthsOf(1, '12');
+    expect(readResults()).not.toContain(t('gaRoutesStartTogether'));
   });
 
   test.each<Language>(['en', ...translated])('should only say what the annual GA would cost when it is not charged in "%s"', language => {

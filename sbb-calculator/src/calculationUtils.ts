@@ -494,8 +494,8 @@ export function calculateFareOptions<R extends Route>(
  * includes the user's costs, so a subscription that is best for them has a point.
  *
  * The binary search assumes that the subscription stays the best option above
- * that point. This holds for the GA. It does not hold for the Halbtax, which
- * Halbtax Plus overtakes, so the search returns null for it.
+ * that point. This holds for the GA. The Halbtax is only the best option in a
+ * band, because Halbtax Plus overtakes it, so that search goes franc by franc.
  */
 export function findBreakEvenPoint(
   targetType: 'halbtax' | 'ga',
@@ -510,6 +510,17 @@ export function findBreakEvenPoint(
       total: annualTravelCost,
       outsideGANight: shareOutsideGANight === null ? null : annualTravelCost * shareOutsideGANight
     }).bestOption.type === targetType;
+
+  if (targetType === 'halbtax') {
+    // Once its tickets cost more than the smallest Halbtax Plus package, that package stays cheaper
+    const smallestPackage = Math.min(...getHalbtaxPlusPackages(inputs.age).map(option => option.cost));
+    for (let cost = 0; cost <= Math.min(maxCost, smallestPackage * 2); cost++) {
+      if (isBestAt(cost)) {
+        return cost;
+      }
+    }
+    return null;
+  }
 
   let low = 0;
   let high = maxCost;

@@ -76,6 +76,7 @@ describe('Calculator results', () => {
   test('should show the break-even points', () => {
     const { readResults } = renderApp();
     openAdditionalInfo();
+    expect(readResults()).toContain(`${text.actualHalbtaxBreakEven}CHF 391`);
     expect(readResults()).toContain("CHF 11'143");
   });
 

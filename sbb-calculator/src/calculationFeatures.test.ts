@@ -400,11 +400,21 @@ describe('Break-even points', () => {
     expect(bestAt(expected - 1)).not.toBe('ga');
   });
 
-  // Known oddity: this describes the app today, it does not say it is right
-  test('should not find a Halbtax break-even, although the Halbtax wins from CHF 391', () => {
-    const settings = makeInputs({ inputMode: 'direct', yearlySpendingDirect: 391 });
-    expect(calculateFareOptions(settings).bestOption.type).toBe('halbtax');
-    expect(findBreakEvenPoint('halbtax', settings)).toBeNull();
+  test.each<[string, Partial<SubscriptionSettings>, number]>([
+    ['adult', {}, 391],
+    ['adult without reloads', { allowHalbtaxPlusReload: false }, 391],
+    ['adult with loyalty price', { isNewCustomer: false }, 351],
+    ['adult with a free Halbtax', { getFreeHalbtax: true }, 1],
+    ['adult in 1st class', { isFirstClass: true }, 391],
+    ['youth', { age: 'jugend' }, 241],
+    ['child with loyalty price', { age: 'kind', isNewCustomer: false }, 201]
+  ])('should find the lowest travel cost at which the Halbtax wins: %s', (_, overrides, expected) => {
+    const inputs = makeInputs({ ...overrides, inputMode: 'direct' });
+    const bestAt = (yearlySpendingDirect: number) => calculateFareOptions({ ...inputs, yearlySpendingDirect }).bestOption.type;
+
+    expect(findBreakEvenPoint('halbtax', inputs)).toBe(expected);
+    expect(bestAt(expected)).toBe('halbtax');
+    expect(bestAt(expected - 1)).not.toBe('halbtax');
   });
 
   test('should return null when the GA never wins in the range', () => {

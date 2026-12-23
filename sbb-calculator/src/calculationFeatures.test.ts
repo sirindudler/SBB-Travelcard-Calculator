@@ -261,11 +261,18 @@ describe('GA prices', () => {
     expect(gaFor(12, { age, isFirstClass: true }).gaTotal).toBe(yearFirst);
   });
 
-  // Known oddity: this describes the app today, it does not say it is right
-  test('should bill six months of GA although a yearly budget covers the whole year', () => {
-    const result = calculateFareOptions(makeInputs({ routes: [{ trips: 2, durationMonths: 6 }], additionalBudget: 8000 }));
-    expect(result.bestOption.type).toBe('ga');
-    expect(result.gaTotal).toBe(2190);
+  test('should cover the whole year when there is a yearly budget', () => {
+    const inputs = makeInputs({ routes: [{ trips: 2, durationMonths: 6 }], additionalBudget: 8000 });
+    const annual = { gaTotal: 4095, gaMonthsUsed: undefined, gaIsMonthlyPricing: false };
+    const sixMonths = { gaTotal: 2190, gaMonthsUsed: 6, gaIsMonthlyPricing: true };
+    expect(calculateFareOptions(inputs)).toMatchObject(annual);
+    expect(calculateFareOptions({ ...inputs, additionalBudget: 15000 }).bestOption).toEqual({ type: 'ga', total: 4095 });
+
+    // Other budgets only last as long as the longest route
+    expect(calculateFareOptions({ ...inputs, additionalBudgetFrequency: 'monthly' })).toMatchObject(sixMonths);
+    expect(calculateFareOptions({ ...inputs, additionalBudgetFrequency: 'weekly' })).toMatchObject(sixMonths);
+    expect(calculateFareOptions({ ...inputs, additionalBudget: 0 })).toMatchObject(sixMonths);
+    expect(calculateFareOptions({ ...inputs, additionalBudget: '' })).toMatchObject(sixMonths);
   });
 
   test('should use the annual GA when no duration is known', () => {

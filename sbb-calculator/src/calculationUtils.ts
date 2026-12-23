@@ -336,11 +336,13 @@ export function calculateHalbtaxPlusOptions(
 
 /**
  * Compare the annual GA with the monthly GA. Monthly billing only applies to
- * routes, because the other input modes have no duration.
+ * routes, because the other input modes have no duration. A yearly budget means
+ * travel all year, so the GA then has to cover twelve months.
  */
 function calculateGA(inputs: CalculationInputs): { price: number; monthsUsed?: number } {
   const annualPrice = getGAPrice(inputs.age, inputs.isFirstClass);
-  if (inputs.inputMode === 'simple') {
+  const hasYearlyBudget = inputs.additionalBudgetFrequency === 'yearly' && calculateAdditionalBudgetCost(inputs) > 0;
+  if (inputs.inputMode === 'simple' && !hasYearlyBudget) {
     const billedMonths = Math.max(longestDuration(inputs.routes), MIN_GA_MONTHS);
     const monthlyTotal = getMonthlyGAPrice(inputs.age, inputs.isFirstClass) * billedMonths;
     if (monthlyTotal < annualPrice) {

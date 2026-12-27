@@ -986,6 +986,12 @@ describe('GA Night', () => {
       reloadCost: 0,
       remainingCosts: 200
     });
+
+    // CHF 3900 of Halbtax tickets, where the bonus of a reload saves money
+    const more = makeInputs({ age: 'jugend', routes: [nightRoute, dayRoute(65)] });
+    expect(gaNightOf(calculateFareOptions(more))).toMatchObject({ credit: 2000, total: 2469 }); // 99 + 120 + 2 * 1125
+    expect(gaNightOf(calculateFareOptions({ ...more, allowHalbtaxPlusReload: false })))
+      .toMatchObject({ credit: 3000, total: 2694 }); // 99 + 120 + 1575 + 900
   });
 
   test('should cover the additional budget only when it is marked', () => {
@@ -1611,9 +1617,9 @@ describe('Break-even points', () => {
     // The GA Night covers everything, so more travel never makes the GA worth it
     expect(breakEvenFor({ age: 'jugend', routes: [nightRoute] })).toMatchObject({ gaBest: null, isGABest: false });
 
-    // Half of the travel needs other tickets, and CHF 31176 of it is beyond the usual range
-    expect(breakEvenFor({ age: 'jugend', routes: [nightRoute, dayRoute] })).toMatchObject({
-      gaBest: { cost: 17625 }, // 99 + 120 + 2 * 1125 + what a quarter of it exceeds CHF 4000 by is more than CHF 2875
+    // A third of the travel needs other tickets, and both the costs of CHF 46764 and the point are beyond the usual range
+    expect(breakEvenFor({ age: 'jugend', routes: [{ ...nightRoute, trips: 2 }, dayRoute] })).toMatchObject({
+      gaBest: { cost: 26437 }, // 99 + 120 + 2 * 1125 + what a sixth of it exceeds CHF 4000 by is more than CHF 2875
       isGABest: true
     });
   });
@@ -1633,7 +1639,7 @@ describe('Break-even points', () => {
 
     // The GA wins above CHF 9800, which is shown as CHF 9801
     expect(percentAt(9700)).toMatchObject({ gaBest: 99, isGABest: false });
-    expect(percentAt(9750)).toMatchObject({ gaBest: 99, isGABest: false });
+    expect(percentAt(9780)).toMatchObject({ gaBest: 99, isGABest: false });
     expect(percentAt(9800)).toMatchObject({ gaBest: 99, isGABest: false });
     expect(percentAt(9800.5)).toMatchObject({ gaBest: 100, isGABest: true });
     expect(percentAt(9801)).toMatchObject({ gaBest: 100, isGABest: true });

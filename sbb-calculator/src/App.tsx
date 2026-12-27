@@ -178,7 +178,7 @@ const SBBCalculator: React.FC<SBBCalculatorProps> = () => {
           <div>{t('reloadFull', { count: fullReloads, cost: formatCurrency(fullReloads * packageCost) })}</div>
         )}
         {fullReloads < reloadCount && (
-          <div>{t('reloadPartial', { percent: partialPercent, cost: formatCurrency(packageCost * lastReloadRatio) })}</div>
+          <div>{t('reloadPartial', { percent: partialPercent, cost: formatCurrency(reloadCost - fullReloads * packageCost) })}</div>
         )}
         <div className="font-medium">{t('reloadTotal', { cost: formatCurrency(reloadCost) })}</div>
       </>

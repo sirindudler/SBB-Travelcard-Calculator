@@ -141,7 +141,7 @@ describe('Halbtax and passes', () => {
   test('should charge nothing for a free Halbtax', () => {
     const result = calculateFareOptions(makeInputs({ inputMode: 'direct', yearlySpendingDirect: 3000, getFreeHalbtax: true }));
     expect(result.halbtaxTotal).toBe(1500);
-    expect(result.halbtaxPlusOptions[0].total).toBe(1200); // 800 + half a reload
+    expect(result.halbtaxPlusOptions[0].total).toBe(1300); // 800 + CHF 500 of the deposit of a reload
   });
 
   test('should let a free Halbtax pay off from the start', () => {
@@ -171,13 +171,13 @@ describe('Halbtax and passes', () => {
   });
 
   test('should not count dog and bike passes, which every option pays for', () => {
-    const direct = { inputMode: 'direct' as const, yearlySpendingDirect: 10800 };
+    const direct = { inputMode: 'direct' as const, yearlySpendingDirect: 9500 };
     const withoutPasses = breakEvenFor(direct);
     expect(withoutPasses).toMatchObject({
-      currentCosts: 10800,
+      currentCosts: 9500,
       halbtaxVsTickets: { cost: 390 },
       gaVsTickets: { cost: 4095 },
-      gaBest: { cost: 11143, percentReached: expect.closeTo(96.92, 2) },
+      gaBest: { cost: 9801, percentReached: expect.closeTo(96.93, 2) },
       isGABest: false
     });
     expect(breakEvenFor({ ...direct, hasHundePass: true })).toEqual(withoutPasses);
@@ -187,9 +187,9 @@ describe('Halbtax and passes', () => {
   test('should call the GA the best option exactly when the main calculation does', () => {
     const isGABest = (yearlySpendingDirect: number) =>
       breakEvenFor({ inputMode: 'direct', yearlySpendingDirect, hasHundePass: true }).isGABest;
-    expect(isGABest(11142)).toBe(false);
-    expect(isGABest(11142.9)).toBe(true); // wins from CHF 11142.86, which the view rounds up to whole francs
-    expect(isGABest(11143)).toBe(true);
+    expect(isGABest(9800)).toBe(false); // 195 + 2 * 1500 + 900 of Halbtax tickets, exactly as much as the GA
+    expect(isGABest(9800.5)).toBe(true); // wins above CHF 9800, which the view rounds up to whole francs
+    expect(isGABest(9801)).toBe(true);
   });
 });
 
@@ -274,10 +274,10 @@ describe('Children', () => {
 
   test('should compare the Streckenabo with Halbtax Plus, but not with a Halbtax', () => {
     const [estimate] = calculateFareOptions(makeInputs({ age: 'kind', routes: [{ trips: 3 }] })).streckenabos;
-    // The pass costs CHF 1255.50 and the tickets CHF 1558.80. Halbtax Plus covers them for 600 + 55.88% of 600
+    // The pass costs CHF 1255.50 and the tickets CHF 1558.80. The larger package of Halbtax Plus covers them for CHF 1125
     expect(estimate).toMatchObject({
       isWorthwhile: false,
-      alternatives: { halbtaxTotal: null, bestOption: { type: 'halbtaxplus', credit: 1000, total: expect.closeTo(935.28, 6) } }
+      alternatives: { halbtaxTotal: null, bestOption: { type: 'halbtaxplus', credit: 2000, total: 1125 } }
     });
   });
 
@@ -288,12 +288,12 @@ describe('Children', () => {
       halbtaxVsTickets: null,
       halbtaxBest: null,
       gaVsTickets: { cost: 1780 },
-      gaBest: { cost: 3391 }, // 1575 + 52.5% of what exceeds CHF 3000
+      gaBest: { cost: 3206 }, // 1575 + what exceeds CHF 3000
       isGABest: false
     });
     // The point counts what a child pays
-    expect(directFor(3391 * 2).bestOption.type).toBe('ga');
-    expect(directFor(3390 * 2).bestOption.type).toBe('halbtaxplus');
+    expect(directFor(3206 * 2).bestOption.type).toBe('ga');
+    expect(directFor(3205 * 2).bestOption.type).toBe('halbtaxplus');
   });
 });
 
@@ -359,7 +359,7 @@ describe('Lowest price of reduced tickets', () => {
       .toEqual({ complementary: 'halbtax', halbtaxPrice: 120, nonCoveredCosts: expect.closeTo(408, 6), total: expect.closeTo(627, 6) });
     // CHF 1224 of reduced tickets, of which the credit covers CHF 1000
     expect(gaNightOf(resultsFor({ age: 'jugend', routes: [{ ...shortRoute, trips: 30 }, night] }))).toMatchObject({
-      complementary: 'halbtaxplus', credit: 1000, reloadCost: expect.closeTo(600 * 0.224, 6), total: expect.closeTo(99 + 120 + 600 * 1.224, 6)
+      complementary: 'halbtaxplus', credit: 1000, reloadCost: expect.closeTo(224, 6), total: expect.closeTo(99 + 120 + 600 + 224, 6)
     });
   });
 
@@ -958,13 +958,13 @@ describe('GA Night', () => {
     const youth = calculateFareOptions(makeInputs({ age: 'jugend', routes }));
     expect(gaNightOf(child)).toMatchObject({
       complementary: 'halbtaxplus',
-      credit: 1000,
-      halbtaxPlusCost: 600,
+      credit: 2000,
+      halbtaxPlusCost: 1125,
       halbtaxPrice: 0,
-      total: expect.closeTo(1034.28, 6) // 99 + 600 + 55.88% of 600 for tickets of CHF 1558.80
+      total: 1224 // 99 + 1125 for tickets of CHF 1558.80
     });
     // The same package, with a Halbtax for CHF 120 that children neither need nor get
-    expect(gaNightOf(youth)?.total).toBeCloseTo(1154.28, 6);
+    expect(gaNightOf(youth)?.total).toBe(1344);
     expect(child.bestOption.type).toBe('ganight');
   });
 
@@ -972,10 +972,10 @@ describe('GA Night', () => {
     // CHF 1200 of Halbtax tickets, CHF 200 more than the smallest credit
     const inputs = makeInputs({ age: 'jugend', routes: [nightRoute, dayRoute(20)] });
     expect(gaNightOf(calculateFareOptions(inputs))).toMatchObject({
-      total: 939, // 99 + 120 + 600 + 20% of 600
+      total: 1019, // 99 + 120 + 600 + 200 of the deposit of a reload
       credit: 1000,
       reloadCount: 1,
-      reloadCost: 120,
+      reloadCost: 200,
       lastReloadRatio: 0.2,
       remainingCosts: 0
     });
@@ -1131,20 +1131,20 @@ describe('Streckenabo', () => {
     });
 
     test('should not be worthwhile when Halbtax Plus costs less', () => {
-      // The pass costs CHF 1728. The packages for CHF 2000: 195 + 1500, and three quarters of what exceeds the credit
+      // The pass costs CHF 1728. The packages for CHF 2000: 195 + 1500, and what exceeds the credit
       expect(estimateFor({ trips: 3.9 })).toMatchObject({
-        isWorthwhile: false, alternatives: { bestOption: { type: 'halbtaxplus', credit: 2000, total: expect.closeTo(1714.83, 6) } }
+        isWorthwhile: false, alternatives: { bestOption: { type: 'halbtaxplus', credit: 2000, total: expect.closeTo(1721.44, 6) } }
       });
       expect(estimateFor({ trips: 4 })).toMatchObject({
-        isWorthwhile: true, alternatives: { bestOption: { type: 'halbtaxplus', credit: 2000, total: expect.closeTo(1753.8, 6) } }
+        isWorthwhile: true, alternatives: { bestOption: { type: 'halbtaxplus', credit: 2000, total: expect.closeTo(1773.4, 6) } }
       });
     });
 
     test('should take the price of the Halbtax from the settings', () => {
-      // CHF 1734.32 for a new customer, CHF 20 less with the loyalty price and CHF 195 less for a free Halbtax
+      // CHF 1747.42 for a new customer, CHF 20 less with the loyalty price and CHF 195 less for a free Halbtax
       expect(estimateFor({ trips: 3.95 }).isWorthwhile).toBe(true);
       expect(estimateFor({ trips: 3.95 }, { isNewCustomer: false }).isWorthwhile).toBe(false);
-      expect(estimateFor({ trips: 5 }, { getFreeHalbtax: true }).alternatives.bestOption.total).toBeCloseTo(1948.5, 6);
+      expect(estimateFor({ trips: 5 }, { getFreeHalbtax: true }).alternatives.bestOption.total).toBeCloseTo(2098, 6);
       expect(estimateFor({ trips: 4 }, { getFreeHalbtax: true }).isWorthwhile).toBe(false);
     });
 
@@ -1386,7 +1386,7 @@ describe('Streckenabo for some routes and another option for the rest', () => {
   test.each<[number, string, number]>([
     [100, 'none', 100],
     [1000, 'halbtax', 195 + 500],
-    [3000, 'halbtaxplus', 195 + 800 + 500 * 0.8]
+    [3000, 'halbtaxplus', 195 + 800 + 500]
   ])('should pay for a budget of CHF %d in the cheapest way', (additionalBudget, type, restCosts) => {
     const { option, bestOption, options } = calculate({ routes: [commute], additionalBudget });
     expect(option).toMatchObject({ rest: { type }, restCosts: expect.closeTo(restCosts, 6), total: expect.closeTo(1854 + restCosts, 6) });
@@ -1408,9 +1408,9 @@ describe('Streckenabo for some routes and another option for the rest', () => {
     const seldom = { id: 2, trips: 1, cost: 56, frequencyType: 'monthly' as const };
     const { option, bestOption } = calculate({ routes: [commute, seldom, far] });
     expect(routeIds(option)).toEqual([1]);
-    // Half of CHF 672 and CHF 4800 is CHF 2736: a package for CHF 1500, and three quarters of what exceeds CHF 2000
-    expect(option).toMatchObject({ rest: { type: 'halbtaxplus', credit: 2000 }, restCosts: expect.closeTo(195 + 1500 + 736 * 0.75, 6) });
-    expect(bestOption.type).toBe('ga'); // CHF 4095 instead of CHF 4101
+    // Half of CHF 672 and CHF 4800 is CHF 2736: a package for CHF 2100 costs less than one for CHF 1500 and the other CHF 736
+    expect(option).toMatchObject({ rest: { type: 'halbtaxplus', credit: 3000 }, restCosts: expect.closeTo(195 + 2100, 6) });
+    expect(bestOption.type).toBe('ga'); // CHF 4095 instead of CHF 4149
 
     const both = calculate({ routes: [commute, { id: 2, trips: 5, cost: 14.8 }] });
     expect(routeIds(both.option)).toEqual([1, 2]);
@@ -1497,7 +1497,7 @@ describe('Streckenabo for some routes and another option for the rest', () => {
     const routes = Array.from({ length: 12 }, (_, index) => ({ id: index + 1, trips: 100 - index, cost: 14.8, durationMonths: 1, frequencyType: 'monthly' as const }));
     const { option } = calculate({ routes });
     expect(routeIds(option)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(option?.total).toBeCloseTo(1560 + 195 + 800 + ((90 + 89) * 7.4 - 1000) * 0.8, 6);
+    expect(option?.total).toBeCloseTo(1560 + 195 + 800 + ((90 + 89) * 7.4 - 1000), 6);
   });
 
   describe('in the break-even points', () => {
@@ -1537,13 +1537,13 @@ describe('Break-even points', () => {
   };
 
   test.each<[string, Partial<SubscriptionSettings>, number]>([
-    ['adult', {}, 11143],
+    ['adult', {}, 9801],
     ['adult without reloads', { allowHalbtaxPlusReload: false }, 9601],
-    ['adult with loyalty price', { isNewCustomer: false }, 11201],
-    ['adult with a free Halbtax', { getFreeHalbtax: true }, 11701],
-    ['adult in 1st class', { isFirstClass: true }, 18786],
-    ['youth', { age: 'jugend' }, 10496],
-    ['senior', { age: 'senior' }, 8758]
+    ['adult with loyalty price', { isNewCustomer: false }, 9841],
+    ['adult with a free Halbtax', { getFreeHalbtax: true }, 10191],
+    ['adult in 1st class', { isFirstClass: true }, 18551],
+    ['youth', { age: 'jugend' }, 9011],
+    ['senior', { age: 'senior' }, 8131]
   ])('should find the lowest travel cost at which the GA wins: %s', (_, overrides, expected) => {
     const current = { ...settings, ...overrides };
     const bestAt = (yearlySpendingDirect: number) =>
@@ -1580,13 +1580,13 @@ describe('Break-even points', () => {
     expect(calculateFareOptions(inputs).bestOption).toEqual({ type: 'ga', total: 2190 });
     expect(breakEvenFor(inputs)).toMatchObject({
       currentCosts: expect.closeTo(5845.5, 6),
-      gaBest: { cost: 5321, percentReached: expect.closeTo(109.86, 2) },
+      gaBest: { cost: 4991, percentReached: expect.closeTo(117.12, 2) },
       isGABest: true
     });
 
     // The point is the same for less of the same travel
     const lessTravel = breakEvenFor({ routes: [{ trips: 0.8, cost: 225, durationMonths: 6 }] });
-    expect(lessTravel).toMatchObject({ gaBest: { cost: 5321 }, isGABest: false });
+    expect(lessTravel).toMatchObject({ gaBest: { cost: 4991 }, isGABest: false });
   });
 
   test('should count the tickets that a monthly GA needs for a yearly budget', () => {
@@ -1596,8 +1596,8 @@ describe('Break-even points', () => {
       additionalBudget: 1000
     });
 
-    // From here 195 + 2100 + 70% of the Halbtax tickets above CHF 3000 exceeds 2190 + 195 + 250
-    const gaBest = 6972;
+    // From here 195 + 2100 + the Halbtax tickets above CHF 3000 exceeds 2190 + 195 + 250
+    const gaBest = 6681;
     expect(breakEvenFor(withTotal(9000))).toMatchObject({ gaVsTickets: { cost: 2635 }, gaBest: { cost: gaBest }, isGABest: true });
     expect(breakEvenFor(withTotal(5000))).toMatchObject({ gaVsTickets: { cost: 2635 }, gaBest: { cost: gaBest }, isGABest: false });
     expect(calculateFareOptions(withTotal(gaBest)).bestOption.type).toBe('ga');
@@ -1613,7 +1613,7 @@ describe('Break-even points', () => {
 
     // Half of the travel needs other tickets, and CHF 31176 of it is beyond the usual range
     expect(breakEvenFor({ age: 'jugend', routes: [nightRoute, dayRoute] })).toMatchObject({
-      gaBest: { cost: 20237 }, // 99 + 120 + 52.5% of a quarter of it exceeds CHF 2875
+      gaBest: { cost: 17625 }, // 99 + 120 + 2 * 1125 + what a quarter of it exceeds CHF 4000 by is more than CHF 2875
       isGABest: true
     });
   });
@@ -1631,13 +1631,13 @@ describe('Break-even points', () => {
       };
     };
 
-    // The GA wins from CHF 11142.86, which is shown as CHF 11143
-    expect(percentAt(11000)).toMatchObject({ gaBest: 99, isGABest: false });
-    expect(percentAt(11100)).toMatchObject({ gaBest: 99, isGABest: false });
-    expect(percentAt(11142)).toMatchObject({ gaBest: 99, isGABest: false });
-    expect(percentAt(11142.9)).toMatchObject({ gaBest: 100, isGABest: true });
-    expect(percentAt(11143)).toMatchObject({ gaBest: 100, isGABest: true });
-    expect(percentAt(11300)).toMatchObject({ gaBest: 101, isGABest: true });
+    // The GA wins above CHF 9800, which is shown as CHF 9801
+    expect(percentAt(9700)).toMatchObject({ gaBest: 99, isGABest: false });
+    expect(percentAt(9750)).toMatchObject({ gaBest: 99, isGABest: false });
+    expect(percentAt(9800)).toMatchObject({ gaBest: 99, isGABest: false });
+    expect(percentAt(9800.5)).toMatchObject({ gaBest: 100, isGABest: true });
+    expect(percentAt(9801)).toMatchObject({ gaBest: 100, isGABest: true });
+    expect(percentAt(9940)).toMatchObject({ gaBest: 101, isGABest: true });
 
     expect(percentAt(4094)).toMatchObject({ gaVsTickets: 99 });
     expect(percentAt(4095)).toMatchObject({ gaVsTickets: 100 });
@@ -1647,7 +1647,7 @@ describe('Break-even points', () => {
   });
 
   test('should keep the exact share further below a point', () => {
-    expect(breakEvenFor({ inputMode: 'direct', yearlySpendingDirect: 5571.5 }).gaBest?.percentReached).toBe(50);
+    expect(breakEvenFor({ inputMode: 'direct', yearlySpendingDirect: 4900.5 }).gaBest?.percentReached).toBe(50);
     expect(breakEvenFor({ inputMode: 'direct', yearlySpendingDirect: 0 }).gaBest?.percentReached).toBe(0);
   });
 

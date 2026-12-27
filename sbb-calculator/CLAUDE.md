@@ -92,7 +92,7 @@ npx tsc --noEmit
 
 ### Pricing Logic
 - All pricing calculations happen in `calculationUtils.ts` using prices and utility functions from `pricing.ts`. `App.tsx` only shows the results, so take amounts from there instead of calculating them again
-- Supports complex Halbtax Plus calculations with reload logic and proportional billing
+- Supports complex Halbtax Plus calculations with reload logic and refunds of unused deposits
 - The GA is the cheapest of the annual one, the one with monthly payment, the annual one that is cancelled early, and GAs for one month. It can end before a route does, and travel after it is paid with tickets, with or without a Halbtax. All routes count as starting together
 - Age group mapping from user-friendly categories to internal pricing categories
 
@@ -112,7 +112,7 @@ npx tsc --noEmit
 The application implements complex Halbtax Plus calculations:
 - Initial credit usage calculation
 - Automatic reload logic when usage exceeds credit
-- Proportional billing for partial reloads
+- The last reload costs what is used of it, up to the package price: the deposit is used before the bonus, and the rest of the deposit is refunded (T658)
 - Toggle between reload mode and regular Halbtax ticket mode for remaining costs
 
 ### Color Scheme System

@@ -50,7 +50,7 @@ describe('Calculator results', () => {
     expect(readOptions()).toEqual([
       [text.noSubscription, "CHF 2'078"],
       [text.halbtaxOnly, "CHF 1'234"],
-      [text.halbtaxPlus.replace('{credit}', '1000'), "CHF 1'026"],
+      [text.halbtaxPlus.replace('{credit}', '1000'), "CHF 1'034"],
       [text.halbtaxPlus.replace('{credit}', '2000'), "CHF 1'234"],
       [text.halbtaxPlus.replace('{credit}', '3000'), "CHF 1'234"],
       [text.ga, "CHF 4'095"],
@@ -153,7 +153,7 @@ describe('Calculator results', () => {
       expect(readResults()).toContain(`${package1000}: CHF 800`);
       chooseUnder25();
       expect(readResults()).toContain(`${package1000}: CHF 600`);
-      expect(readOptions()).toContainEqual([package1000, 'CHF 744']); // 120 + 600 + 3.92% of 600
+      expect(readOptions()).toContainEqual([package1000, 'CHF 759']); // 120 + 600 + CHF 39.20 of the deposit of a top-up
     });
   });
 
@@ -419,11 +419,11 @@ describe('Calculator results', () => {
     test.each<[string, string, string]>([
       ['one full top-up', '4000', "• 1x full: CHF 800Top up total: CHF 800"],
       ['two full top-ups', '6000', "• 2x full: CHF 1'600Top up total: CHF 1'600"],
-      ['only a part of a top-up', '3000', '• 1x partial (50%): CHF 400Top up total: CHF 400'],
-      ['a full top-up and a part of another', '5000', "• 1x full: CHF 800• 1x partial (50%): CHF 400Top up total: CHF 1'200"],
+      ['only a part of a top-up', '3000', '• 1x, 50% of the credit used: CHF 500Top up total: CHF 500'],
+      ['a full top-up and a part of another', '5000', "• 1x full: CHF 800• 1x, 50% of the credit used: CHF 500Top up total: CHF 1'300"],
       // 99.8% and 0.1% of the credit
-      ['a top-up that is used almost completely', '3996', '• 1x partial (99%): CHF 798Top up total: CHF 798'],
-      ['a top-up that is hardly used', '2002', '• 1x partial (1%): CHF 1Top up total: CHF 1']
+      ['a top-up that is used almost completely', '3996', '• 1x, 99% of the credit used: CHF 800Top up total: CHF 800'],
+      ['a top-up that is hardly used', '2002', '• 1x, 1% of the credit used: CHF 1Top up total: CHF 1']
     ])('should list %s', (_, amount, topUps) => {
       const { container } = renderApp();
       enterDirectAmount(amount);
@@ -433,10 +433,10 @@ describe('Calculator results', () => {
     test.each<[string, string, string]>([
       ['one full top-up', '12000', "• 1x full: CHF 1'575Top up total: CHF 1'575"],
       ['two full top-ups', '18000', "• 2x full: CHF 3'150Top up total: CHF 3'150"],
-      ['only a part of a top-up', '9000', '• 1x partial (50%): CHF 788Top up total: CHF 788'],
-      ['a full top-up and a part of another', '15000', "• 1x full: CHF 1'575• 1x partial (50%): CHF 788Top up total: CHF 2'363"],
-      ['a top-up that is used almost completely', '11992', "• 1x partial (99%): CHF 1'573Top up total: CHF 1'573"],
-      ['a top-up that is hardly used', '6004', '• 1x partial (1%): CHF 1Top up total: CHF 1']
+      ['only a part of a top-up', '6400', '• 1x, 7% of the credit used: CHF 200Top up total: CHF 200'],
+      ['a full top-up and a part of another', '12400', "• 1x full: CHF 1'575• 1x, 7% of the credit used: CHF 200Top up total: CHF 1'775"],
+      ['a top-up that is used almost completely', '11992', "• 1x, 99% of the credit used: CHF 1'575Top up total: CHF 1'575"],
+      ['a top-up that is hardly used', '6004', '• 1x, 1% of the credit used: CHF 2Top up total: CHF 2']
     ])('should list %s next to a GA Night', (_, budget, topUps) => {
       const { container } = renderApp();
       fireEvent.change(screen.getByDisplayValue(text.adult), { target: { value: 'jugend' } });
@@ -690,18 +690,18 @@ describe('Calculator results', () => {
     enterDirectAmount('2078');
     expect(readResults()).toContain(`${text.actualHalbtaxBreakEven}CHF 391`);
     expect(readResults()).toContain(text.actualGABreakEven);
-    expect(readResults()).toContain("CHF 11'143");
+    expect(readResults()).toContain("CHF 9'801");
   });
 
   test('should not show 100% before the GA is the best option', () => {
     const { container, readResults } = renderApp();
     openAdditionalInfo();
-    enterDirectAmount('11100');
+    enterDirectAmount('9780');
     expect(readResults()).toContain(`99% ${text.percentageOfWayThere}`);
     expect(readResults()).not.toContain(text.gaIsOptimal);
     expect(container.querySelector('.bg-purple-100 > div[style]')).toHaveStyle({ width: '99%' });
 
-    enterDirectAmount('11143');
+    enterDirectAmount('9801');
     expect(readResults()).toContain(`100% ${text.percentageOfWayThere}`);
     expect(readResults()).toContain(text.gaIsOptimal);
 
@@ -712,16 +712,16 @@ describe('Calculator results', () => {
   test('should not call the GA optimal because of a dog pass', () => {
     const { readResults, readOptions } = renderApp();
     openAdditionalInfo();
-    enterDirectAmount('10800');
+    enterDirectAmount('9500');
     fireEvent.click(screen.getByRole('button', { name: new RegExp(text.halbtaxSettingsTitle) }));
     fireEvent.click(screen.getByLabelText(text.hundePass, { exact: false }));
 
-    expect(readOptions()).toContainEqual([text.halbtaxPlus.replace('{credit}', '3000'), "CHF 4'345"]);
+    expect(readOptions()).toContainEqual([text.halbtaxPlus.replace('{credit}', '2000'), "CHF 4'315"]);
     expect(readOptions()).toContainEqual([text.ga, "CHF 4'465"]);
     expect(readResults()).toContain(`97% ${text.percentageOfWayThere}`);
     expect(readResults()).not.toContain(text.gaIsOptimal);
 
-    enterDirectAmount('11200');
+    enterDirectAmount('9900');
     expect(readResults()).toContain(text.gaIsOptimal);
   });
 });

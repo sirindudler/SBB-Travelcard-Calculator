@@ -30,7 +30,7 @@ The Swiss Travelcard Calculator helps Swiss public transport users find the most
 - **Responsive design**: Works on desktop and mobile
 
 ### 🧮 Advanced Calculations
-- **Halbtax Plus reload logic**: Automatic credit top-ups and proportional billing
+- **Halbtax Plus reload logic**: Credit top-ups, with unused deposits refunded
 - **Loyalty pricing**: New customer vs. existing customer rates
 - **Percentage-based comparisons**: See exactly how much you save or spend
 - **Dynamic pricing**: Real Swiss railway pricing data with type-safe calculations

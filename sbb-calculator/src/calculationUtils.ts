@@ -397,13 +397,15 @@ function getHalbtaxPlusPackages(ageGroup: AgeGroup): HalbtaxPlusOption[] {
 
 /**
  * Cost of reloading a Halbtax Plus package until it covers `remainingCosts`.
- * The last reload is billed in proportion to how much of it is used.
+ * Every package uses up the customer's own deposit first and then the bonus, and SBB refunds the rest of the deposit
+ * after a year. So the last reload costs as much as the tickets it pays for, up to the price of the package.
+ * Source: Alliance SwissPass T658 (edition 13.12.2026, sections 2.6.6, 2.7.2 and 2.8)
  */
 function calculateReloads(remainingCosts: number, { credit, cost }: HalbtaxPlusOption) {
   const reloadCount = Math.ceil(remainingCosts / credit);
   const lastReloadUsage = remainingCosts % credit || credit;
   const lastReloadRatio = lastReloadUsage / credit;
-  const reloadCost = (reloadCount - 1) * cost + cost * lastReloadRatio;
+  const reloadCost = (reloadCount - 1) * cost + Math.min(lastReloadUsage, cost);
   return { reloadCount, reloadCost, lastReloadUsage, lastReloadRatio };
 }
 

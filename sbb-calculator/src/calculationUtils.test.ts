@@ -128,8 +128,40 @@ describe('Calculation Utils Tests', () => {
       expect(option1000!.coveredByCredit).toBe(1000);
       expect(option1000!.remainingCosts).toBe(1500);
       expect(option1000!.reloadCount).toBe(2); // Need 2 more packages for 1500 CHF
-      expect(option1000!.reloadCost).toBe(900); // 600 (full) + 300 (50% of 600)
-      expect(option1000!.total).toBe(1620); // 600 + 120 + 900
+      expect(option1000!.reloadCost).toBe(1100); // 600 (full) + 500 (used of the deposit of 600)
+      expect(option1000!.total).toBe(1820); // 600 + 120 + 1100
+    });
+
+    // T658 (edition 13.12.2026, sections 2.6.6 and 2.7.2): first the deposit, then the bonus, and the rest of the deposit is refunded
+    test.each<['erwachsene' | 'jugend', number, number, number]>([
+      ['erwachsene', 1000, 1500, 500], // Part of the deposit
+      ['erwachsene', 1000, 1800, 800], // The whole deposit and no bonus
+      ['erwachsene', 1000, 1900, 800], // Part of the bonus
+      ['erwachsene', 1000, 2000, 800],
+      ['erwachsene', 1000, 2001, 801], // The first franc of a second reload
+      ['erwachsene', 2000, 3500, 1500],
+      ['erwachsene', 3000, 5100, 2100],
+      ['jugend', 1000, 1600, 600],
+      ['jugend', 2000, 3125, 1125],
+      ['jugend', 3000, 4575, 1575]
+    ])('should charge the used deposit of the last reload: %s, credit of %i, tickets for %i', (age, credit, ticketCosts, reloadCost) => {
+      const option = calculateHalbtaxPlusOptions(age, ticketCosts, 0, true).find(opt => opt.credit === credit)!;
+      expect(option.reloadCost).toBe(reloadCost);
+      expect(option.total).toBe(option.cost + reloadCost);
+    });
+
+    test('should never cost less for more travel, or more than the same tickets with a Halbtax', () => {
+      (['erwachsene', 'jugend'] as const).forEach(age => {
+        let previous = [0, 0, 0];
+        for (let ticketCosts = 0; ticketCosts <= 10000; ticketCosts += 25) {
+          const current = calculateHalbtaxPlusOptions(age, ticketCosts, 0, true).map(option => option.total);
+          current.forEach((total, i) => {
+            expect(total).toBeGreaterThanOrEqual(previous[i]);
+            expect(total).toBeLessThanOrEqual(ticketCosts);
+          });
+          previous = current;
+        }
+      });
     });
 
     test('should calculate options without reload when costs exceed credit (reload disabled)', () => {

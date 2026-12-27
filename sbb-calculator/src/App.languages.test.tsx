@@ -144,7 +144,7 @@ describe('Texts in the other languages', () => {
     const package1000 = `${t('ganightPlusHalbtaxPlus')}${t('halbtaxLabel')} CHF 120${t('halbtaxPlus', { credit: 1000 })}: CHF 600`
       + t('creditCovered', { cost: "CHF 1'000" });
     expect(readResults()).toContain(package1000);
-    expect(readResults()).toContain(t('reloadTotal', { cost: 'CHF 120' }));
+    expect(readResults()).toContain(t('reloadTotal', { cost: 'CHF 200' }));
     expect(readResults()).not.toMatch(ENGLISH);
     click('enabled');
     expect(readResults()).toContain(package1000 + t('halbtaxTicketsAfterCreditCost', { cost: 'CHF 200' }));
@@ -292,7 +292,7 @@ describe('Texts in the other languages', () => {
 
       setBudget('2400');
       const packageForChild = `${t('ganightPlusHalbtaxPlusOnly')}${t('halbtaxPlus', { credit: 1000 })}: CHF 600${t('creditCovered', { cost: "CHF 1'000" })}`;
-      expect(readResults()).toContain(`${t('ganight')} + ${t('halbtaxPlus', { credit: 1000 })}CHF 819`);
+      expect(readResults()).toContain(`${t('ganight')} + ${t('halbtaxPlus', { credit: 1000 })}CHF 899`);
       expect(readResults()).toContain(packageForChild);
       expectNoHalbtax();
       click('enabled');
@@ -509,10 +509,10 @@ describe('Texts in the other languages', () => {
   ])('should only call the Streckenabo worthwhile when nothing else costs less in "%s"', (language, badge, alternative, ga) => {
     const { t, readResults, enter, setMonths, openCards } = renderIn(language);
     openCards();
-    // CHF 1728 for the pass, less than the tickets for CHF 2078, but Halbtax Plus costs CHF 1026
+    // CHF 1728 for the pass, less than the tickets for CHF 2078, but Halbtax Plus costs CHF 1034
     expect(readResults()).toContain(badge);
     expect(readResults()).not.toContain(t('worthwhile'));
-    expect(readResults()).toContain(`${alternative}${t('halbtaxPlus', { credit: 1000 })}, CHF 1'026`);
+    expect(readResults()).toContain(`${alternative}${t('halbtaxPlus', { credit: 1000 })}, CHF 1'034`);
 
     enter('placeholderTrips', '5');
     expect(readResults()).toContain(t('worthwhile'));
@@ -765,7 +765,7 @@ describe('Texts in the other languages', () => {
       setTrips('0.25');
       const plus = `${t('halbtax')} + ${t('halbtaxPlus', { credit: 1000 })}`;
       expect(readResults()).toContain(`${t('streckenabo')} (${t('route')} 1) + ${plus}`);
-      expect(readResults()).toContain(t('streckenaboOtherTravel', { option: plus, cost: "CHF 1'234" }));
+      expect(readResults()).toContain(t('streckenaboOtherTravel', { option: plus, cost: "CHF 1'294" }));
       expect(readBar()).toContain(`${t('streckenabo')} + ${t('halbtaxPlus', { credit: 1000 })}CHF`);
       click('additionalInfo');
       if (language !== 'en') {

@@ -35,7 +35,7 @@ The Swiss Travelcard Calculator helps Swiss public transport users find the most
 - **Interactive UI**: Smooth animations and intuitive controls
 
 ### 🧮 Advanced Calculations
-- **Halbtax Plus reload logic**: Intelligent credit management with automatic top-ups and proportional billing
+- **Halbtax Plus reload logic**: Credit top-ups, with unused deposits refunded
 - **Loyalty pricing**: New customer vs. existing customer rates for the Halbtax
 - **Percentage-based comparisons**: Precise savings calculations showing cost differences
 - **Swiss railway pricing data**: Fares from the tariff valid from 13 December 2026, with type-safe calculations
